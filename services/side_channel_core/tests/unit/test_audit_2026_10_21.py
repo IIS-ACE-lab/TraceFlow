@@ -80,8 +80,19 @@ def test_key_values_settings_and_the_score_margin_are_not_offered_for_ranking():
 
 
 @pytest.mark.parametrize("momentum", [0.1, 0.01, 0.5])
-def test_batchnorm_momentum_and_eps_mean_the_same_in_both_frameworks(momentum):
+def test_batchnorm_momentum_and_eps_mean_the_same_in_both_frameworks(momentum, monkeypatch):
     """TR-3: one BatchNorm1d entry gives the same running statistics under keras and pytorch."""
+    import keras
+    from keras.src.backend.torch import core as keras_torch_core
+
+    # Keras's torch backend puts its tensors on a visible GPU (DEFAULT_DEVICE); the batch is on the CPU, so the
+    # Keras model is too, with or without a GPU (CI has none).
+    monkeypatch.setattr(keras_torch_core, "DEFAULT_DEVICE", "cpu")
+    with keras.device("cpu"):
+        _batchnorm_statistics_agree(momentum)
+
+
+def _batchnorm_statistics_agree(momentum):
     from core import framework_switch as fs
     from core.model import _batch_norm_1d
 

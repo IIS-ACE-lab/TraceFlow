@@ -21,6 +21,7 @@ from typing import Any
 import numpy as np
 
 from utils.atomic_io import atomic_write_text
+from utils.path_utils import portable_paths
 from utils.logger import get_logger
 from utils.seal import load_json
 
@@ -122,7 +123,7 @@ def update_lifecycle_registry_outcome(
     for retired in RETIRED_LIFECYCLE_FIELDS:
         entry.pop(retired, None)
 
-    atomic_write_text(registry_path, json.dumps(entries, indent=2) + "\n")
+    atomic_write_text(registry_path, json.dumps(portable_paths(entries), indent=2) + "\n")  # paths in messages relative
 
 
 __all__ = ["LIFECYCLE_REGISTRY_FIELDS", "begin_attempt", "update_lifecycle_registry_outcome"]

@@ -698,7 +698,7 @@ def test_signal_during_force_interrupts_the_started_run_and_gives_the_waiting_on
 
 
 def test_signal_during_force_leaves_a_waiting_done_run_done_with_its_own_trial_numbers(force_env, monkeypatch, orch):
-    """fig20's FORCE restart, stopped on 2026-10-20, left four DONE runs it never started INTERRUPTED, their tests FAILED."""
+    """lupin's FORCE restart, stopped on 2026-10-20, left four DONE runs it never started INTERRUPTED, their tests FAILED."""
     root, calls, run = force_env
     registry = _read(root, "run_registry.json")
     registry["garl"].update(status="DONE", status_reason=None)
@@ -723,15 +723,15 @@ def test_signal_during_force_leaves_a_waiting_done_run_done_with_its_own_trial_n
 
 
 def test_force_retrains_only_what_the_sweep_plans_and_keeps_another_batchs_done_run(force_env, monkeypatch, orch):
-    """fig20's FORCE (BATCH=fig20) retrained five runs of an earlier fig20 sweep and fig24's haberdashery_flock."""
+    """lupin's FORCE (BATCH=lupin) retrained five runs of an earlier lupin sweep and oxlip's ember_badger."""
     root, calls, run = force_env
     registry = _read(root, "run_registry.json")
     registry["stal"] = _entry("stale_run", "DONE", trial_index=3)                      # planned under earlier settings
-    registry["shar"] = _entry("shared_run", "DONE", trial_index=2, batches=["fig24"])  # another figure's curve
+    registry["shar"] = _entry("shared_run", "DONE", trial_index=2, batches=["oxlip"])  # another queue's curve
     _write_registries(root, registry, tests=_read(root, "test_registry.json"))
     monkeypatch.setattr(orch, "planned_hashes", lambda cfg, project_root: {"garl", "tuli", "shar"})
-    monkeypatch.setenv("BATCH", "fig20")
-    monkeypatch.setenv("BATCH_ID", "fig20-20261020T085403Z")
+    monkeypatch.setenv("BATCH", "lupin")
+    monkeypatch.setenv("BATCH_ID", "lupin-20261020T085403Z")
     seen = []
     monkeypatch.setattr(orch, "train_and_test", lambda run_cfg, env, **kw: seen.append(
         (run_cfg["model_hash"], _statuses(root, "run_registry.json"))))
@@ -854,16 +854,16 @@ def test_empty_plan_names_the_existing_experiment_and_points_to_force(tmp_path, 
 
 def test_runs_selected_in_a_batch_join_it(main_env, monkeypatch):
     root, calls, run = main_env
-    monkeypatch.setenv("BATCH", "fig6")
-    monkeypatch.setenv("BATCH_ID", "fig6-20261006T083000Z")
-    _write_registries(root, {"bbbb": _entry("m-b", "INTERRUPTED", batches=["fig5"], batch_ids=["fig5-1"])})
+    monkeypatch.setenv("BATCH", "freesia")
+    monkeypatch.setenv("BATCH_ID", "freesia-20261006T083000Z")
+    _write_registries(root, {"bbbb": _entry("m-b", "INTERRUPTED", batches=["erica"], batch_ids=["erica-1"])})
 
     with pytest.raises(SystemExit) as exc:
         run(resume_interrupted=True)
 
     assert exc.value.code == 0 and [c["model_hash"] for c in calls["train_and_test"]] == ["bbbb"]
     entry = _read(root, "run_registry.json")["bbbb"]
-    assert entry["batches"] == ["fig5", "fig6"] and entry["batch_ids"] == ["fig5-1", "fig6-20261006T083000Z"]
+    assert entry["batches"] == ["erica", "freesia"] and entry["batch_ids"] == ["erica-1", "freesia-20261006T083000Z"]
 
 
 def test_a_planned_run_is_numbered_by_its_place_in_the_sweep_grid(tmp_path, monkeypatch):

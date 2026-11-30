@@ -98,7 +98,7 @@ def _from_submodule(target: Path) -> bool:
     root, sub = found
     logger.info("Fetching %s: git submodule update --init %s", target.name, sub)
     try:
-        # The owner's data repositories are local paths (/srv/git/<NAME>-data.git): git refuses the
+        # The owner's data repositories are local paths (../<NAME>-data.git beside origin): git refuses the
         # file transport for submodules by default (2.38+); these URLs come from our own .gitmodules.
         done = subprocess.run(["git", "-c", "protocol.file.allow=always", "-C", str(root), "submodule", "update", "--init", sub],
                               capture_output=True, text=True, timeout=6 * 3600, check=False)

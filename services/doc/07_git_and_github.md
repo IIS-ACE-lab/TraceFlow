@@ -1,40 +1,49 @@
 # 07 · Git and GitHub
 
-## 7.1 Adding your SSH key to GitHub
-
-Print your public key (create one with `ssh-keygen -t ed25519` if the file does not exist) and register it on GitHub. The private key must be readable only by you: `chmod 600 ~/.ssh/id_ed25519`.
-
+## 7.1 Clone
 ```bash
-cat ~/.ssh/id_ed25519.pub
-#copy the output
+git clone https://github.com/IIS-ACE-lab/TraceFlow.git
+cd TraceFlow
 ```
-(If you have org access) GitHub → Settings → SSH and GPG keys → New SSH key → paste the copied key → Add SSH key
 
-## 7.2 Adding the GitHub remote
-To ensure that your SSH keys are properly loaded into the SSH agent, you can use the following command:
+## 7.2 An SSH key for GitHub (to push your own fork)
+Print your public key (create one with `ssh-keygen -t ed25519` if the file does not exist) and register it
+under GitHub → Settings → SSH and GPG keys → New SSH key. The private key must be readable only by you:
+`chmod 600 ~/.ssh/id_ed25519`.
 
 ```bash
-#git remote set-url github https://github.com/<Organization>/<repository>.git
-git remote add github git@github.com:IIS-ACE-lab/TraceFlow.git
-git remote set-url github https://github.com/IIS-ACE-lab/TraceFlow.git
-
-# if your self hosted git  repo is ahead  of local relo
-git push github dev:dev
+cat ~/.ssh/id_ed25519.pub        # paste this into GitHub
+ssh -T git@github.com            # checks the key: "Hi <you>! You've successfully authenticated"
 ```
-## 7.3 Keeping GitHub in sync with the self-hosted remote
 
-To ensure that your GitHub repository receives the same commits as your self-hosted repository, you can push your local changes to GitHub using the following command:
+## 7.3 Contributing a change: fork and pull request
+1. On GitHub, **Fork** `IIS-ACE-lab/TraceFlow` into your account.
+2. Point your clone at both:
+   ```bash
+   git remote rename origin upstream
+   git remote add origin git@github.com:<you>/TraceFlow.git
+   ```
+3. Work on a branch, run the checks, push it to your fork:
+   ```bash
+   git switch -c <topic>
+   bash services/side_channel_core/scripts/run_cicd.sh        # hidden-Unicode scan, unit tests, panel tests
+   git push -u origin <topic>
+   ```
+4. On GitHub, open a pull request from `<you>:<topic>` to `IIS-ACE-lab/TraceFlow:main`. Run the checks first: `bash services/side_channel_core/scripts/run_cicd.sh` (hidden Unicode, unit tests, panel tests); it runs the same checks on it.
 
+Guide [10](10_to_the_developers.md) lists what a change must keep (configuration keys, the run hash, the blueprint, the panel).
+
+## 7.4 Keeping a fork current
 ```bash
+git fetch upstream
+git switch main
+git merge --ff-only upstream/main
+git push origin main
+```
 
-#Confirm your remotes
-git remote -v
-#Make sure your local dev includes everything from self-hosted origin/dev
-git fetch origin
-git fetch github
-git log --oneline --decorate --graph --max-count=20 dev
-#If origin/dev is ahead of your local, sync your local to match it.
-#WARNING: reset --hard discards uncommitted changes and local commits; commit or stash first.
-git reset --hard origin/dev
-#Push your local branch to GitHub
-git push github <branch-name>:<branch-name>
+A branch of yours then moves onto it with `git rebase main` (on your own branch only, never on `main`).
+
+## 7.5 What never goes into a commit
+Credentials, datasets, third-party models and run outputs of your own studies. `.gitignore` keeps some out
+(`secrets/`, `logs/`, hidden top-level folders), not all: check `git status` before every commit.
+Datasets and released models are fetched from their authors and checked by SHA-256, never redistributed.

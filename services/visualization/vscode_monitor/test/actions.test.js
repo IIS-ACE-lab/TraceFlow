@@ -39,35 +39,58 @@ function panel(project) {
   return p;
 }
 
+// The fixture project (services/side_channel_core/tests/fixtures/project.py): a repository-shaped temporary root whose
+// master.yaml registers the fixture project (public ASCAD architectures) alone, so a test reads neither the checkout's projects/ nor
+// the projects its master.yaml registers. withFixture(fn) runs fn({ root, projects }) with the helpers pointed at it.
+function fixtureRoot() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-fixture-'));
+  const out = require('child_process').execFileSync(E.findPython(), ['-m', 'services.side_channel_core.tests.fixtures.project', root],
+    { cwd: ROOT, env: { ...process.env, PYTHONPATH: ROOT } });
+  return { root, env: JSON.parse(out.toString().trim().split('\n').pop()) };
+}
+async function withFixture(fn) {
+  const fx = fixtureRoot();
+  const saved = Object.fromEntries(Object.keys(fx.env).map(k => [k, process.env[k]]));
+  Object.assign(process.env, fx.env);
+  try { return await fn({ root: fx.root, projects: fx.env.PROJECTS_ROOT }); } finally {
+    for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+    // the links into the checkout's services/ are unlinked first, so removing the root never reaches the checkout
+    for (const dir of [path.join(fx.root, 'services'), path.join(fx.root, 'services', 'side_channel_core')]) {
+      for (const name of fs.readdirSync(dir)) if (fs.lstatSync(path.join(dir, name)).isSymbolicLink()) fs.unlinkSync(path.join(dir, name));
+    }
+    fs.rmSync(fx.root, { recursive: true, force: true });
+  }
+}
+
 const P = {
-  name: 'DLSCA_ASCAD', model_ids: ['ASCAD_MLPbest'], datasets: ['ascad'],
-  queues: [{ key: 'fig26', env: 'dev', commands: [{}] }, { key: 'fig2', env: 'dev', commands: [{}, {}, {}] }],
+  name: 'ASCAD_FIXTURE', model_ids: ['ASCAD_MLPbest'], datasets: ['ascad'],
+  queues: [{ key: 'peony', env: 'dev', commands: [{}] }, { key: 'bluet', env: 'dev', commands: [{}, {}, {}] }],
 };
 
 test('Start refuses while an experiment runs on the machine', async () => {
   const p = panel(P);
-  p.pollProcesses = async () => { p.busy = ['make experiment ENV=dev PROJECT=DLSCA_ASCAD QUEUE=fig26']; p.sessions = {}; };
+  p.pollProcesses = async () => { p.busy = ['make experiment ENV=dev PROJECT=ASCAD_FIXTURE QUEUE=peony']; p.sessions = {}; };
   seen.warning.length = 0;
-  await p.run({ action: 'queue', project: 'DLSCA_ASCAD', key: 'fig2' });
+  await p.run({ action: 'queue', project: 'ASCAD_FIXTURE', key: 'bluet' });
   assert.match(seen.warning[0], /not started. Let the current run finish: an experiment is running on this machine/);
-  assert.match(seen.warning[0], /QUEUE=fig26/);
+  assert.match(seen.warning[0], /QUEUE=peony/);
 });
 
-test('Start refuses while the project session still runs; asks with the planned count otherwise', { timeout: 60000 }, async () => {
+test('Start refuses while the project session still runs; asks with the planned count otherwise', { timeout: 60000 }, () => withFixture(async () => {
   const p = panel(P);
-  p.pollProcesses = async () => { p.busy = []; p.sessions = { 'tf-DLSCA_ASCAD': { command: 'make', busy: true } }; };
+  p.pollProcesses = async () => { p.busy = []; p.sessions = { 'tf-ASCAD_FIXTURE': { command: 'make', busy: true } }; };
   seen.warning.length = 0;
-  await p.run({ action: 'test', project: 'DLSCA_ASCAD' });
-  assert.match(seen.warning[0], /tf-DLSCA_ASCAD is still running make/);
+  await p.run({ action: 'test', project: 'ASCAD_FIXTURE' });
+  assert.match(seen.warning[0], /tf-ASCAD_FIXTURE is still running make/);
   p.pollProcesses = async () => { p.busy = []; p.sessions = {}; };
   seen.info.length = 0;
-  await p.run({ action: 'queue', project: 'DLSCA_ASCAD', key: 'fig2' });          // Cancel: nothing starts
-  assert.match(seen.info[0], /make experiment ENV=dev PROJECT=DLSCA_ASCAD QUEUE=fig2/);
+  await p.run({ action: 'queue', project: 'ASCAD_FIXTURE', key: 'bluet' });          // Cancel: nothing starts
+  assert.match(seen.info[0], /make experiment ENV=dev PROJECT=ASCAD_FIXTURE QUEUE=bluet/);
   if (p.python !== 'python3') assert.match(seen.info[0], /plans \d+ experiment\(s\) \(\d+ per command × 3 commands\)/);
-  await p.run({ action: 'orchestrate', project: 'DLSCA_ASCAD' });
-  assert.match(seen.info[1], /^ENV for make orchestrate\? [\s\S]*picks the compose files/);              // a dialog: its detail wraps
-  assert.match(seen.info[2], /make orchestrate ENV=dev PROJECT=DLSCA_ASCAD DATASET=ascad MODEL_ID=ASCAD_MLPbest/);
-});
+  await p.run({ action: 'orchestrate', project: 'ASCAD_FIXTURE' });
+  assert.match(seen.info[1], /^ENV for make orchestrate\? [\s\S]*picks the image \(the Dockerfile stage\)/);              // a dialog: its detail wraps
+  assert.match(seen.info[2], /make orchestrate ENV=dev PROJECT=ASCAD_FIXTURE DATASET=ascad MODEL_ID=ASCAD_MLPbest/);
+}));
 
 test('Draw opens the job figure written after the click', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-'));
@@ -77,8 +100,8 @@ test('Draw opens the job figure written after the click', async () => {
   p.terminal = (name, line) => lines.push([name, line]);
   p.open = f => opened.push(f);
   try {
-    await p.run({ action: 'draw', project: 'DLSCA_ASCAD', id: 64 });   // nothing ran here: the ENV is picked (dev)
-    assert.match(lines[0][1], /conda activate sca && make graph ENV=dev PROJECT=DLSCA_ASCAD GRAPH_ID=64$/);
+    await p.run({ action: 'draw', project: 'ASCAD_FIXTURE', id: 64 });   // nothing ran here: the ENV is picked (dev)
+    assert.match(lines[0][1], /conda activate sca && make graph ENV=dev PROJECT=ASCAD_FIXTURE GRAPH_ID=64$/);
     fs.mkdirSync(path.join(dir, 'job_064_fig'));
     fs.writeFileSync(path.join(dir, 'job_064_fig', 'a.png'), '');
     fs.writeFileSync(path.join(dir, 'job_064_fig', 'a.pdf'), '');
@@ -92,10 +115,10 @@ test('Draw all draws the ticked jobs one after another in one terminal, a failur
   const lines = [];
   p.terminal = (name, line) => lines.push([name, line]);
   try {
-    await p.run({ action: 'draw-all', project: 'DLSCA_ASCAD', ids: ['3', '1', 'x'] });
+    await p.run({ action: 'draw-all', project: 'ASCAD_FIXTURE', ids: ['3', '1', 'x'] });
     assert.equal(lines.length, 1);
-    assert.match(lines[0][1], /conda activate sca && \{ make graph ENV=dev PROJECT=DLSCA_ASCAD GRAPH_ID=3; make graph ENV=dev PROJECT=DLSCA_ASCAD GRAPH_ID=1; \}$/);
-    await p.run({ action: 'draw-all', project: 'DLSCA_ASCAD', ids: [] });      // nothing ticked: nothing runs
+    assert.match(lines[0][1], /conda activate sca && \{ make graph ENV=dev PROJECT=ASCAD_FIXTURE GRAPH_ID=3; make graph ENV=dev PROJECT=ASCAD_FIXTURE GRAPH_ID=1; \}$/);
+    await p.run({ action: 'draw-all', project: 'ASCAD_FIXTURE', ids: [] });      // nothing ticked: nothing runs
     assert.equal(lines.length, 1);
   } finally { p.stop(); }
 });
@@ -105,9 +128,9 @@ test('Faceting → Draw all draws the ticked facets one after another in one ter
   const lines = [];
   p.terminal = (name, line) => lines.push([name, line]);
   try {
-    await p.run({ action: 'draw-all-facets', project: 'DLSCA_ASCAD', ids: ['2', '1'] });
+    await p.run({ action: 'draw-all-facets', project: 'ASCAD_FIXTURE', ids: ['2', '1'] });
     assert.equal(lines.length, 1);
-    assert.match(lines[0][1], /conda activate sca && \{ make graph ENV=dev PROJECT=DLSCA_ASCAD FACE_ID=2; make graph ENV=dev PROJECT=DLSCA_ASCAD FACE_ID=1; \}$/);
+    assert.match(lines[0][1], /conda activate sca && \{ make graph ENV=dev PROJECT=ASCAD_FIXTURE FACE_ID=2; make graph ENV=dev PROJECT=ASCAD_FIXTURE FACE_ID=1; \}$/);
   } finally { p.stop(); }
 });
 
@@ -169,17 +192,38 @@ test('Attach and Kill session find the tmux session whose pane runs the make, wh
 test('the tmux button follows the session running the run\'s own batch', () => {
   const p = panel(P);
   p.runSessions = [
-    { session: 'q-other', cmds: ['make experiment ENV=dev PROJECT=DLSCA_ASCAD QUEUE=fig2'], make: true, attached: 1 },
-    { session: 'q-mine', cmds: ['make orchestrate ENV=dev PROJECT=DLSCA_ASCAD BATCH=fig26 BATCH_ID=fig26-1'], make: true, attached: 0 },
+    { session: 'q-other', cmds: ['make experiment ENV=dev PROJECT=ASCAD_FIXTURE QUEUE=bluet'], make: true, attached: 1 },
+    { session: 'q-mine', cmds: ['make orchestrate ENV=dev PROJECT=ASCAD_FIXTURE BATCH=peony BATCH_ID=peony-1'], make: true, attached: 0 },
   ];
-  assert.equal(p.runSessionFor(P, ['fig26']).session, 'q-mine');            // BATCH=fig26, not QUEUE=fig2
-  assert.equal(p.runSessionFor(P, ['fig2']).session, 'q-other');
+  assert.equal(p.runSessionFor(P, ['peony']).session, 'q-mine');            // BATCH=peony, not QUEUE=bluet
+  assert.equal(p.runSessionFor(P, ['bluet']).session, 'q-other');
   assert.equal(p.runSessionFor(P, []).session, 'q-other');                  // no batch: the project's first
-  assert.equal(p.runSessionFor(P, ['fig26']).attached, 0);                  // detached: the button says Attach
-  p.runSessions = [{ session: 'fig26', cmds: ['sudo nerdctl logs -f --tail 50 sidechannel'], viewer: true, attached: 1 }];
-  assert.equal(p.runSessionFor(P, ['fig26']).session, 'fig26');            // its make ended; it follows the log
-  p.runSessions.unshift({ session: 'tf-x', cmds: ['make experiment ENV=dev PROJECT=DLSCA_ASCAD QUEUE=fig26'], make: true, attached: 0 });
-  assert.equal(p.runSessionFor(P, ['fig26']).session, 'tf-x');             // a session running the make comes first
+  assert.equal(p.runSessionFor(P, ['peony']).attached, 0);                  // detached: the button says Attach
+  p.runSessions = [{ session: 'peony', cmds: ['podman logs -f --tail 50 sidechannel'], viewer: true, attached: 1 }];
+  assert.equal(p.runSessionFor(P, ['peony']).session, 'peony');            // its make ended; it follows the log
+  p.runSessions.unshift({ session: 'tf-x', cmds: ['make experiment ENV=dev PROJECT=ASCAD_FIXTURE QUEUE=peony'], make: true, attached: 0 });
+  assert.equal(p.runSessionFor(P, ['peony']).session, 'tf-x');             // a session running the make comes first
+});
+
+test('Detach closes the terminal: every one of the name, keys only into the log viewer, and says so only if it closed', async () => {
+  const fake = (name, list) => { const t = { name, sent: [], sendText(x) { this.sent.push(x); }, dispose() { list.splice(list.indexOf(t), 1); } }; return t; };
+  const list = [];
+  vscodeStub.window.terminals = list;
+  const p = panel(P);
+  const logs = [fake('TraceFlow · P · container log', list), fake('TraceFlow · P · container log', list), fake('other', list)];
+  list.push(...logs);
+  assert.equal(await p.closeTerminals('TraceFlow · P · container log', ['\x03', 'exit']), 0);
+  assert.deepEqual(list.map(t => t.name), ['other']);                        // both logs closed, the other kept
+  assert.deepEqual(logs[0].sent, ['\x03', 'exit']);
+  const session = fake('TraceFlow · peony', list);
+  list.push(session);
+  assert.equal(await p.closeTerminals('TraceFlow · peony'), 0);
+  assert.deepEqual(session.sent, []);                                        // a tmux terminal gets no keys: no Ctrl-C near a make
+  assert.equal(await p.closeTerminals('TraceFlow · peony'), null);           // none of that name
+  const stuck = { name: 'stuck', sendText() {}, dispose() {} };
+  list.push(stuck);
+  assert.equal(await p.closeTerminals('stuck'), 1);                          // still there: the caller warns, it does not claim closed
+  list.length = 0;
 });
 
 test('the panel\'s terminals are created hidden from auto-activation, then shown', () => {
@@ -188,36 +232,36 @@ test('the panel\'s terminals are created hidden from auto-activation, then shown
   vscodeStub.window.createTerminal = o => { const t = { name: o.name, opts: o, shown: false, sent: [], show() { this.shown = true; },
                                                     sendText(x) { this.sent.push(x); }, dispose() {} }; created.push(t); return t; };
   const p = panel(P);
-  p.terminal('TraceFlow · x', 'tmux attach -t fig26', true);
+  p.terminal('TraceFlow · x', 'tmux attach -t peony', true);
   assert.equal(created[0].opts.hideFromUser, true);          // vscode-python-envs skips it: no injected Ctrl-C
-  assert.deepEqual([created[0].shown, created[0].sent], [true, ['tmux attach -t fig26']]);
+  assert.deepEqual([created[0].shown, created[0].sent], [true, ['tmux attach -t peony']]);
 });
 
 test('Terminate Run asks once, then kills the run\'s tmux session and stops the stack', async () => {
   const p = panel(P);
   p.pollProcesses = async () => {};
   p.tick = async () => {};
-  p.runSessionFor = () => ({ session: 'tf-DLSCA_ASCAD', cmds: ['make experiment ENV=dev PROJECT=DLSCA_ASCAD QUEUE=fig26'], make: true });
+  p.runSessionFor = () => ({ session: 'tf-ASCAD_FIXTURE', cmds: ['make experiment ENV=dev PROJECT=ASCAD_FIXTURE QUEUE=peony'], make: true });
   const lines = [];
   p.terminal = (name, line) => lines.push(line);
   seen.warning.length = 0;
-  await p.run({ action: 'terminate-run', project: 'DLSCA_ASCAD' });            // Cancel: nothing runs
+  await p.run({ action: 'terminate-run', project: 'ASCAD_FIXTURE' });            // Cancel: nothing runs
   assert.match(seen.warning[0], /^Terminate Run/);
-  assert.match(seen.warning[0], /kill tmux session "tf-DLSCA_ASCAD"/);
+  assert.match(seen.warning[0], /kill tmux session "tf-ASCAD_FIXTURE"/);
   assert.match(seen.warning[0], /make stack-down ENV=dev/);
   assert.equal(lines.length, 0);
   const warn = vscodeStub.window.showWarningMessage;
   vscodeStub.window.showWarningMessage = async (m, o, ...buttons) => { assert.deepEqual(buttons, ['Terminate Run']); return 'Terminate Run'; };
-  try { await p.run({ action: 'terminate-run', project: 'DLSCA_ASCAD' }); } finally { vscodeStub.window.showWarningMessage = warn; }
-  assert.match(lines[0], /tmux kill-session -t tf-DLSCA_ASCAD .*&& make stack-down ENV=dev$/);
+  try { await p.run({ action: 'terminate-run', project: 'ASCAD_FIXTURE' }); } finally { vscodeStub.window.showWarningMessage = warn; }
+  assert.match(lines[0], /tmux kill-session -t tf-ASCAD_FIXTURE .*&& make stack-down ENV=dev$/);
 });
 
 const REG = {
-  h1: { model_name: 'cake_bacon', model_id: 'ASCAD_MLPbest', env: 'dev', status: 'DONE', batches: ['fig26'], started_at: '2026-10-02' },
-  h2: { model_name: 'meh_aqua', model_id: 'ASCAD_MLPbest', env: 'dev', status: 'in_progress', batches: ['fig26'], started_at: '2026-10-03' },
+  h1: { model_name: 'cake_bacon', model_id: 'ASCAD_MLPbest', env: 'dev', status: 'DONE', batches: ['peony'], started_at: '2026-10-02' },
+  h2: { model_name: 'meh_aqua', model_id: 'ASCAD_MLPbest', env: 'dev', status: 'in_progress', batches: ['peony'], started_at: '2026-10-03' },
   h3: { model_name: 'lofty_owl', model_id: 'ASCAD_CNNbest', env: 'staging', status: 'DONE', batches: [], started_at: '2026-10-01' },
 };
-const planOf = (env, rows, perEnv = { dev: 2, staging: 1 }) => ({ project: 'DLSCA_ASCAD', env, total_selected: rows.length,
+const planOf = (env, rows, perEnv = { dev: 2, staging: 1 }) => ({ project: 'ASCAD_FIXTURE', env, total_selected: rows.length,
   runs_per_env: perEnv, wipes_project: false, selected: rows.map(([n, id, st, b]) => ({ hash: n, model_name: n, model_id: id,
     dataset: 'ascad', status: st, batches: b })) });
 
@@ -236,7 +280,7 @@ async function deleteWith(hashes, plans, choice = 'OK') {
   const bashed = [];
   p.capture = async line => { bashed.push(line); return `noise\n${JSON.stringify(plans[line.match(/ENV=(\w+)/)[1]])}\n`; };
   try {
-    await p.run({ action: 'delete-database', project: 'DLSCA_ASCAD', hashes });
+    await p.run({ action: 'delete-database', project: 'ASCAD_FIXTURE', hashes });
   } finally {
     vscodeStub.window.showWarningMessage = warn; vscodeStub.window.showInformationMessage = info;
   }
@@ -245,9 +289,9 @@ async function deleteWith(hashes, plans, choice = 'OK') {
 
 test('Delete database: refused while an experiment runs here', async () => {
   const p = panel(P);
-  p.pollProcesses = async () => { p.busy = ['make experiment ENV=dev PROJECT=DLSCA_ASCAD QUEUE=fig26']; p.sessions = {}; };
+  p.pollProcesses = async () => { p.busy = ['make experiment ENV=dev PROJECT=ASCAD_FIXTURE QUEUE=peony']; p.sessions = {}; };
   seen.warning.length = 0;
-  await p.run({ action: 'delete-database', project: 'DLSCA_ASCAD', hashes: ['h1'] });
+  await p.run({ action: 'delete-database', project: 'ASCAD_FIXTURE', hashes: ['h1'] });
   assert.match(seen.warning[0], /Deleting the database under a running experiment is refused/);
 });
 
@@ -259,40 +303,40 @@ test('Delete database: nothing ticked deletes nothing', async () => {
 });
 
 test('Delete database: DELETE dry-runs the ticked names per ENV; one dialog; OK deletes with CONFIRM=1, Cancel does not', async () => {
-  const plans = { dev: planOf('dev', [['cake_bacon', 'ASCAD_MLPbest', 'DONE', ['fig26']]]) };
+  const plans = { dev: planOf('dev', [['cake_bacon', 'ASCAD_MLPbest', 'DONE', ['peony']]]) };
   let r = await deleteWith(['h1'], plans);
   assert.deepEqual(r.bashed.length, 1);
-  assert.match(r.bashed[0], /make delete_database ENV=dev PROJECT=DLSCA_ASCAD MODEL=cake_bacon JSON=1/);
+  assert.match(r.bashed[0], /make delete_database ENV=dev PROJECT=ASCAD_FIXTURE MODEL=cake_bacon JSON=1/);
   const m = r.asked.warn[0];
-  assert.match(m, /Delete 1 experiment\(s\) of ENV=dev in DLSCA_ASCAD\?/);
+  assert.match(m, /Delete 1 experiment\(s\) of ENV=dev in ASCAD_FIXTURE\?/);
   assert.match(m, /Total: 1 experiment\(s\)/);
   assert.match(m, /Runs per ENV: dev: 2 \(1 selected\) · staging: 1/);
-  assert.match(m, /• cake_bacon · dev · ASCAD_MLPbest · ascad · DONE · fig26/);
+  assert.match(m, /• cake_bacon · dev · ASCAD_MLPbest · ascad · DONE · peony/);
   assert.match(m, /You sure to delete it\?$/);
   assert.deepEqual(r.asked.buttons[0], ['OK']);
-  assert.match(r.lines[0], /make delete_database ENV=dev PROJECT=DLSCA_ASCAD MODEL=cake_bacon CONFIRM=1$/);
+  assert.match(r.lines[0], /make delete_database ENV=dev PROJECT=ASCAD_FIXTURE MODEL=cake_bacon CONFIRM=1$/);
   r = await deleteWith(['h1'], plans, null);                                           // Cancel
   assert.equal(r.lines.length, 0);
 });
 
 test('Delete database: Delete all ticks every run; one dry run per ENV, both confirmed in one line, no run left', async () => {
   const plans = {
-    dev: planOf('dev', [['meh_aqua', 'ASCAD_MLPbest', 'in_progress', ['fig26']], ['cake_bacon', 'ASCAD_MLPbest', 'DONE', ['fig26']]]),
+    dev: planOf('dev', [['meh_aqua', 'ASCAD_MLPbest', 'in_progress', ['peony']], ['cake_bacon', 'ASCAD_MLPbest', 'DONE', ['peony']]]),
     staging: planOf('staging', [['lofty_owl', 'ASCAD_CNNbest', 'DONE', []]]),
   };
   const r = await deleteWith(['h1', 'h2', 'h3'], plans);
   assert.equal(r.bashed.length, 2);
-  assert.match(r.bashed.join('\n'), /ENV=dev PROJECT=DLSCA_ASCAD MODEL=cake_bacon,meh_aqua JSON=1/);
-  assert.match(r.bashed.join('\n'), /ENV=staging PROJECT=DLSCA_ASCAD MODEL=lofty_owl JSON=1/);
+  assert.match(r.bashed.join('\n'), /ENV=dev PROJECT=ASCAD_FIXTURE MODEL=cake_bacon,meh_aqua JSON=1/);
+  assert.match(r.bashed.join('\n'), /ENV=staging PROJECT=ASCAD_FIXTURE MODEL=lofty_owl JSON=1/);
   const m = r.asked.warn[0];
-  assert.match(m, /Delete 3 experiment\(s\) of ENV=dev, staging in DLSCA_ASCAD\?/);
+  assert.match(m, /Delete 3 experiment\(s\) of ENV=dev, staging in ASCAD_FIXTURE\?/);
   assert.match(m, /Runs per ENV: dev: 2 \(2 selected\) · staging: 1 \(1 selected\)/);
   assert.match(m, /No run is left afterwards/);
-  assert.match(r.lines[0], /MODEL=cake_bacon,meh_aqua CONFIRM=1 && make delete_database ENV=staging PROJECT=DLSCA_ASCAD MODEL=lofty_owl CONFIRM=1$/);
+  assert.match(r.lines[0], /MODEL=cake_bacon,meh_aqua CONFIRM=1 && make delete_database ENV=staging PROJECT=ASCAD_FIXTURE MODEL=lofty_owl CONFIRM=1$/);
 });
 
-const snapRow = (name, status, extra = {}) => ({ env: 'dev', batches: ['fig26'], model_name: name, model_hash: `h_${name}`,
-  model_id: 'ASCAD_MLPbest', dataset: 'ascad', status, registered: !!status, verified: true, problem: '', project: 'DLSCA_ASCAD',
+const snapRow = (name, status, extra = {}) => ({ env: 'dev', batches: ['peony'], model_name: name, model_hash: `h_${name}`,
+  model_id: 'ASCAD_MLPbest', dataset: 'ascad', status, registered: !!status, verified: true, problem: '', project: 'ASCAD_FIXTURE',
   path: `/x/${name}_params.yaml`, ...extra });
 
 test('SNAPSHOTS: Open opens a scanned file only; a refused snapshot is not reproduced', async () => {
@@ -300,13 +344,13 @@ test('SNAPSHOTS: Open opens a scanned file only; a refused snapshot is not repro
   const opened = [];
   p.open = f => opened.push(f);
   p.startLong = async () => { throw new Error('must not start'); };
-  p.snapshots = { 'p:DLSCA_ASCAD': { rows: [snapRow('a', ''), snapRow('b', '', { verified: false, problem: 'hashes to x here' })] } };
-  await p.snap({ scope: 'p:DLSCA_ASCAD', action: 'open', path: '/x/a_params.yaml' });
+  p.snapshots = { 'p:ASCAD_FIXTURE': { rows: [snapRow('a', ''), snapRow('b', '', { verified: false, problem: 'hashes to x here' })] } };
+  await p.snap({ scope: 'p:ASCAD_FIXTURE', action: 'open', path: '/x/a_params.yaml' });
   assert.deepEqual(opened, ['/x/a_params.yaml']);
   seen.warning.length = 0;
-  await p.snap({ scope: 'p:DLSCA_ASCAD', action: 'open', path: '/etc/passwd' });                // not from the scan
+  await p.snap({ scope: 'p:ASCAD_FIXTURE', action: 'open', path: '/etc/passwd' });                // not from the scan
   assert.match(seen.warning[0], /not in the last scan/);
-  await p.snap({ scope: 'p:DLSCA_ASCAD', action: 'reproduce', path: '/x/b_params.yaml' });
+  await p.snap({ scope: 'p:ASCAD_FIXTURE', action: 'reproduce', path: '/x/b_params.yaml' });
   assert.match(seen.warning[1], /b is refused: hashes to x here/);
 });
 
@@ -315,21 +359,21 @@ test('SNAPSHOTS: Reproduce one snapshot: its ENV, project, name and batch; a DON
   const started = [];
   p.startLong = async (proj, target, vars, commands, note, opts) => { started.push({ proj: proj.name, target, vars, note, opts }); return true; };
   p.tick = () => {};
-  p.snapshots = { 'p:DLSCA_ASCAD': { origin: 'DLSCA_ASCAD', rows: [snapRow('a', ''), snapRow('c', 'DONE', { env: 'staging' })] } };
-  await p.snap({ scope: 'p:DLSCA_ASCAD', action: 'reproduce', path: '/x/a_params.yaml' });
+  p.snapshots = { 'p:ASCAD_FIXTURE': { origin: 'ASCAD_FIXTURE', rows: [snapRow('a', ''), snapRow('c', 'DONE', { env: 'staging' })] } };
+  await p.snap({ scope: 'p:ASCAD_FIXTURE', action: 'reproduce', path: '/x/a_params.yaml' });
   assert.equal(started[0].target, 'reproduce');
-  assert.deepEqual(started[0].vars, { ENV: 'dev', PROJECT: 'DLSCA_ASCAD', MODEL: 'a', BATCH: 'fig26', FORCE: '', REPRODUCE_ROOT: '' });
-  assert.match(started[0].note, /^Reproducing a \(h_a\)\nfrom DLSCA_ASCAD · ENV dev \(from the snapshot\) · into project DLSCA_ASCAD · not registered$/);
+  assert.deepEqual(started[0].vars, { ENV: 'dev', PROJECT: 'ASCAD_FIXTURE', MODEL: 'a', BATCH: 'peony', FORCE: '', REPRODUCE_ROOT: '' });
+  assert.match(started[0].note, /^Reproducing a \(h_a\)\nfrom ASCAD_FIXTURE · ENV dev \(from the snapshot\) · into project ASCAD_FIXTURE · not registered$/);
   assert.equal(started[0].opts.before, null);
-  assert.deepEqual(p.reproducing['p:DLSCA_ASCAD'].name, 'a');
+  assert.deepEqual(p.reproducing['p:ASCAD_FIXTURE'].name, 'a');
 
   const warn = vscodeStub.window.showWarningMessage;
   vscodeStub.window.showWarningMessage = async () => undefined;                                    // DONE: Cancel
-  try { await p.snap({ scope: 'p:DLSCA_ASCAD', action: 'reproduce', path: '/x/c_params.yaml' }); } finally { vscodeStub.window.showWarningMessage = warn; }
+  try { await p.snap({ scope: 'p:ASCAD_FIXTURE', action: 'reproduce', path: '/x/c_params.yaml' }); } finally { vscodeStub.window.showWarningMessage = warn; }
   assert.equal(started.length, 1);
-  vscodeStub.window.showWarningMessage = async (m, o, ...b) => { assert.match(m, /is DONE in DLSCA_ASCAD \(ENV=staging\)/); return b[0]; };
-  try { await p.snap({ scope: 'p:DLSCA_ASCAD', action: 'reproduce', path: '/x/c_params.yaml' }); } finally { vscodeStub.window.showWarningMessage = warn; }
-  assert.deepEqual(started[1].vars, { ENV: 'staging', PROJECT: 'DLSCA_ASCAD', MODEL: 'c', BATCH: 'fig26', FORCE: 1, REPRODUCE_ROOT: '' });
+  vscodeStub.window.showWarningMessage = async (m, o, ...b) => { assert.match(m, /is DONE in ASCAD_FIXTURE \(ENV=staging\)/); return b[0]; };
+  try { await p.snap({ scope: 'p:ASCAD_FIXTURE', action: 'reproduce', path: '/x/c_params.yaml' }); } finally { vscodeStub.window.showWarningMessage = warn; }
+  assert.deepEqual(started[1].vars, { ENV: 'staging', PROJECT: 'ASCAD_FIXTURE', MODEL: 'c', BATCH: 'peony', FORCE: 1, REPRODUCE_ROOT: '' });
 });
 
 test('SNAPSHOTS: a CUSTOM snapshot is reproduced with the chosen folder as its root, placed after the confirmation', async () => {
@@ -341,12 +385,12 @@ test('SNAPSHOTS: a CUSTOM snapshot is reproduced with the chosen folder as its r
   p.snapshots = { custom: { origin: 'pikachu', rows: [snapRow('a', '', { target: '/abs/1/2/3/pikachu/artifacts/dev/generated_models/a/config/a_params.yaml', placed: false }),
                                                        snapRow('z', '', { project: 'NOPE' })] } };
   await p.snap({ scope: 'custom', action: 'reproduce', path: '/x/a_params.yaml' });
-  assert.equal(started[0].proj, 'DLSCA_ASCAD');
-  assert.deepEqual(started[0].vars, { ENV: 'dev', PROJECT: 'DLSCA_ASCAD', MODEL: 'a', BATCH: 'fig26', FORCE: '', REPRODUCE_ROOT: '/abs/1/2/3/pikachu' });
-  assert.match(started[0].note, /from pikachu · ENV dev \(from the snapshot\) · outputs under \/abs\/1\/2\/3\/pikachu \(every paths: entry; configs and scripts of project DLSCA_ASCAD\)/);
+  assert.equal(started[0].proj, 'ASCAD_FIXTURE');
+  assert.deepEqual(started[0].vars, { ENV: 'dev', PROJECT: 'ASCAD_FIXTURE', MODEL: 'a', BATCH: 'peony', FORCE: '', REPRODUCE_ROOT: '/abs/1/2/3/pikachu' });
+  assert.match(started[0].note, /from pikachu · ENV dev \(from the snapshot\) · outputs under \/abs\/1\/2\/3\/pikachu \(every paths: entry; configs and scripts of project ASCAD_FIXTURE\)/);
   assert.match(started[0].note, /first copied to \/abs\/1\/2\/3\/pikachu\/artifacts\/dev\/generated_models\/a\/config\/a_params\.yaml/);
   assert.equal(typeof started[0].opts.before, 'function');                                         // placed by layout.py place --into, after OK
-  assert.equal(started[0].opts.log, '/abs/1/2/3/pikachu/artifacts/dev/tmux_logs/fig26.txt');
+  assert.equal(started[0].opts.log, '/abs/1/2/3/pikachu/artifacts/dev/tmux_logs/peony.txt');
   seen.warning.length = 0;
   await p.snap({ scope: 'custom', action: 'reproduce', path: '/x/z_params.yaml' });
   assert.match(seen.warning[0], /project NOPE is not in master.yaml/);
@@ -359,30 +403,30 @@ test('SNAPSHOTS: Reproduce asks the destination: the project itself, or a folder
   p.tick = () => {};
   const store = {};
   p.context = { workspaceState: { get: k => store[k], update: async (k, v) => { store[k] = v; } } };
-  p.snapshots = { 'p:DLSCA_ASCAD': { rows: [snapRow('a', 'done')] } };
+  p.snapshots = { 'p:ASCAD_FIXTURE': { rows: [snapRow('a', 'done')] } };
   const ask = vscodeStub.window.showInformationMessage;
   const asked = [];
   try {
     vscodeStub.window.showInformationMessage = async (m, o, ...b) => { asked.push([m, o.detail, b]); return b[0]; };   // the project itself
     seen.warning.length = 0;
-    await p.snap({ scope: 'p:DLSCA_ASCAD', action: 'reproduce', path: '/x/a_params.yaml' });         // DONE there: asks, Cancel
+    await p.snap({ scope: 'p:ASCAD_FIXTURE', action: 'reproduce', path: '/x/a_params.yaml' });         // DONE there: asks, Cancel
     assert.equal(asked[0][0], 'Where should the reproduction write its outputs?');
-    assert.deepEqual(asked[0][2], ['In DLSCA_ASCAD', 'Choose a folder…']);
-    assert.match(asked[0][1], /In DLSCA_ASCAD: [\s\S]*a DONE run's results there are replaced\.\n\nChoose a folder…: a folder outside the repository/);
-    assert.match(seen.warning[0], /is DONE in DLSCA_ASCAD/);
+    assert.deepEqual(asked[0][2], ['In ASCAD_FIXTURE', 'Choose a folder…']);
+    assert.match(asked[0][1], /In ASCAD_FIXTURE: [\s\S]*a DONE run's results there are replaced\.\n\nChoose a folder…: a folder outside the repository/);
+    assert.match(seen.warning[0], /is DONE in ASCAD_FIXTURE/);
     assert.equal(started.length, 0);
     const dest = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-dest-'));
     vscodeStub.window.showInformationMessage = async (m, o, ...b) => b[b.length - 1];               // Choose a folder…
     vscodeStub.window.showOpenDialog = async () => [{ fsPath: dest }];
-    await p.snap({ scope: 'p:DLSCA_ASCAD', action: 'reproduce', path: '/x/a_params.yaml' });         // not registered there: no DONE question
+    await p.snap({ scope: 'p:ASCAD_FIXTURE', action: 'reproduce', path: '/x/a_params.yaml' });         // not registered there: no DONE question
     assert.equal(started[0].vars.REPRODUCE_ROOT, dest);
     assert.equal(started[0].vars.FORCE, '');
     assert.match(started[0].note, new RegExp(`outputs under ${dest}[\\s\\S]*first copied to its params_out path under ${dest}`));
     assert.equal(typeof started[0].opts.before, 'function');
-    assert.equal(started[0].opts.log, path.join(dest, 'artifacts', 'dev', 'tmux_logs', 'fig26.txt'));
+    assert.equal(started[0].opts.log, path.join(dest, 'artifacts', 'dev', 'tmux_logs', 'peony.txt'));
     assert.equal(store['traceflow.reproduceDest'], dest);
     vscodeStub.window.showOpenDialog = async () => [{ fsPath: ROOT }];                               // the repository: refused
-    await p.snap({ scope: 'p:DLSCA_ASCAD', action: 'reproduce', path: '/x/a_params.yaml' });
+    await p.snap({ scope: 'p:ASCAD_FIXTURE', action: 'reproduce', path: '/x/a_params.yaml' });
     assert.match(seen.warning[seen.warning.length - 1], /holds the repository/);
     assert.equal(started.length, 1);
   } finally {
@@ -393,21 +437,21 @@ test('SNAPSHOTS: Reproduce asks the destination: the project itself, or a folder
 
 test('Figures: Delete removes a drawn job folder after one question; a folder outside graphs/jobs is refused', async () => {
   const jobs = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-jobs-'));
-  const dir = path.join(jobs, 'job_048_fig20');
+  const dir = path.join(jobs, 'job_048_lupin');
   fs.mkdirSync(path.join(dir, 'sub'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'sub', 'a.pdf'), '');
   const p = panel({ ...P, graph_jobs_dir: jobs });
   p.pollFigures = () => {};
   seen.warning.length = 0;
-  await p.deleteFigure('DLSCA_ASCAD', dir);                                       // Cancel
-  assert.match(seen.warning[0], /Delete the drawn figure job_048_fig20\?[\s\S]*2 file\(s\)[\s\S]*Draw makes it again/);
+  await p.deleteFigure('ASCAD_FIXTURE', dir);                                       // Cancel
+  assert.match(seen.warning[0], /Delete the drawn figure job_048_lupin\?[\s\S]*2 file\(s\)[\s\S]*Draw makes it again/);
   assert.ok(fs.existsSync(dir));
   const warn = vscodeStub.window.showWarningMessage;
   vscodeStub.window.showWarningMessage = async (...a) => { seen.warning.push(text(a)); return 'Delete'; };
   try {
-    await p.deleteFigure('DLSCA_ASCAD', jobs);                                    // the jobs folder itself: refused
+    await p.deleteFigure('ASCAD_FIXTURE', jobs);                                    // the jobs folder itself: refused
     assert.match(seen.warning[seen.warning.length - 1], /not a graph job folder/);
-    await p.deleteFigure('DLSCA_ASCAD', dir);
+    await p.deleteFigure('ASCAD_FIXTURE', dir);
   } finally { vscodeStub.window.showWarningMessage = warn; }
   assert.ok(!fs.existsSync(dir));
   assert.ok(fs.existsSync(jobs));
@@ -430,19 +474,19 @@ test('Done tile → Test: refused when the snapshot says perform_attack.test.att
   const started = [];
   p.startLong = async (proj, target, vars, commands, note) => { started.push({ target, vars, note }); return true; };
   seen.warning.length = 0;
-  await p.run({ action: 'test-run', project: 'DLSCA_ASCAD', key: 'h0' });
+  await p.run({ action: 'test-run', project: 'ASCAD_FIXTURE', key: 'h0' });
   assert.match(seen.warning[0], /zero is not tested[\s\S]*Refused: its snapshot says perform_attack: test: attack_times: 0/);
   assert.equal(started.length, 0);
-  await p.run({ action: 'test-run', project: 'DLSCA_ASCAD', key: 'hf' });
+  await p.run({ action: 'test-run', project: 'ASCAD_FIXTURE', key: 'hf' });
   assert.match(seen.warning[1], /broke is FAILED: only a DONE run is tested/);
-  await p.run({ action: 'test-run', project: 'DLSCA_ASCAD', key: 'h3' });
-  assert.deepEqual(started[0].vars, { ENV: 'dev', PROJECT: 'DLSCA_ASCAD', MODEL: 'three' });
+  await p.run({ action: 'test-run', project: 'ASCAD_FIXTURE', key: 'h3' });
+  assert.deepEqual(started[0].vars, { ENV: 'dev', PROJECT: 'ASCAD_FIXTURE', MODEL: 'three' });
   assert.equal(started[0].target, 'test');
 });
 
 test('Failed tile → Delete: that run goes to the dry run whatever the Housekeeping filters show', async () => {
   const p = panel(P);
-  const store = { 'traceflow.deleteFilters': { DLSCA_ASCAD: { STATUS: 'done' } } };      // would hide a failed run
+  const store = { 'traceflow.deleteFilters': { ASCAD_FIXTURE: { STATUS: 'done' } } };      // would hide a failed run
   p.context = { workspaceState: { get: k => store[k], update: async (k, v) => { store[k] = v; } } };
   p.pollProcesses = async () => { p.busy = []; p.sessions = {}; };
   p.registry = () => ({ hf: { model_name: 'broke', status: 'FAILED', env: 'dev' }, hd: { model_name: 'fine', status: 'DONE', env: 'dev' } });
@@ -450,10 +494,10 @@ test('Failed tile → Delete: that run goes to the dry run whatever the Housekee
   p.capture = async line => { bashed.push(line); return JSON.stringify(planOf('dev', [['broke', 'ASCAD_MLPbest', 'FAILED', []]])); };
   const warn = vscodeStub.window.showWarningMessage;
   vscodeStub.window.showWarningMessage = async () => undefined;                     // Cancel after the dry run
-  try { await p.run({ action: 'delete-run', project: 'DLSCA_ASCAD', key: 'hf' }); }
+  try { await p.run({ action: 'delete-run', project: 'ASCAD_FIXTURE', key: 'hf' }); }
   finally { vscodeStub.window.showWarningMessage = warn; }
   assert.equal(bashed.length, 1);
-  assert.match(bashed[0], /ENV=dev PROJECT=DLSCA_ASCAD MODEL=broke JSON=1/);
+  assert.match(bashed[0], /ENV=dev PROJECT=ASCAD_FIXTURE MODEL=broke JSON=1/);
 });
 
 test('dialogs: a modal one shows its first line as the heading and the rest as the wrapped detail', async () => {
@@ -467,7 +511,7 @@ test('dialogs: a modal one shows its first line as the heading and the rest as t
     await E.dialog('showWarningMessage')(long, { modal: true });
     assert.deepEqual(calls[1], ['TraceFlow: not torn down.', { modal: true, detail: 'Let the current run finish: an experiment is running on this machine\nright now.' }]);
     // every line of a modal dialog fits 72 characters; a long path breaks after a '/'
-    const path_ = '/home/u/TraceFlow/projects/DLSCA_ASCAD/artifacts/dev/generated_models/eyelash_cheddar/config/eyelash_cheddar_params.yaml';
+    const path_ = '/home/u/TraceFlow/projects/ASCAD_FIXTURE/artifacts/dev/generated_models/eyelash_cheddar/config/eyelash_cheddar_params.yaml';
     await E.dialog('showWarningMessage')(`TraceFlow: eyelash_cheddar is not tested.\n\nRefused: its snapshot says perform_attack: test: attack_times: 0, so its test traces are never attacked.\n\n${path_}`, { modal: true });
     const shown = calls[2][1].detail.split('\n');
     assert.ok(shown.every(l => l.length <= 72), shown.join('|'));
@@ -478,24 +522,24 @@ test('dialogs: a modal one shows its first line as the heading and the rest as t
   } finally { vscodeStub.window.showWarningMessage = warn; }
 });
 
-test('TESTS → Test All / Test Budget: test_config.yaml\'s attack, make test MODEL=<run> EXTERNAL=1 [BUDGET=1], appended', async () => {
-  const p = panel({ ...P, path: path.join(ROOT, 'projects', 'DLSCA_ASCAD'), registry: path.join(os.tmpdir(), 'none', 'run_registry.json') });
-  p.registry = () => ({ h1: { model_name: 'eyelash_cheddar', status: 'DONE', env: 'dev', path: 'DLSCA_ASCAD/artifacts/dev/generated_models/eyelash_cheddar' },
+test('TESTS → Test All / Test Budget: test_config.yaml\'s attack, make test MODEL=<run> EXTERNAL=1 [BUDGET=1], appended', () => withFixture(async ({ projects }) => {
+  const p = panel({ ...P, path: path.join(projects, 'ASCAD_FIXTURE'), registry: path.join(os.tmpdir(), 'none', 'run_registry.json') });
+  p.registry = () => ({ h1: { model_name: 'eyelash_cheddar', status: 'DONE', env: 'dev', path: 'ASCAD_FIXTURE/artifacts/dev/generated_models/eyelash_cheddar' },
                         h2: { model_name: 'broke', status: 'FAILED', env: 'dev' } });
   const started = [];
   p.startLong = async (proj, target, vars, commands, note, opts) => { started.push({ target, vars, note, opts }); return true; };
   seen.warning.length = 0;
-  await p.run({ action: 'external-test', project: 'DLSCA_ASCAD', key: 'h2' });
+  await p.run({ action: 'external-test', project: 'ASCAD_FIXTURE', key: 'h2' });
   assert.match(seen.warning[0], /broke is FAILED: only a DONE run is tested/);
-  await p.run({ action: 'external-test', project: 'DLSCA_ASCAD', key: 'h1' });
-  assert.deepEqual(started[0].vars, { ENV: 'dev', PROJECT: 'DLSCA_ASCAD', MODEL: 'eyelash_cheddar', EXTERNAL: 1 });
+  await p.run({ action: 'external-test', project: 'ASCAD_FIXTURE', key: 'h1' });
+  assert.deepEqual(started[0].vars, { ENV: 'dev', PROJECT: 'ASCAD_FIXTURE', MODEL: 'eyelash_cheddar', EXTERNAL: 1 });
   assert.match(started[0].note, /^Test All of eyelash_cheddar[^]*perform_attack\.test: attack_times 100, shuffle true, full_population; every test trace; attack_step 1; ge_thresholds 1/);
   assert.match(started[0].note, /appended[^]*The recorded test is not touched/);
-  await p.run({ action: 'external-test', project: 'DLSCA_ASCAD', key: 'h1', kind: 'budget' });
-  assert.deepEqual(started[1].vars, { ENV: 'dev', PROJECT: 'DLSCA_ASCAD', MODEL: 'eyelash_cheddar', EXTERNAL: 1, BUDGET: 1 });
+  await p.run({ action: 'external-test', project: 'ASCAD_FIXTURE', key: 'h1', kind: 'budget' });
+  assert.deepEqual(started[1].vars, { ENV: 'dev', PROJECT: 'ASCAD_FIXTURE', MODEL: 'eyelash_cheddar', EXTERNAL: 1, BUDGET: 1 });
   assert.match(started[1].note, /^Test Budget of eyelash_cheddar[^]*each attack its data entry's attack_trace_budget traces/);
-  assert.equal(started[0].opts.log, path.join(ROOT, 'projects', 'DLSCA_ASCAD', 'artifacts', 'dev', 'generated_models', 'eyelash_cheddar', 'test', 'test_log.txt'));
-});
+  assert.equal(started[0].opts.log, path.join(projects, 'ASCAD_FIXTURE', 'artifacts', 'dev', 'generated_models', 'eyelash_cheddar', 'test', 'test_log.txt'));
+}));
 
 test('TESTS lists every DONE run with its external tests in index order; Experiment Settings → test_config.yaml → Test is external', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-tests-'));
@@ -512,8 +556,8 @@ test('TESTS lists every DONE run with its external tests in index order; Experim
   const started = [];
   p.startLong = async (proj, target, vars) => { started.push({ target, vars }); return true; };
   p.envFor = async () => 'dev';
-  await p.run({ action: 'test', project: 'DLSCA_ASCAD' });
-  assert.deepEqual(started[0], { target: 'test', vars: { ENV: 'dev', PROJECT: 'DLSCA_ASCAD', EXTERNAL: 1 } });
+  await p.run({ action: 'test', project: 'ASCAD_FIXTURE' });
+  assert.deepEqual(started[0], { target: 'test', vars: { ENV: 'dev', PROJECT: 'ASCAD_FIXTURE', EXTERNAL: 1 } });
 });
 
 test('Experiment Settings → import_config.yaml → Import runs make import for the project (every import not DONE)', async () => {
@@ -521,8 +565,8 @@ test('Experiment Settings → import_config.yaml → Import runs make import for
   const started = [];
   p.startLong = async (proj, target, vars, commands, note) => { started.push({ target, vars, commands, note }); return true; };
   p.envFor = async () => 'dev';
-  await p.run({ action: 'import', project: 'DLSCA_ASCAD' });
-  assert.deepEqual(started.map(s => [s.target, s.vars, s.commands]), [['import', { ENV: 'dev', PROJECT: 'DLSCA_ASCAD' }, null]]);
+  await p.run({ action: 'import', project: 'ASCAD_FIXTURE' });
+  assert.deepEqual(started.map(s => [s.target, s.vars, s.commands]), [['import', { ENV: 'dev', PROJECT: 'ASCAD_FIXTURE' }, null]]);
   assert.match(started[0].note, /not DONE yet \(new, failed or interrupted\)[\s\S]*DONE ones are skipped/);
 });
 
@@ -570,11 +614,11 @@ test('SNAPSHOTS: Scan refuses an empty or wrong filter before scanning', async (
   const p = panel({ ...P, model_ids: ['ASCAD_MLPbest'], datasets: ['ascad'] });
   p.tick = () => {};
   seen.warning.length = 0;
-  await p.snap({ scope: 'p:DLSCA_ASCAD', action: 'scan', filters: {} });
-  assert.match(p.snapshots['p:DLSCA_ASCAD'].error, /fill at least one filter/);
-  await p.snap({ scope: 'p:DLSCA_ASCAD', action: 'scan', filters: { DATASET: 'ascad_desync9' } });
-  assert.match(p.snapshots['p:DLSCA_ASCAD'].error, /wrong entry: DATASET=ascad_desync9 is not a dataset of params.yaml: ascad/);
-  assert.equal(p.snapshots['p:DLSCA_ASCAD'].scanning, false);
+  await p.snap({ scope: 'p:ASCAD_FIXTURE', action: 'scan', filters: {} });
+  assert.match(p.snapshots['p:ASCAD_FIXTURE'].error, /fill at least one filter/);
+  await p.snap({ scope: 'p:ASCAD_FIXTURE', action: 'scan', filters: { DATASET: 'ascad_desync9' } });
+  assert.match(p.snapshots['p:ASCAD_FIXTURE'].error, /wrong entry: DATASET=ascad_desync9 is not a dataset of params.yaml: ascad/);
+  assert.equal(p.snapshots['p:ASCAD_FIXTURE'].scanning, false);
   assert.equal(seen.warning.length, 2);
 });
 
@@ -582,10 +626,10 @@ test('Docker tear down: refused while an experiment runs; asks ENV and once; OK 
   const p = panel(P);
   const lines = [];
   p.terminal = (name, line) => lines.push(line);
-  p.pollProcesses = async () => { p.busy = ['make experiment ENV=dev PROJECT=DLSCA_ASCAD QUEUE=fig26']; p.sessions = {}; };
+  p.pollProcesses = async () => { p.busy = ['make experiment ENV=dev PROJECT=ASCAD_FIXTURE QUEUE=peony']; p.sessions = {}; };
   seen.warning.length = 0;
   await p.dockerTeardown();                                                     // busy: the force offer, declined
-  assert.match(seen.warning[0], /not torn down: an experiment is running on this machine[\s\S]*QUEUE=fig26[\s\S]*force the tear down/);
+  assert.match(seen.warning[0], /not torn down: an experiment is running on this machine[\s\S]*QUEUE=peony[\s\S]*force the tear down/);
   assert.equal(lines.length, 0);
   p.pollProcesses = async () => { p.busy = []; p.sessions = {}; };
   p.docker.building = true;
@@ -598,7 +642,7 @@ test('Docker tear down: refused while an experiment runs; asks ENV and once; OK 
   assert.equal(p.docker.building, false);
   p.docker.building = false;
   await p.dockerTeardown();                                                     // Cancel
-  assert.match(seen.warning[seen.warning.length - 1], /Tear down Docker \(ENV=dev\)\?[\s\S]*whole containerd namespace/);
+  assert.match(seen.warning[seen.warning.length - 1], /Tear down Docker \(ENV=dev\)\?[\s\S]*only your own images, volumes and build cache, nobody else/);
   assert.equal(lines.length, 0);
   const warn = vscodeStub.window.showWarningMessage;
   vscodeStub.window.showWarningMessage = async (...a) => { seen.warning.push(text(a)); return 'Tear down'; };
@@ -616,10 +660,10 @@ test('Kill build: nothing to kill without a build; asks once; OK runs the pkill 
   vscodeStub.window.showInformationMessage = async m => { said.push(m); };
   try { await p.dockerKillBuild(); } finally { vscodeStub.window.showInformationMessage = info; }
   assert.deepEqual(said, ['TraceFlow: no image build runs.']);
-  p.builds = async () => ['4242 nerdctl --namespace default build -f deployment/docker/Dockerfile .'];
+  p.builds = async () => ['4242 podman build -f deployment/docker/Dockerfile --target dev -t sidechannel:dev-x .'];
   seen.warning.length = 0;
   await p.dockerKillBuild();                                                    // Cancel
-  assert.match(seen.warning[0], /Kill the image build\?[\s\S]*4242 nerdctl/);
+  assert.match(seen.warning[0], /Kill the image build\?[\s\S]*4242 podman build/);
   assert.equal(lines.length, 0);
   const warn = vscodeStub.window.showWarningMessage;
   vscodeStub.window.showWarningMessage = async () => 'Kill build';
@@ -630,21 +674,21 @@ test('Kill build: nothing to kill without a build; asks once; OK runs the pkill 
 
 test('Delete database: only the ticked runs the filters show are deleted', async () => {
   const p = panel(P);
-  const store = { 'traceflow.deleteFilters': { DLSCA_ASCAD: { ENV: 'dev' } } };
+  const store = { 'traceflow.deleteFilters': { ASCAD_FIXTURE: { ENV: 'dev' } } };
   p.context = { workspaceState: { get: k => store[k], update: async (k, v) => { store[k] = v; } } };
   p.pollProcesses = async () => { p.busy = []; p.sessions = {}; };
   p.registry = () => REG;
   const bashed = [];
-  p.capture = async line => { bashed.push(line); return JSON.stringify(planOf('dev', [['cake_bacon', 'ASCAD_MLPbest', 'DONE', ['fig26']]])); };
+  p.capture = async line => { bashed.push(line); return JSON.stringify(planOf('dev', [['cake_bacon', 'ASCAD_MLPbest', 'DONE', ['peony']]])); };
   const warn = vscodeStub.window.showWarningMessage;
   vscodeStub.window.showWarningMessage = async () => undefined;                     // Cancel
-  try { await p.run({ action: 'delete-database', project: 'DLSCA_ASCAD', hashes: ['h1', 'h3'] }); }   // h3 is staging: hidden
+  try { await p.run({ action: 'delete-database', project: 'ASCAD_FIXTURE', hashes: ['h1', 'h3'] }); }   // h3 is staging: hidden
   finally { vscodeStub.window.showWarningMessage = warn; }
   assert.equal(bashed.length, 1);
-  assert.match(bashed[0], /ENV=dev PROJECT=DLSCA_ASCAD MODEL=cake_bacon JSON=1/);
+  assert.match(bashed[0], /ENV=dev PROJECT=ASCAD_FIXTURE MODEL=cake_bacon JSON=1/);
   p.tick = () => {};
-  await p.setDelFilters('DLSCA_ASCAD', { ENV: ' ', NAME: 'owl' });
-  assert.deepEqual(store['traceflow.deleteFilters'].DLSCA_ASCAD, { NAME: 'owl' });
+  await p.setDelFilters('ASCAD_FIXTURE', { ENV: ' ', NAME: 'owl' });
+  assert.deepEqual(store['traceflow.deleteFilters'].ASCAD_FIXTURE, { NAME: 'owl' });
 });
 
 test('Export to Graph Config: nothing picked, or picks of two metrics, is refused before graph_config.yaml is touched', async () => {
@@ -652,9 +696,9 @@ test('Export to Graph Config: nothing picked, or picks of two metrics, is refuse
   p.followed = () => ({ env: 'dev' });
   seen.info.length = 0;
   seen.warning.length = 0;
-  await p.run({ action: 'graph-export', project: 'DLSCA_ASCAD', picks: [] });
+  await p.run({ action: 'graph-export', project: 'ASCAD_FIXTURE', picks: [] });
   assert.match(seen.info[0], /pick a metric beside each run/);
-  await p.run({ action: 'graph-export', project: 'DLSCA_ASCAD', picks: [
+  await p.run({ action: 'graph-export', project: 'ASCAD_FIXTURE', picks: [
     { name: 'a', key: 'cross_validation|validation|mean_attack_rank_curve' },
     { name: 'b', key: 'cross_validation|validation|mean_accuracy' }] });
   assert.match(seen.warning[0], /one figure draws one metric; the picked runs name 2/);
@@ -662,13 +706,13 @@ test('Export to Graph Config: nothing picked, or picks of two metrics, is refuse
 
 test('A graph job removed in the editor: the panel asks whether the later jobs move down, Leave the gap does nothing', async () => {
   const p = panel(P);
-  const before = { DLSCA_ASCAD: [0, 1, 2, 3] };
-  p.layout = { projects: [{ ...P, name: 'DLSCA_ASCAD', graph_jobs: [{ id: 0 }, { id: 1 }, { id: 3 }] }] };
+  const before = { ASCAD_FIXTURE: [0, 1, 2, 3] };
+  p.layout = { projects: [{ ...P, name: 'ASCAD_FIXTURE', graph_jobs: [{ id: 0 }, { id: 1 }, { id: 3 }] }] };
   seen.info.length = 0;
   await p.offerGapClose(before);                                  // the stub cancels: the gap stays
-  assert.match(seen.info[0], /graph job 2 removed from DLSCA_ASCAD's graph_config\.yaml\..*Shift ids moves every later job down/);
+  assert.match(seen.info[0], /graph job 2 removed from ASCAD_FIXTURE's graph_config\.yaml\..*Shift ids moves every later job down/);
   seen.info.length = 0;
-  await p.offerGapClose({ DLSCA_ASCAD: [0, 1, 3] });              // nothing removed: no question
+  await p.offerGapClose({ ASCAD_FIXTURE: [0, 1, 3] });              // nothing removed: no question
   p.graphEditUntil = Date.now() + 1000;
   await p.offerGapClose(before);                                  // the panel's own edit: no question
   assert.equal(seen.info.length, 0);
@@ -679,16 +723,16 @@ test('Delete from Graph Config: a run in no such job is told so; Cancel removes 
     processes: ['validation'], models: ['a'] }] });
   seen.info.length = 0;
   seen.warning.length = 0;
-  await p.run({ action: 'graph-remove', project: 'DLSCA_ASCAD', name: 'b', key: 'cross_validation|validation|accuracy' });
+  await p.run({ action: 'graph-remove', project: 'ASCAD_FIXTURE', name: 'b', key: 'cross_validation|validation|accuracy' });
   assert.match(seen.info[0], /b is in no graph job drawing accuracy/);
-  await p.run({ action: 'graph-remove', project: 'DLSCA_ASCAD', name: 'a', key: 'cross_validation|validation|accuracy' });
+  await p.run({ action: 'graph-remove', project: 'ASCAD_FIXTURE', name: 'a', key: 'cross_validation|validation|accuracy' });
   assert.match(seen.warning[0], /remove a from graph job 4\?.*Graph job 4 then lists no run: it is deleted/);
 });
 
 test('Overlay Graph: the relative fit time asks for the reference model and sends it with the metrics', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-'));
   const calls = path.join(dir, 'calls.jsonl');
-  const plan = { ok: true, study: 'fig10_optimizers', queues: ['fig10_optimizers'], runs: ['a', 'b', 'c'],
+  const plan = { ok: true, study: 'ixia_optimizers', queues: ['ixia_optimizers'], runs: ['a', 'b', 'c'],
     axes: [{ key: 'dataset', values: ['ascad', 'ascad_desync100'] }, { key: 'trainer.optimizer.type', values: ['Adam', 'RMSprop'] }],
     legend: ['trainer.optimizer.type'],
     values: { a: { dataset: 'ascad', 'trainer.optimizer.type': 'Adam' }, b: { dataset: 'ascad', 'trainer.optimizer.type': 'RMSprop' },
@@ -696,7 +740,7 @@ test('Overlay Graph: the relative fit time asks for the reference model and send
     metrics: [{ source: 'cross_validation', process: 'train', metric: 'mean_fit_time_s', kind: 'per_epoch', logged: true, relative: true }] };
   const python = path.join(dir, 'python');                    // a stand-in: answers study-plan, records study
   fs.writeFileSync(python, `#!/bin/sh\nprintf '%s\\n' "$*" >> ${JSON.stringify(calls)}\n` +
-    `case "$*" in *study-plan*) echo '${JSON.stringify(plan)}';; *) echo '{"ok":true,"study":"fig10_optimizers","figures":2,"created":[{"id":9},{"id":10}],"kept":[]}';; esac\n`);
+    `case "$*" in *study-plan*) echo '${JSON.stringify(plan)}';; *) echo '{"ok":true,"study":"ixia_optimizers","figures":2,"created":[{"id":9},{"id":10}],"kept":[]}';; esac\n`);
   fs.chmodSync(python, 0o755);
   const titles = [];
   const before = vscodeStub.window.showQuickPick;
@@ -710,10 +754,10 @@ test('Overlay Graph: the relative fit time asks for the reference model and send
     const p = panel({ ...P, configs: [] });
     p.python = python;
     seen.info.length = 0;
-    await p.study(p.layout.projects[0], 'fig10_optimizers', 'dev');
+    await p.study(p.layout.projects[0], 'ixia_optimizers', 'dev');
     const sent = fs.readFileSync(calls, 'utf8').trim().split('\n');
     assert.equal(sent.length, 2);
-    assert.match(sent[1], /study --project DLSCA_ASCAD --env dev --queue fig10_optimizers --legend trainer.optimizer.type --metrics {2}--relative cross_validation\|train\|mean_fit_time_s --reference \{"trainer.optimizer.type":"RMSprop"\}$/);
+    assert.match(sent[1], /study --project ASCAD_FIXTURE --env dev --queue ixia_optimizers --legend trainer.optimizer.type --metrics {2}--relative cross_validation\|train\|mean_fit_time_s --reference \{"trainer.optimizer.type":"RMSprop"\}$/);
     assert.match(titles[2], /the reference model of the relative metric/);
     assert.match(seen.info[0], /created graph job\(s\) 9, 10/);
   } finally { vscodeStub.window.showQuickPick = before; }
@@ -728,14 +772,14 @@ test('Add a Queue: the key typed in the panel (not one there, no spaces), writte
   p.apply = async m => applied.push(m);
   p.sendTree = async (f, note) => notes.push(note);
   try {
-    const msg = { project: 'DLSCA_ASCAD', file: '/q/experiment_queue.yaml', sha: 's', keys: ['fig26'] };
-    await p.addQueue({ ...msg, name: 'fig26' });
+    const msg = { project: 'ASCAD_FIXTURE', file: '/q/experiment_queue.yaml', sha: 's', keys: ['peony'] };
+    await p.addQueue({ ...msg, name: 'peony' });
     await p.addQueue({ ...msg, name: 'fig 27' });
-    assert.deepEqual(notes, ['refused: no queue added: fig26 is a queue already', 'refused: no queue added: letters, digits, _ . - (no spaces)']);
-    await p.addQueue({ ...msg, name: ' fig27 ' });
+    assert.deepEqual(notes, ['refused: no queue added: peony is a queue already', 'refused: no queue added: letters, digits, _ . - (no spaces)']);
+    await p.addQueue({ ...msg, name: ' quince ' });
     assert.deepEqual(applied, [{ file: '/q/experiment_queue.yaml', sha: 's', edits: [
-      { op: 'put', path: [], key: 'fig27', value: '' },
-      { op: 'add', path: ['fig27'], value: 'make orchestrate ENV=dev PROJECT=DLSCA_ASCAD DATASET=ascad MODEL_ID=ASCAD_MLPbest' }] }]);
+      { op: 'put', path: [], key: 'quince', value: '' },
+      { op: 'add', path: ['quince'], value: 'make orchestrate ENV=dev PROJECT=ASCAD_FIXTURE DATASET=ascad MODEL_ID=ASCAD_MLPbest' }] }]);
   } finally { p.stop(); }
 });
 
@@ -745,23 +789,23 @@ test('Add a Job / Add a Facet: the name typed in the panel (its form, not taken)
   const python = path.join(dir, 'python');
   fs.writeFileSync(python, `#!/bin/sh\nprintf '%s\\n' "$*" >> ${JSON.stringify(calls)}\necho '{"ok":true,"created":9,"name":"x"}'\n`);
   fs.chmodSync(python, 0o755);
-  const p = panel({ ...P, graph_jobs: [{ id: 0, name: 'fig2_rank' }], graph_facets: [{ id: 1, name: 'fig26_id_and_hw' }] });
+  const p = panel({ ...P, graph_jobs: [{ id: 0, name: 'bluet_rank' }], graph_facets: [{ id: 1, name: 'peony_id_and_hw' }] });
   p.python = python;
   p.scheduleRelayout = () => {};
   seen.info.length = 0;
   seen.warning.length = 0;
   try {
-    await p.addJob({ project: 'DLSCA_ASCAD', name: 'my figure' });
-    await p.addJob({ project: 'DLSCA_ASCAD', name: 'fig2_rank' });
-    await p.addFacet({ project: 'DLSCA_ASCAD', name: 'fig26_id_and_hw' });
+    await p.addJob({ project: 'ASCAD_FIXTURE', name: 'my figure' });
+    await p.addJob({ project: 'ASCAD_FIXTURE', name: 'bluet_rank' });
+    await p.addFacet({ project: 'ASCAD_FIXTURE', name: 'peony_id_and_hw' });
     assert.deepEqual(seen.warning, ['TraceFlow: no job added: letters, digits, _ . - and {{metric}}-style placeholders, no spaces',
-      'TraceFlow: no job added: fig2_rank is a job already', 'TraceFlow: no facet added: fig26_id_and_hw is a facet already']);
+      'TraceFlow: no job added: bluet_rank is a job already', 'TraceFlow: no facet added: peony_id_and_hw is a facet already']);
     assert.equal(fs.existsSync(calls), false);
-    await p.addJob({ project: 'DLSCA_ASCAD', name: '{{metric}}_fig27' });
-    await p.addFacet({ project: 'DLSCA_ASCAD', name: 'fig27_two' });
+    await p.addJob({ project: 'ASCAD_FIXTURE', name: '{{metric}}_quince' });
+    await p.addFacet({ project: 'ASCAD_FIXTURE', name: 'quince_two' });
     assert.deepEqual(fs.readFileSync(calls, 'utf8').trim().split('\n'), [
-      '-m services.graph_manager.graph_export new-job --project DLSCA_ASCAD --title {{metric}}_fig27',
-      '-m services.graph_manager.graph_export new-facet --project DLSCA_ASCAD --title fig27_two']);
+      '-m services.graph_manager.graph_export new-job --project ASCAD_FIXTURE --title {{metric}}_quince',
+      '-m services.graph_manager.graph_export new-facet --project ASCAD_FIXTURE --title quince_two']);
     assert.match(seen.info[0], /graph job 9 \(x\) added to graph_config.yaml: list its models, then set enabled: true/);
   } finally { p.stop(); }
 });
@@ -775,7 +819,7 @@ test('Add a Model: the model_id and kind chosen in the panel (not one there), a 
   p.sendTree = async (f, note) => notes.push(note);
   p.modelIds = async () => ['ASCAD_CNNbase'];                 // read from the file at the moment of adding
   try {
-    const msg = { project: 'DLSCA_ASCAD', file: '/p/params.yaml', sha: 's', ids: [], kinds: ['CNN', 'MLP'], named: ['ResNet50_1D'] };
+    const msg = { project: 'ASCAD_FIXTURE', file: '/p/params.yaml', sha: 's', ids: [], kinds: ['CNN', 'MLP'], named: ['ResNet50_1D'] };
     await p.addModel({ ...msg, name: 'ASCAD_CNNbase', kind: 'CNN' });
     await p.addModel({ ...msg, name: 'my cnn', kind: 'CNN' });
     await p.addModel({ ...msg, name: 'MY_CNN', kind: 'LSTM' });
@@ -797,9 +841,9 @@ test('a run of the project notes on the configs it reads that changes apply to t
   p.layout = { projects: [Q, O] };
   p.busy = [];
   assert.equal(p.runNote('/c/params.yaml'), null);
-  p.busy = ['make experiment ENV=dev PROJECT=DLSCA_ASCAD QUEUE=fig26'];
+  p.busy = ['make experiment ENV=dev PROJECT=ASCAD_FIXTURE QUEUE=peony'];
   for (const f of ['/c/params.yaml', '/c/experiment_queue.yaml', '/c/dev.yaml']) {
-    assert.match(p.runNote(f), /^A run of DLSCA_ASCAD is ongoing \(make experiment .*QUEUE=fig26\): it reads the config frozen at its start, so changes apply to the next run\.$/);
+    assert.match(p.runNote(f), /^A run of ASCAD_FIXTURE is ongoing \(make experiment .*QUEUE=peony\): it reads the config frozen at its start, so changes apply to the next run\.$/);
   }
   assert.equal(p.runNote('/c/graph_config.yaml'), null);
   assert.equal(p.runNote('/o/params.yaml'), null);
@@ -817,13 +861,13 @@ test('a queue\'s ×, and an id-less job\'s or facet\'s ×, ask first and delete 
   vscodeStub.window.showWarningMessage = async (...a) => { seen.warning.push(text(a)); return answer; };
   try {
     seen.warning.length = 0;
-    const q = { file: '/c/experiment_queue.yaml', sha: 's', kind: 'queue', name: 'fig26', path: ['fig26'] };
+    const q = { file: '/c/experiment_queue.yaml', sha: 's', kind: 'queue', name: 'peony', path: ['peony'] };
     await p.deleteEntry(q);
-    assert.match(seen.warning[0], /Delete queue fig26 and its lines from experiment_queue.yaml\? Its runs \(if any were made\) keep their batch label/);
+    assert.match(seen.warning[0], /Delete queue peony and its lines from experiment_queue.yaml\? Its runs \(if any were made\) keep their batch label/);
     assert.equal(edits.length, 0);
     answer = 'Delete';
     await p.deleteEntry(q);
-    assert.deepEqual(edits.pop(), [{ file: '/c/experiment_queue.yaml', sha: 's', op: 'delete', path: ['fig26'] }, true]);
+    assert.deepEqual(edits.pop(), [{ file: '/c/experiment_queue.yaml', sha: 's', op: 'delete', path: ['peony'] }, true]);
     await p.deleteEntry({ file: '/c/graph_config.yaml', sha: 's', kind: 'job', name: 'name: ', path: ['jobs', 0] });
     assert.match(seen.warning.at(-1), /Delete job \(name: \) #0 from graph_config.yaml\? An entry without an id/);
     assert.deepEqual(edits.pop()[0], { file: '/c/graph_config.yaml', sha: 's', op: 'delete', path: ['jobs', 0] });
@@ -841,7 +885,7 @@ test('a queue\'s ×, and an id-less job\'s or facet\'s ×, ask first and delete 
 
 test('a model\'s × asks first, naming the queue lines that use it, and deletes only on Delete; during a run it says the run keeps its copy', async () => {
   const Q = { ...P, configs: [{ path: '/c/params.yaml' }],
-    queues: [{ key: 'fig26', commands: [{ MODEL_ID: 'ASCAD_CNNbase' }, { MODEL_ID: 'X' }] }, { key: 'fig2', commands: [{ MODEL_ID: 'X' }] }] };
+    queues: [{ key: 'peony', commands: [{ MODEL_ID: 'ASCAD_CNNbase' }, { MODEL_ID: 'X' }] }, { key: 'bluet', commands: [{ MODEL_ID: 'X' }] }] };
   const p = new E.Panel({});
   p.layout = { projects: [Q] };
   p.busy = [];
@@ -855,7 +899,7 @@ test('a model\'s × asks first, naming the queue lines that use it, and deletes 
     seen.warning.length = 0;
     const msg = { file: '/c/params.yaml', sha: 's', kind: 'model', name: 'ASCAD_CNNbase', path: ['model', 1] };
     await p.deleteEntry(msg);
-    assert.match(seen.warning[0], /Delete model ASCAD_CNNbase from params.yaml\? MODEL_ID=ASCAD_CNNbase is named by queue fig26 \(1 line\)/);
+    assert.match(seen.warning[0], /Delete model ASCAD_CNNbase from params.yaml\? MODEL_ID=ASCAD_CNNbase is named by queue peony \(1 line\)/);
     assert.equal(edits.length, 0);
     answer = 'Delete';
     await p.deleteEntry(msg);
@@ -863,9 +907,9 @@ test('a model\'s × asks first, naming the queue lines that use it, and deletes 
     assert.equal(asks.pop(), true);
     await p.deleteEntry({ ...msg, kind: 'data', name: 'ascad', path: ['data', 0] });
     assert.match(seen.warning[2], /No queue line names DATASET=ascad/);
-    p.busy = ['make experiment ENV=dev PROJECT=DLSCA_ASCAD QUEUE=fig26'];
+    p.busy = ['make experiment ENV=dev PROJECT=ASCAD_FIXTURE QUEUE=peony'];
     await p.deleteEntry(msg);
-    assert.match(seen.warning[3], /Delete model ASCAD_CNNbase .* A run of DLSCA_ASCAD is ongoing .* changes apply to the next run/);
+    assert.match(seen.warning[3], /Delete model ASCAD_CNNbase .* A run of ASCAD_FIXTURE is ongoing .* changes apply to the next run/);
     assert.equal(edits.length, 3);
   } finally { vscodeStub.window.showWarningMessage = before; p.stop(); }
 });
@@ -929,11 +973,11 @@ test('MASTER CONTROL: Add a Project writes the blueprint entry; × removes one (
 
 test('RUN SINGLE EXPERIMENT → Start: the line as single_runs.yaml holds it, as make orchestrate; a line that cannot run is refused', async () => {
   const Q = { ...P, datasets: ['ascad'], model_ids: ['A'], single_runs: [
-    { index: 0, line: 'make orchestrate ENV=prod PROJECT=DLSCA_ASCAD DATASET=ascad MODEL_ID=A', ENV: 'prod', DATASET: 'ascad', MODEL_ID: 'A', error: '' },
-    { index: 1, line: 'make orchestrate ENV=dev PROJECT=DLSCA_ASCAD DATASET=ascad MODEL_ID=GONE', ENV: 'dev', DATASET: 'ascad', MODEL_ID: 'GONE', error: '' },
+    { index: 0, line: 'make orchestrate ENV=prod PROJECT=ASCAD_FIXTURE DATASET=ascad MODEL_ID=A', ENV: 'prod', DATASET: 'ascad', MODEL_ID: 'A', error: '' },
+    { index: 1, line: 'make orchestrate ENV=dev PROJECT=ASCAD_FIXTURE DATASET=ascad MODEL_ID=GONE', ENV: 'dev', DATASET: 'ascad', MODEL_ID: 'GONE', error: '' },
     { index: 2, line: 'make orchestrate ENV=dev PROJECT=X DATASET=ascad MODEL_ID=A', ENV: 'dev', PROJECT: 'X', DATASET: 'ascad', MODEL_ID: 'A', error: '' },
     { index: 3, line: 'make orchestrate ENV=dev PROJECT=OTHER DATASET=dpav4 MODEL_ID=Z', ENV: 'dev', PROJECT: 'OTHER', DATASET: 'dpav4', MODEL_ID: 'Z', error: '' },
-    { index: 4, line: 'make orchestrate ENV=dev PROJECT=DLSCA_ASCAD DATASET=ascad', error: 'ENV, DATASET and MODEL_ID are needed' }] };
+    { index: 4, line: 'make orchestrate ENV=dev PROJECT=ASCAD_FIXTURE DATASET=ascad', error: 'ENV, DATASET and MODEL_ID are needed' }] };
   const p = panel(Q);
   p.layout.projects.push({ name: 'OTHER', datasets: ['dpav4'], model_ids: ['Z'], queues: [] });
   p.followed = () => ({ env: 'dev', source: 'test' });
@@ -941,17 +985,17 @@ test('RUN SINGLE EXPERIMENT → Start: the line as single_runs.yaml holds it, as
   p.startLong = async (proj, kind, vars, n) => started.push([proj.name, kind, vars, n]);
   seen.warning.length = 0;
   try {
-    await p.run({ action: 'single', project: 'DLSCA_ASCAD', key: '0' });
-    assert.deepEqual(started, [['DLSCA_ASCAD', 'orchestrate', { ENV: 'prod', PROJECT: 'DLSCA_ASCAD', DATASET: 'ascad', MODEL_ID: 'A' }, 1]]);
-    await p.run({ action: 'single', project: 'DLSCA_ASCAD', key: '1' });
-    assert.match(seen.warning.pop(), /single run 2 not started: MODEL_ID=GONE is no model_id of DLSCA_ASCAD's params.yaml/);
-    await p.run({ action: 'single', project: 'DLSCA_ASCAD', key: '2' });
+    await p.run({ action: 'single', project: 'ASCAD_FIXTURE', key: '0' });
+    assert.deepEqual(started, [['ASCAD_FIXTURE', 'orchestrate', { ENV: 'prod', PROJECT: 'ASCAD_FIXTURE', DATASET: 'ascad', MODEL_ID: 'A' }, 1]]);
+    await p.run({ action: 'single', project: 'ASCAD_FIXTURE', key: '1' });
+    assert.match(seen.warning.pop(), /single run 2 not started: MODEL_ID=GONE is no model_id of ASCAD_FIXTURE's params.yaml/);
+    await p.run({ action: 'single', project: 'ASCAD_FIXTURE', key: '2' });
     assert.match(seen.warning.pop(), /single run 3 not started: PROJECT=X is no project of master.yaml/);
-    await p.run({ action: 'single', project: 'DLSCA_ASCAD', key: '4' });
+    await p.run({ action: 'single', project: 'ASCAD_FIXTURE', key: '4' });
     assert.match(seen.warning.pop(), /single run 5 not started: ENV, DATASET and MODEL_ID are needed/);
-    await p.run({ action: 'single', project: 'DLSCA_ASCAD', key: '3' });    // another project: runs as that one
+    await p.run({ action: 'single', project: 'ASCAD_FIXTURE', key: '3' });    // another project: runs as that one
     assert.deepEqual(started.pop(), ['OTHER', 'orchestrate', { ENV: 'dev', PROJECT: 'OTHER', DATASET: 'dpav4', MODEL_ID: 'Z' }, 1]);
-    await p.run({ action: 'single', project: 'DLSCA_ASCAD', key: '9' });
+    await p.run({ action: 'single', project: 'ASCAD_FIXTURE', key: '9' });
     assert.match(seen.warning.pop(), /no single run 9 in single_runs.yaml/);
     assert.equal(started.length, 1);
   } finally { p.stop(); }
@@ -970,7 +1014,7 @@ function planner() {
   p.sendTree = async () => {};
   p.view = { webview: { postMessage: async m => { viewSent.push(m); } } };
   p.openTrees.add(file);                                // Visualise is pressed in that params.yaml form: it is open
-  const pl = { project: 'DLSCA_ASCAD', file, panel: { webview: { postMessage: async m => { sent.push(m); } } } };
+  const pl = { project: 'ASCAD_FIXTURE', file, panel: { webview: { postMessage: async m => { sent.push(m); } } } };
   return { p, pl, file, sent, viewSent };
 }
 const LAYERS_A = [{ Flatten: {} }, { Linear: { in_features: 700, out_features: 'auto' } }];
@@ -986,13 +1030,13 @@ test('Plan a Model → Download: model_diagram.py gets the drawing and the env; 
   p.followed = () => ({ env: 'staging' });
   const root = p.root;
   try {
-    fs.writeFileSync(answer, JSON.stringify({ written: [path.join(root, 'projects/DLSCA_ASCAD/artifacts/staging/model_preview/A.png')],
+    fs.writeFileSync(answer, JSON.stringify({ written: [path.join(root, 'projects/ASCAD_FIXTURE/artifacts/staging/model_preview/A.png')],
       copied: ['/x/r1/model/r1_diagram.png', '/x/r2/model/r2_diagram.png'], skipped: ['r3'], denied: [] }));
     await p.plannerDownload(pl, { type: 'download', title: 'A', model_id: 'A', env: '', layers: [], export: { formats: ['png'] } });
-    assert.match(fs.readFileSync(path.join(dir, 'args'), 'utf8'), /-m services\.visualization\.vscode_monitor\.model_diagram --project DLSCA_ASCAD/);
+    assert.match(fs.readFileSync(path.join(dir, 'args'), 'utf8'), /-m services\.visualization\.vscode_monitor\.model_diagram --project ASCAD_FIXTURE/);
     assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'in.json'), 'utf8')).env, 'staging', 'the env followed, when no run gives one');
     assert.deepEqual({ ...sent.at(-1) }, { type: 'saved',
-      message: 'saved A.png in projects/DLSCA_ASCAD/artifacts/staging/model_preview; copied into the model folder of 2 run(s); not into r3 (other layers)' });
+      message: 'saved A.png in projects/ASCAD_FIXTURE/artifacts/staging/model_preview; copied into the model folder of 2 run(s); not into r3 (other layers)' });
     fs.writeFileSync(answer, JSON.stringify({ written: [path.join(root, 'p/A.png')], copied: [], skipped: [], denied: ['r4'] }));
     await p.plannerDownload(pl, { type: 'download', title: 'A', model_id: 'A', env: 'dev', layers: [], export: { formats: ['png'] } });
     assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'in.json'), 'utf8')).env, 'dev', 'a trained run\'s own env');
@@ -1107,7 +1151,7 @@ test('the panel\'s Add a Model refuses a model_id another window added meanwhile
   p.sendTree = async (f, note) => notes.push(note);
   p.apply = async () => { throw new Error('nothing should be written'); };
   try {
-    await p.addModel({ project: 'DLSCA_ASCAD', file, sha: 's', ids: [], kinds: ['CNN', 'MLP'], named: [], name: 'A', kind: 'CNN' });
+    await p.addModel({ project: 'ASCAD_FIXTURE', file, sha: 's', ids: [], kinds: ['CNN', 'MLP'], named: [], name: 'A', kind: 'CNN' });
     assert.deepEqual(notes, ['refused: no model added: A is a model already']);
   } finally { p.stop(); }
 });
@@ -1127,7 +1171,7 @@ test('Plan a Model: staging refuses when the model\'s layers changed since the p
 
 test('Plan a Model: every write to the file sends its planner the models as they are now', async () => {
   const { p, pl, file, sent } = planner();
-  p.planners = { DLSCA_ASCAD: pl };
+  p.planners = { ASCAD_FIXTURE: pl };
   p.configFile = f => f;
   try {
     await p.plannerAdd(pl, mlp('B'));
@@ -1157,12 +1201,12 @@ test('Plan a Model: the planner tab keeps its page while hidden', async () => {
   vscodeStub.window.createWebviewPanel = (id, title, col, opts) => { options = opts; return fake; };
   vscodeStub.ViewColumn = { Beside: 2 };
   p.context = { extensionPath: path.join(__dirname, '..') };
-  p.layout = { projects: [{ ...P, name: 'DLSCA_ASCAD' }] };
+  p.layout = { projects: [{ ...P, name: 'ASCAD_FIXTURE' }] };
   p.configFile = f => f;
   p.describeProject = async () => ({ framework: 'pytorch', input: [1, 700], models: [] });
   p.menus = () => ({ params: { models: null } });
   try {
-    await p.openPlanner('DLSCA_ASCAD', file);
+    await p.openPlanner('ASCAD_FIXTURE', file);
     assert.equal(options.retainContextWhenHidden, true);
   } finally { p.stop(); delete vscodeStub.window.createWebviewPanel; }
 });
@@ -1179,7 +1223,7 @@ test('Plan a Model: a new check stops the one still running', async () => {
 
 test('Plan a Model: a write at once (a layer moved in the panel) sends its planner the models too', async () => {
   const { p, pl, file, sent } = planner();
-  p.planners = { DLSCA_ASCAD: pl };
+  p.planners = { ASCAD_FIXTURE: pl };
   p.configFile = f => f;
   try {
     const t = await p.treeOf(file);
@@ -1190,7 +1234,7 @@ test('Plan a Model: a write at once (a layer moved in the panel) sends its plann
 
 test('Plan a Model: a stage the panel refused is told to the planner page', () => {
   const { p, pl, file, sent } = planner();
-  p.planners = { DLSCA_ASCAD: pl };
+  p.planners = { ASCAD_FIXTURE: pl };
   p.configFile = f => f;
   try {
     p.onMessage({ type: 'stage-refused', file, model_id: 'A', reason: 'the panel has staged edits of A\'s layers' });
@@ -1266,13 +1310,28 @@ test('a person\'s link opens on this desktop: the loopback at its port, through 
   vscodeStub.env = { ...(env || {}), asExternalUri: async u => ({ toString: () => u.toString().replace('localhost:8765', 'localhost:49152') }),
     openExternal: async u => { opened.push(u.toString()); return true; } };
   try {
-    await p.statusVisit('http://192.168.88.2:8765/?t=Abc-_1');
+    await p.statusVisit('http://192.0.2.10:8765/?t=Abc-_1');
     assert.deepEqual(opened, ['http://localhost:49152/?t=Abc-_1']);
   } finally { vscodeStub.env = env; vscodeStub.Uri.parse = parse; p.stop(); }
 });
 
-test('Judge asks the process and the metric among those the runs recorded, then runs make judge; a cancelled pick runs nothing', { timeout: 120000 }, async () => {
-  const p = panel({ ...P, configs: [{ file: 'model_judge.yaml', path: path.join(ROOT, 'projects/DLSCA_ASCAD/config/model_judge.yaml') }] });
+test('Judge asks the process and the metric among those the runs recorded, then runs make judge; a cancelled pick runs nothing', { timeout: 120000 }, () => withFixture(async ({ root, projects }) => {
+  // one finished run of the fixture project that recorded a cross-validation aggregate and a validation history
+  // (model_judge/run_reader.py reads these); written here, nothing trained
+  const project = path.join(projects, 'ASCAD_FIXTURE');
+  const rel = path.join('ASCAD_FIXTURE', 'artifacts', 'dev', 'generated_models', 'judge_fixture');
+  const run = path.join(projects, rel);
+  fs.mkdirSync(path.join(run, 'cross_validation', 'aggregate'), { recursive: true });
+  fs.mkdirSync(path.join(run, 'metrics', 'attack_metrics', 'scalars'), { recursive: true });
+  fs.writeFileSync(path.join(project, 'artifacts', 'run_registry.json'), JSON.stringify({
+    h1: { model_name: 'judge_fixture', model_id: 'ASCAD_MLPbest', status: 'DONE', env: 'dev', path: rel } }));
+  fs.writeFileSync(path.join(run, 'cross_validation', 'aggregate', 'summary.yaml'),
+    'headline:\n  model_name: judge_fixture\n  accuracy_validation: 0.004\n  mean_curve_final_ge: 12.5\n  folds_reaching_ge_1: "0/10"\n');
+  fs.writeFileSync(path.join(run, 'metrics', 'attack_metrics', 'scalars', 'judge_fixture_metrics_validation_history.jsonl'),
+    JSON.stringify({ epoch: 1, accuracy: 0.004, guessing_entropy: 40.5 }) + '\n');
+  const judgeFile = path.join(project, 'config', 'model_judge.yaml');
+  const p = panel({ ...P, path: project, configs: [{ file: 'model_judge.yaml', path: judgeFile }] });
+  p.root = root;                                             // make judge reads projects/<PROJECT> under the root
   const lines = [];
   p.runShort = (proj, key, line) => lines.push(line);        // no terminal, no result poll (awaitResult's timer)
   p.pollProcesses = async () => { p.busy = []; p.sessions = {}; };
@@ -1280,20 +1339,21 @@ test('Judge asks the process and the metric among those the runs recorded, then 
   const quick = vscodeStub.window.showQuickPick;
   vscodeStub.window.showQuickPick = async (items, opts) => { picks.push([opts.title, items.map(i => i.label)]); return items[0]; };
   try {
-    await p.run({ action: 'judge', project: 'DLSCA_ASCAD' });
+    await p.run({ action: 'judge', project: 'ASCAD_FIXTURE' });
   } finally { vscodeStub.window.showQuickPick = quick; }
   assert.equal(picks.length, 2);
   assert.match(picks[0][0], /rank the models on which process/);
-  assert.ok(picks[0][1].includes('cross_validation'), 'the processes the DLSCA runs recorded');
+  assert.deepEqual([...picks[0][1]].sort(), ['cross_validation', 'validation'], 'the processes the run recorded');
   assert.equal(picks[0][1][0], 'cross_validation', "the file's own process first");
   assert.match(picks[1][0], /which cross_validation metric/);
   assert.equal(picks[1][1][0], 'mean_curve_final_ge', "the file's own metric first");
+  assert.ok(picks[1][1].includes('accuracy_validation') && picks[1][1].indexOf('accuracy_validation') > 0, 'the others after it');
   assert.equal(lines.length, 1);
-  assert.match(lines[0], /make judge ENV=dev PROJECT=DLSCA_ASCAD$/);
+  assert.match(lines[0], /make judge ENV=dev PROJECT=ASCAD_FIXTURE$/);
   // the first pick cancelled: no second question, nothing run, the file untouched
-  const before = fs.readFileSync(path.join(ROOT, 'projects/DLSCA_ASCAD/config/model_judge.yaml'), 'utf8');
+  const before = fs.readFileSync(judgeFile, 'utf8');
   vscodeStub.window.showQuickPick = async () => undefined;
-  try { await p.run({ action: 'judge', project: 'DLSCA_ASCAD' }); } finally { vscodeStub.window.showQuickPick = quick; }
+  try { await p.run({ action: 'judge', project: 'ASCAD_FIXTURE' }); } finally { vscodeStub.window.showQuickPick = quick; }
   assert.equal(lines.length, 1);
-  assert.equal(fs.readFileSync(path.join(ROOT, 'projects/DLSCA_ASCAD/config/model_judge.yaml'), 'utf8'), before);
-});
+  assert.equal(fs.readFileSync(judgeFile, 'utf8'), before);
+}));

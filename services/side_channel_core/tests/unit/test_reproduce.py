@@ -42,7 +42,7 @@ def project(tmp_path, monkeypatch):
     return root
 
 
-def ship(root, name, h, batch="fig26", monkeypatch=None):
+def ship(root, name, h, batch="peony", monkeypatch=None):
     if monkeypatch is not None and batch:
         monkeypatch.setenv("BATCH", batch)
         monkeypatch.setenv("BATCH_ID", f"{batch}-20261012T000000Z")
@@ -55,14 +55,14 @@ def ship(root, name, h, batch="fig26", monkeypatch=None):
 
 
 def test_snapshot_records_its_batch_outside_the_seal(project, monkeypatch):
-    path = ship(project, "cake_bacon", "816fd431", "fig26", monkeypatch)
+    path = ship(project, "cake_bacon", "816fd431", "peony", monkeypatch)
     snap = dr.read_params_snapshot(path)
-    assert snap["batches"] == ["fig26"]
+    assert snap["batches"] == ["peony"]
     assert list(snap)[:2] == ["snapshot_sha256", "batches"]
     # a later label keeps the seal (batches are outside the digest)
-    assert dr.add_snapshot_batch(path, "fig14") is True
-    assert dr.read_params_snapshot(path)["batches"] == ["fig26", "fig14"]
-    assert dr.add_snapshot_batch(path, "fig14") is False
+    assert dr.add_snapshot_batch(path, "kalmia") is True
+    assert dr.read_params_snapshot(path)["batches"] == ["peony", "kalmia"]
+    assert dr.add_snapshot_batch(path, "kalmia") is False
     # anything else edited still breaks it
     text = path.read_text().replace("batch_size: 100", "batch_size: 200")
     path.write_text(text)
@@ -74,43 +74,43 @@ def test_snapshot_records_its_batch_outside_the_seal(project, monkeypatch):
 
 
 def test_register_enters_the_batch_under_its_own_name_and_hash(project, monkeypatch):
-    ship(project, "cake_bacon", "816fd431", "fig26", monkeypatch)
-    ship(project, "celery_plush", "7b8a271d", "fig26", monkeypatch)
-    ship(project, "other_run", "aaaaaaaa", "fig6", monkeypatch)
+    ship(project, "cake_bacon", "816fd431", "peony", monkeypatch)
+    ship(project, "celery_plush", "7b8a271d", "peony", monkeypatch)
+    ship(project, "other_run", "aaaaaaaa", "freesia", monkeypatch)
 
     rows = reproduce.discover(project, "dev")
     assert {r["model_name"]: (r["verified"], r["registered"]) for r in rows} == {
         "cake_bacon": (True, False), "celery_plush": (True, False), "other_run": (True, False)}
 
-    names = reproduce.register(project, env="dev", batch="fig26")
+    names = reproduce.register(project, env="dev", batch="peony")
     assert sorted(names) == ["cake_bacon", "celery_plush"]
     registry = strip_seal(json.loads((project / "artifacts" / "run_registry.json").read_text()))
     entry = registry["816fd431"]
     assert entry["status"] == "NEW" and entry["imported_snapshot"] is True and entry["model_name"] == "cake_bacon"
-    assert "fig26" in entry["batches"] and entry["env"] == "dev" and entry["model_id"] == "ASCAD_MLPbest"
+    assert "peony" in entry["batches"] and entry["env"] == "dev" and entry["model_id"] == "ASCAD_MLPbest"
     assert "aaaaaaaa" not in registry
     assert json.loads((project / "artifacts" / "model_name_map.json").read_text())["7b8a271d"] == "celery_plush"
 
     # again (e.g. after an interruption): the unfinished ones come back, nothing duplicated; DONE ones are left
     registry["7b8a271d"]["status"] = "DONE"
     (project / "artifacts" / "run_registry.json").write_text(json.dumps(registry))
-    assert reproduce.register(project, env="dev", batch="fig26") == ["cake_bacon"]
+    assert reproduce.register(project, env="dev", batch="peony") == ["cake_bacon"]
 
 
 def test_register_refuses_an_edited_snapshot_and_a_taken_name(project, monkeypatch):
-    path = ship(project, "cake_bacon", "816fd431", "fig26", monkeypatch)
+    path = ship(project, "cake_bacon", "816fd431", "peony", monkeypatch)
     snap = yaml.safe_load(path.read_text())
     snap["trainer"]["tampered"] = "deadbeef"                      # hashes to another identity
     snap["snapshot_sha256"] = dr.snapshot_digest(snap)             # resealed, but the hash gives it away
     path.write_text(yaml.safe_dump(snap, sort_keys=False))
     with pytest.raises(ValueError, match="hashes to deadbeef here"):
-        reproduce.register(project, env="dev", batch="fig26")
+        reproduce.register(project, env="dev", batch="peony")
     assert not (project / "artifacts" / "run_registry.json").exists()
 
-    ship(project, "cake_bacon", "816fd431", "fig26", monkeypatch)  # restored
+    ship(project, "cake_bacon", "816fd431", "peony", monkeypatch)  # restored
     (project / "artifacts" / "model_name_map.json").write_text(json.dumps({"12345678": "cake_bacon"}))
     with pytest.raises(ValueError, match="already belongs to hash 12345678"):
-        reproduce.register(project, env="dev", batch="fig26")
+        reproduce.register(project, env="dev", batch="peony")
 
 
 def test_register_needs_a_scope_and_matches_names(project, monkeypatch):
@@ -118,7 +118,7 @@ def test_register_needs_a_scope_and_matches_names(project, monkeypatch):
     with pytest.raises(ValueError, match="give BATCH"):
         reproduce.register(project, env="dev")
     with pytest.raises(ValueError, match="no snapshot of env=dev matches"):
-        reproduce.register(project, env="dev", batch="fig26")
+        reproduce.register(project, env="dev", batch="peony")
     assert reproduce.register(project, env="dev", models=["816fd431"]) == ["cake_bacon"]
 
 
@@ -141,11 +141,11 @@ def test_reproduce_waits_for_the_current_run(tmp_path):
     hb = tmp_path / "projects" / "P" / "artifacts" / "dev" / "heartbeat.json"
     hb.parent.mkdir(parents=True)
     now = 1_800_000_000 * 10**9
-    procs = [(10, "make experiment ENV=dev PROJECT=P QUEUE=fig26"), (11, "make reproduce ENV=dev PROJECT=P BATCH=fig26"),
+    procs = [(10, "make experiment ENV=dev PROJECT=P QUEUE=peony"), (11, "make reproduce ENV=dev PROJECT=P BATCH=peony"),
              (12, "/venv/bin/python -m core.cli train-cmd --project P --env dev -n a"), (13, "vim params.yaml")]
     # our own make reproduce (pid 11) is not "another run"
     found = reproduce.running_experiments(tmp_path, processes=procs, own={11}, now_ns=now)
-    assert found == ["make experiment ENV=dev PROJECT=P QUEUE=fig26", "/venv/bin/python -m core.cli train-cmd --project P --env dev -n a"]
+    assert found == ["make experiment ENV=dev PROJECT=P QUEUE=peony", "/venv/bin/python -m core.cli train-cmd --project P --env dev -n a"]
     hb.write_text(json.dumps({"status": "running", "written_ns": now - 5 * 10**9, "model_name": "cake_bacon", "phase": "fold"}))
     assert reproduce.running_experiments(tmp_path, processes=[], own=set(), now_ns=now) == [
         "P ENV=dev: cake_bacon training (fold, last beat 5 s ago)"]
@@ -159,7 +159,7 @@ def test_make_reproduce_refuses_while_a_run_trains(tmp_path, monkeypatch, capsys
     (tmp_path / "projects" / "P" / "config").mkdir(parents=True)
     monkeypatch.setattr(reproduce, "running_experiments", lambda root, **kw: ["P ENV=dev: cake_bacon training (fold, last beat 2 s ago)"])
     with pytest.raises(SystemExit, match="Let the current run finish"):
-        reproduce.main(["register", "--project-root", str(tmp_path / "projects" / "P"), "--env", "dev", "--batch", "fig26"])
+        reproduce.main(["register", "--project-root", str(tmp_path / "projects" / "P"), "--env", "dev", "--batch", "peony"])
     assert not (tmp_path / "projects" / "P" / "artifacts").exists()                                  # nothing registered
 
 
@@ -173,7 +173,7 @@ def test_custom_folder_is_the_root_of_the_reproduced_runs(project, tmp_path, mon
     import shutil
 
     monkeypatch.setattr(reproduce, "resolve_project", lambda name: project if name == "P" else (_ for _ in ()).throw(KeyError(name)))
-    src = ship(project, "cake_bacon", "816fd431", "fig26", monkeypatch)
+    src = ship(project, "cake_bacon", "816fd431", "peony", monkeypatch)
     pikachu = tmp_path / "1" / "2" / "3" / "pikachu"
     (pikachu / "shipped").mkdir(parents=True)
     custom = pikachu / "shipped" / "cake_bacon_params.yaml"
@@ -227,8 +227,8 @@ def test_a_folder_holding_the_repository_is_refused():
 
 
 def test_force_includes_done_runs(project, monkeypatch):
-    ship(project, "cake_bacon", "816fd431", "fig26", monkeypatch)
-    assert reproduce.register(project, env="dev", batch="fig26") == ["cake_bacon"]
+    ship(project, "cake_bacon", "816fd431", "peony", monkeypatch)
+    assert reproduce.register(project, env="dev", batch="peony") == ["cake_bacon"]
     registry = strip_seal(json.loads((project / "artifacts" / "run_registry.json").read_text()))
     registry["816fd431"]["status"] = "DONE"
     (project / "artifacts" / "run_registry.json").write_text(json.dumps(registry))
@@ -252,7 +252,7 @@ def test_place_into_another_destination_leaves_the_scanned_folder_alone(project,
     """Reproduce into a chosen folder: checked where it was scanned, copied to its params_out path in the
     destination, with the destination's registry state; never over a different snapshot there."""
     monkeypatch.setattr(reproduce, "resolve_project", lambda name: project if name == "P" else (_ for _ in ()).throw(KeyError(name)))
-    src = ship(project, "cake_bacon", "816fd431", "fig26", monkeypatch)
+    src = ship(project, "cake_bacon", "816fd431", "peony", monkeypatch)
     dest = tmp_path / "elsewhere"
     dest.mkdir()
     row = reproduce.place(src, dest, source=project)

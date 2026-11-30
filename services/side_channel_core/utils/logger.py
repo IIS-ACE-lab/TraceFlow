@@ -29,13 +29,24 @@ def _load_sealed_json(path):
 _ANSI = re.compile(r"\033\[[0-9;]*m")         # a colour code: the terminal shows it, a file does not
 
 
+def _portable_text(text: str) -> str:
+    """A formatted record with every absolute path in it relative to the repository root (utils/path_utils.py
+    portable_text): a run's logs never name the machine's folders or user name."""
+    try:
+        from utils.path_utils import portable_text
+    except ImportError:  # imported as services.side_channel_core.utils
+        from services.side_channel_core.utils.path_utils import portable_text
+    return portable_text(text)
+
+
 class RotatingFileHandler(_RotatingFileHandler):
     """A rotating log file that signs what it wrote when it closes or rotates
     (utils/seal.py: a "# tfseal1:..." line over every byte above it). It writes plain text: a record's colour
-    codes (an epoch block's green ▲ and red ▼) are the terminal's, and an editor would show them as [31m."""
+    codes (an epoch block's green ▲ and red ▼) are the terminal's, and an editor would show them as [31m.
+    Paths in it are relative to the repository root (_portable_text)."""
 
     def format(self, record):
-        return _ANSI.sub("", super().format(record))
+        return _portable_text(_ANSI.sub("", super().format(record)))
 
     def _seal(self) -> None:
         try:
@@ -106,6 +117,10 @@ class LineRichHandler(RichHandler):
 
     def render(self, *, record, traceback, message_renderable):
         return Group(message_renderable, traceback) if traceback else message_renderable
+
+    def format(self, record):
+        """Paths relative to the repository root, as in the log files: the make / tmux logs record the console."""
+        return _portable_text(super().format(record))
 
     def render_message(self, record, message):
         """A message carrying ANSI colour (an epoch block's arrows) is shown in those colours, not as codes."""

@@ -11,8 +11,7 @@ core/
 ├── model_contract_resolver.py    # select model_id, resolve layers and output head, validate weight_init
 ├── monitor.py                    # a run's live metrics, one line per metric, its value per process; while it tests, attack i of n and the test values so far (utils/attack_progress.py); the latest key-recovery report (snapshot); the TraceFlow Monitor's [Running] list
 ├── orchestrator.py               # select runs, train_and_test per hash, reconcile registries
-├── README.md                     # this file
-└── README.pdf                    # old rendered README
+└── README.md                     # this file
 ```
 
 ## Used by

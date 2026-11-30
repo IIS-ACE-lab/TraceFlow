@@ -7,10 +7,10 @@ recorded. Service guides:
 ## 5.1 `PROJECT is required` / `Missing model judge config`
 
 ```bash
-make judge ENV=dev PROJECT=DLSCA_ASCAD
+make judge ENV=dev PROJECT=<PROJECT>
 ```
 
-needs `projects/DLSCA_ASCAD/config/model_judge.yaml`. Copy one from
+needs `projects/<PROJECT>/config/model_judge.yaml`. Copy one from
 another project if it is missing.
 
 ## 5.2 `Unknown ranking process` / a metric no model recorded
@@ -35,7 +35,7 @@ filters.
 ## 5.4 `GRAPH_ID is required`
 
 ```bash
-make graph ENV=dev PROJECT=DLSCA_ASCAD GRAPH_ID=1
+make graph ENV=dev PROJECT=EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow GRAPH_ID=1
 ```
 
 `GRAPH_ID` is a job `id` in `projects/<P>/config/graph_config.yaml`.
@@ -91,7 +91,7 @@ it is not writable, fix ownership ([03](03_file_permissions.md#31-cannot-delete-
 ## 5.11 Choosing models by parameters (`make find_model`)
 
 ```bash
-make find_model ENV=dev PROJECT=DLSCA_ASCAD            # config/model_filter.yaml
+make find_model ENV=dev PROJECT=<PROJECT>            # config/model_filter.yaml
 ```
 
 Lists the trained models whose parameters satisfy the `where` conditions
@@ -107,16 +107,14 @@ writes them to `artifacts/filtered_models.yaml`, ready for a graph job's
 | 0 matches, a column shows `null` | The path does not exist for that run; the table shows what each run has, adjust the path |
 | `Permission denied: …/.filtered_models.yaml.tmp` | `artifacts/` is root-owned from container runs; see [03](03_file_permissions.md#31-cannot-delete-or-write-project-artifacts) |
 
-## 5.12 A cross-validation curve averages the wrong folds
+## 5.12 `the cross-validation is not finished` / which folds a CV curve averages
 
-For `source: cross_validation` the graph manager averages every
-`metrics/cross_validation/fold_*` directory of the run. It does not check the
-CV manifest yet (repo-root [`TODO.md`](../../TODO.md) §19), so before
-publishing such a figure check, under
-`projects/<P>/artifacts/<env>/generated_models/<model>/`:
+For `source: cross_validation` the graph manager averages only the folds of a finished cross-validation:
+it reads the run's `cross_validation/manifest.yaml` (`metric_loader.fold_metric_dirs`) and refuses the
+figure (`<run>: the cross-validation is not finished (...); a figure averages only the folds of a completed
+cross-validation`) when its `status` is not `completed`, when fewer than `contract.n_folds` folds completed,
+when the folds were assessed at different epochs, or when a completed fold has no metrics directory. A
+`fold_NN` directory the manifest does not list (left by an earlier run of the hash) is never read. A run
+written before the manifest existed keeps every `fold_NN` directory.
 
-| Check | Where |
-|---|---|
-| the CV finished | `cross_validation/manifest.yaml`: `status: completed` and every `folds[].status` completed |
-| no stale or extra folds | `metrics/cross_validation/` holds exactly `contract.n_folds` `fold_NN` directories |
-| one epoch for all folds | with `array_epoch.mode: latest` each fold takes its own last epoch; use `mode: selected` (or check every fold reached the same epoch) |
+Fix: let the cross-validation finish, or train the run again.

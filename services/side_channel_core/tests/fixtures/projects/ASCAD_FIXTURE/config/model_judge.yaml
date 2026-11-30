@@ -1,0 +1,35 @@
+# A test fixture.
+model_judge:
+
+  output_dir: model_selection
+
+  decision: SELECTED
+
+  ranking:
+    N_top_candidates: 10
+
+    primary:
+      process: cross_validation
+      metric: mean_curve_final_ge
+
+    tie_breakers:
+      - process: cross_validation
+        metric: traces_to_ge_1_mean_curve
+      - process: cross_validation
+        metric: accuracy_validation
+
+  report_metrics:
+    - {process: cross_validation, metric: folds_reaching_ge_1_fraction}
+    - {process: cross_validation, metric: normalized_rank_advantage}
+    - {process: cross_validation, metric: accuracy_validation}
+
+  filters:
+    require_done: true
+    require_processes:
+      - cross_validation
+
+  outputs:
+    latest_selection: latest_selection.json
+    selected_model: selected_model.yaml
+    leaderboard: leaderboard.json
+    selected_candidates: selected_candidates.yaml

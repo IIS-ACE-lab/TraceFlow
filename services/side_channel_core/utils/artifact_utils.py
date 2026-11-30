@@ -27,7 +27,7 @@ def _canonical_registry_path(*, project_root: Path, run_dir: Path) -> str:
     Store registry paths in a single canonical form:
     'projects/<project_name>/artifacts/<env>/generated_models/<model_name>'
     """
-    # project_root is .../projects/DLSCA_ASCAD
+    # project_root is .../projects/<PROJECT>
     # so parent is .../projects
     projects_root = project_root.parent
 
@@ -42,6 +42,42 @@ def _canonical_registry_path(*, project_root: Path, run_dir: Path) -> str:
             return str(Path(project_root.name) / rel)
         except Exception:
             return str(run_dir)
+
+
+def set_aside_if_sealed_by_another_key(run_dir: Path, model_name: str) -> Path | None:
+    """Move a run folder sealed by another key out of the way before this machine writes a run into it.
+
+    A run someone else made and shipped (an example of the release, a colleague's run) carries their seals: this
+    machine's key cannot append to its signed histories, and every write there is refused as tampering. Before a
+    run of the same hash writes into the folder (a FORCE=1 retraining, an import done again), the folder is moved,
+    unchanged, to artifacts/<env>/set_aside/<their key id>/generated_models/<run name>/: still a run folder, so
+    `make verify` checks it with its own key. The new run starts in an empty folder with the shipped frozen
+    configuration (config/<run name>_params.yaml) copied in; a snapshot travels, so its author's signature is
+    accepted. A folder without a declared key (written before seals), or sealed by this machine's key, is left
+    as it is. Returns the folder's new place, or None.
+    """
+    from utils import seal
+
+    device = run_dir / "device.yaml"
+    if not device.is_file():
+        return None
+    theirs, mine = seal.run_key(device), seal.own_key_id()
+    if not theirs or not mine or theirs == mine:
+        return None
+    target = run_dir.parent.parent / "set_aside" / theirs / "generated_models" / run_dir.name
+    n = 1
+    while target.exists():
+        target = run_dir.parent.parent / "set_aside" / f"{theirs}-{n}" / "generated_models" / run_dir.name
+        n += 1
+    target.parent.mkdir(parents=True, exist_ok=True)
+    run_dir.rename(target)
+    snapshot = target / "config" / f"{model_name}_params.yaml"
+    if snapshot.is_file():
+        (run_dir / "config").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(snapshot, run_dir / "config" / snapshot.name)
+    logger.warning("Run %s was sealed by key %s, not this machine's (%s): moved, unchanged, to %s; this run starts "
+                   "in an empty folder with its frozen configuration.", run_dir.name, theirs, mine, target)
+    return target
 
 
 def _checkpointing(cfg: dict) -> bool:
@@ -101,6 +137,9 @@ def prepare_run_dir(
                 hist.unlink()
 
         return artifacts_root
+
+    # A run folder another key sealed (e.g. a shipped example run) is moved aside before anything is written.
+    set_aside_if_sealed_by_another_key(artifacts_root, model_name)
 
     registry = load_registry(project_root)
     entry = registry.get(model_hash)

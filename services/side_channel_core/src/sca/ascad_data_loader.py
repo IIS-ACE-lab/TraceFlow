@@ -82,6 +82,7 @@ from utils.logger import get_logger
 from utils.path_utils import resolve_path
 from utils.seed import set_seed
 from utils.seal import check as check_seal, seal_h5_file
+from utils import split_record
 
 logger = get_logger("sca.data_loader")
 
@@ -2635,7 +2636,9 @@ def generate(cfg: MutableMapping[str, Any]) -> Path:
         attack_byte=attack_byte,
     )
 
-    profiling_rows = profiling_indices(data_cfg)
+    # the rows the run trains on: its recorded rows when it has them, else drawn now and recorded (utils/split_record.py)
+    profiling_rows = split_record.profiling_rows(cfg, data_cfg, lambda: profiling_indices(data_cfg),
+                                                 reproducible=profiling_split_reproducible(data_cfg), write=True)
     attack_start, attack_end = _range_pair(data_cfg, "attack_range")
     seed = int(set_seed(cfg))
 

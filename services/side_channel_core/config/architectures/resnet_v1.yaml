@@ -1,0 +1,7 @@
+# config/architectures/resnet_v1.yaml
+model:
+  layers:
+    - ResNetV1:
+        in_channels: 1
+        depth:       19
+        num_classes: 256

@@ -2,8 +2,8 @@
 """
 Model import: test a model another study released, through TraceFlow's own test.
 
-    make import ENV=dev PROJECT=ZvW                       # every model of config/import_config.yaml
-    make import ENV=dev PROJECT=ZvW MODEL=name_a,name_b   # these imports only
+    make import ENV=dev PROJECT=EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released                    # every model of config/import_config.yaml
+    make import ENV=dev PROJECT=EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released MODEL=name_a,name_b   # these imports only
 
 Nothing trains. The project's ``config/import_config.yaml`` (master.yaml
 ``extra_configs.import``, else that path; the panel's Import a Model writes it)
@@ -367,15 +367,21 @@ def _pooled(length: int, size: int, stride: int, padding: str) -> int:
 def convert_keras_layers(info: Mapping[str, Any], *, name: str = "released") -> dict:
     """The released Keras layer list as TraceFlow's neutral layer list (deep_learning.framework: keras).
 
-    Returns {layers, input: [channels, length], outputs, output_activation, data_format, weighted}: weighted
+    Returns {layers, input: [channels, length], outputs, output_activation, data_format (flat: the released model
+    takes the bare trace, without a channel axis), weighted}: weighted
     lists every layer with weights in order ({keras, index, kind, flatten: [channels, length] or None}), which
     the weight copy follows (utils/model_import_weights.py). A final softmax is the test's output
     transformation (TraceFlow models end in logits), so the last Dense is converted without it.
     """
     layers = [layer for layer in info["layers"] if layer.get("class_name") != "InputLayer"]
     shape = _batch_input_shape(info["layers"])
-    if len(shape) != 3:
-        raise ModelImportError(f"{name}: input shape {shape} is not (batch, length, channels): only 1-D traces are imported")
+    if len(shape) == 2:                     # an MLP on the bare trace (Benadjila et al.'s): TraceFlow's Flatten gives it
+        layers, shape = [{"class_name": "Flatten", "config": {}}, *layers], [shape[0], shape[1], 1]
+        flat_input = True
+    elif len(shape) == 3:
+        flat_input = False
+    else:
+        raise ModelImportError(f"{name}: input shape {shape} is not (batch, length) or (batch, length, channels): only 1-D traces are imported")
     data_format = "channels_last"
     for layer in layers:
         fmt = (layer.get("config") or {}).get("data_format")
@@ -487,7 +493,7 @@ def convert_keras_layers(info: Mapping[str, Any], *, name: str = "released") -> 
         raise ModelImportError(f"{name}: the model ends in no Dense layer on the flattened trace (the class scores)")
     shape_in = [int(shape[2]), int(shape[1])] if data_format == "channels_last" else [int(shape[1]), int(shape[2])]
     return {"layers": out, "input": shape_in, "outputs": features, "output_activation": final_activation or "linear",
-            "data_format": data_format, "weighted": weighted}
+            "data_format": "flat" if flat_input else data_format, "weighted": weighted}
 
 
 def leakage_suggestion(outputs: Optional[int]) -> Optional[str]:
@@ -684,6 +690,7 @@ def register(project: str, *, env: str, names: Iterable[str] = (), force: bool =
              config: Optional[str] = None) -> list[str]:
     """Enter every selected import as a run (snapshot, run_registry.json, model_name_map.json), as make
     reproduce enters a shipped snapshot; the names still to import (DONE ones only with force)."""
+    from utils.artifact_utils import set_aside_if_sealed_by_another_key
     from utils.batch import add_batch, current_batch, utc_stamp
     from utils.data_reproducibility import write_params_snapshot
     from utils.model_naming import _load_mapping, _save_mapping
@@ -712,6 +719,8 @@ def register(project: str, *, env: str, names: Iterable[str] = (), force: bool =
         cfg = copy.deepcopy(item["cfg"])
         cfg["model_name"], cfg["model_hash"] = model_name, model_hash
         params_out = Path(resolve_path(cfg["paths"]["params_out"], cfg, model_name=model_name))
+        # A run folder another key sealed (a shipped example) is moved aside before its snapshot is rewritten.
+        set_aside_if_sealed_by_another_key(params_out.parent.parent, model_name)
         write_params_snapshot(cfg, params_out)
         if entry is None:
             entry = {

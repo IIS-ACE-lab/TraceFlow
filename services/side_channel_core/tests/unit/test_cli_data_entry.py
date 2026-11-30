@@ -1,6 +1,6 @@
 # services/side_channel_core/tests/unit/test_cli_data_entry.py
 """core.cli selects the data entry DATASET names and assumes none (the old default "ascad" failed
-every project without an entry of that name: make reproduce on ZvW; audit 2026-10-23)."""
+every project without an entry of that name: make reproduce on MY_PROJECT; audit 2026-10-23)."""
 from pathlib import Path
 
 import pytest

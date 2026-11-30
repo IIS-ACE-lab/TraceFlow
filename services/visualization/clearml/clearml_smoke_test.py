@@ -1,4 +1,4 @@
-# services/visualization/clearml/clearml_smoke.py
+# services/visualization/clearml/clearml_smoke_test.py
 
 from __future__ import annotations
 
@@ -13,7 +13,9 @@ def load_cfg() -> dict:
     master_path = root / "services" / "side_channel_core" / "config" / "master.yaml"
     master = yaml.safe_load(master_path.read_text()) or {}
 
-    default_project = master.get("default_project", "DLSCA_ASCAD")
+    default_project = master.get("default_project")
+    if not str(default_project or "").strip():
+        raise ValueError("master.yaml has no default_project: set it to the project whose ClearML settings to check")
     projects = master.get("project", []) or []
 
     selected_project = None

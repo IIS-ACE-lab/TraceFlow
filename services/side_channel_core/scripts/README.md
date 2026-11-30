@@ -15,22 +15,23 @@ scripts/
 ├── gpu_watchdog.sh                # periodic GPU check; runs cleanup.sh + gpu_reset.sh on failure
 ├── healthcheck.sh                 # nvidia-smi / nvcc / torch.cuda checks
 ├── setup.sh                       # host setup entry point; runs infra/environment/setup_sca_env.sh
-├── run_cicd.sh                    # runs ci_cd stage scripts
+├── check_hidden_unicode.py        # fails on bidi, zero-width, tag and invisible characters (run_cicd.sh)
+├── run_cicd.sh                    # the checks before a merge, on this machine (hidden Unicode, unit, panel)
 ├── init.sh                        # empty
-├── README.md                      # this file
-└── README.pdf                     # old rendered README
+└── README.md                      # this file
 ```
 
-Host setup: `bash services/side_channel_core/scripts/setup.sh` creates the `sca` conda environment (Python 3.12) through `infra/environment/setup_sca_env.sh`.
+Host setup: `bash services/side_channel_core/scripts/setup.sh` creates the `sca` conda environment (Python 3.12) and installs TraceFlow in it (the `traceflow` command) through `infra/environment/setup_sca_env.sh`.
 
 ## Used by
-- `orchestrator_auto_mlops.sh`: `deployment/docker/docker-compose.yaml` (`command`), `deployment/docker/Dockerfile` (`CMD`).
+- `orchestrator_auto_mlops.sh`: the repo-root `Makefile` (`run-stack`, the container's command), `deployment/docker/Dockerfile` (`CMD`).
 - `orchestrator.sh`, `orchestrator_rerun.sh`: `orchestrator_auto_mlops.sh`.
 - `cleanup.sh`: `orchestrator.sh` (as `./scripts/cleanup.sh` and `/app/scripts/cleanup.sh`), `gpu_watchdog.sh`.
 - `gpu_reset.sh`: root `Makefile` (`reset`), `gpu_watchdog.sh`.
 - `healthcheck.sh`: root `Makefile` (`healthcheck`).
 - `setup.sh`: run by hand.
-- Not called anywhere: `cleanup_all.sh`, `pre_training_cleanup.sh`, `gpu_watchdog.sh`, `run_cicd.sh`, `init.sh`.
+- `run_cicd.sh`, `check_hidden_unicode.py`: by hand, before a merge.
+- Not called anywhere: `cleanup_all.sh`, `pre_training_cleanup.sh`, `gpu_watchdog.sh`, `init.sh`.
 
 ## TODOs
 None.

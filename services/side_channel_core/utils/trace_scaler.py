@@ -35,6 +35,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import MinMaxScaler, StandardScaler
 
 from utils.atomic_io import atomic_write_text
+from utils.path_utils import portable_paths
 from utils.logger import get_logger
 
 logger = get_logger("trace_scaler")
@@ -125,7 +126,7 @@ def scaler_path(cfg: Mapping[str, Any]) -> Path:
 
 def save(pipeline: Pipeline, path: Path, *, policy: Mapping[str, Any], fitted_on: Mapping[str, Any]) -> Path:
     record = to_record(pipeline, policy=policy, fitted_on=fitted_on)
-    return atomic_write_text(path, json.dumps(record, indent=1) + "\n")
+    return atomic_write_text(path, json.dumps(portable_paths(record), indent=1) + "\n")  # paths relative to the repository root
 
 
 def load(path: Path) -> Pipeline:

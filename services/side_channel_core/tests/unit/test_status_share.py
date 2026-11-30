@@ -44,11 +44,11 @@ def test_the_facts_carry_no_pid_and_no_path(tmp_path):
         {"status": "done", "pid": 1234, "written_ns": 1, "model_name": "m", "_tfseal": "x"}))
     (proj / "artifacts" / "run_registry.json").write_text(json.dumps(
         {"h1": {"model_name": "m", "status": "DONE", "path": "P/artifacts/dev/generated_models/m", "fold_key_recovery": []}}))
-    (proj / "config" / "experiment_queue.yaml").write_text("fig1:\n  - make orchestrate ENV=dev PROJECT=P DATASET=d MODEL_ID=M\n")
+    (proj / "config" / "experiment_queue.yaml").write_text("aster:\n  - make orchestrate ENV=dev PROJECT=P DATASET=d MODEL_ID=M\n")
     out = ST.project_status("P", "P", tmp_path)
     assert out["heartbeats"]["dev"] == {"status": "done", "written_ns": 1, "model_name": "m"}
     assert set(out["registry"]["h1"]) == set(ST.REGISTRY_FIELDS) and out["registry"]["h1"]["model_name"] == "m"
-    assert "path" not in json.dumps(out["registry"]) and out["queues"][0]["key"] == "fig1" and out["live"] is None
+    assert "path" not in json.dumps(out["registry"]) and out["queues"][0]["key"] == "aster" and out["live"] is None
 
 
 @pytest.fixture
@@ -97,7 +97,7 @@ def test_the_page_and_its_data_need_a_live_link_and_nothing_but_get_answers(serv
 def test_a_qr_code_is_an_svg_of_attributes_only_that_scales_whole_with_its_quiet_zone():
     import re
 
-    svg = ST.qr_svg("http://192.168.88.2:8765/?t=" + "A" * 24)       # a real link's length
+    svg = ST.qr_svg("http://192.0.2.10:8765/?t=" + "A" * 24)       # a real link's length
     assert svg.startswith("<svg") and "style=" not in svg and "<script" not in svg
     assert "width=" not in svg.split(">", 1)[0], "no fixed size: a box smaller than it would crop the code"
     size = int(re.search(r'viewBox="0 0 (\d+) \1"', svg).group(1))
@@ -107,15 +107,15 @@ def test_a_qr_code_is_an_svg_of_attributes_only_that_scales_whole_with_its_quiet
 
 @pytest.mark.parametrize("block, enabled, why", [
     (None, False, "master.yaml has no status_share block: the status page is off (optional)"),
-    ({"enabled": False, "host": "10.0.0.2", "port": 8765}, False, "master.yaml status_share.enabled is false: the status page is off"),
+    ({"enabled": False, "host": "192.0.2.2", "port": 8765}, False, "master.yaml status_share.enabled is false: the status page is off"),
     ({"enabled": True, "port": 8765}, True, ""),                       # no host: this machine's own address
-    ({"enabled": True, "host": "10.0.0.2", "port": 80}, False, "master.yaml status_share.port is not a port number (1024 to 65535)"),
-    ({"enabled": True, "host": "10.0.0.2", "port": 8765}, True, ""),
+    ({"enabled": True, "host": "192.0.2.2", "port": 80}, False, "master.yaml status_share.port is not a port number (1024 to 65535)"),
+    ({"enabled": True, "host": "192.0.2.2", "port": 8765}, True, ""),
 ])
 def test_the_settings_are_master_yamls_status_share_and_optional(tmp_path, monkeypatch, block, enabled, why):
     import yaml
 
-    monkeypatch.setattr(ST, "auto_host", lambda: "10.9.8.7")
+    monkeypatch.setattr(ST, "auto_host", lambda: "203.0.113.7")
     from services.visualization.vscode_monitor.layout import MASTER
 
     (tmp_path / MASTER).parent.mkdir(parents=True)
@@ -124,7 +124,7 @@ def test_the_settings_are_master_yamls_status_share_and_optional(tmp_path, monke
     assert (out["enabled"], out["why"]) == (enabled, why)
     if enabled:
         given = bool(block.get("host"))
-        assert (out["host"], out["port"], out["auto"]) == ("10.0.0.2" if given else "10.9.8.7", 8765, not given)
+        assert (out["host"], out["port"], out["auto"]) == ("192.0.2.2" if given else "203.0.113.7", 8765, not given)
 
 
 def test_without_a_host_the_address_is_this_machines_own(monkeypatch):
@@ -141,8 +141,8 @@ def test_without_a_host_the_address_is_this_machines_own(monkeypatch):
         def connect(self, *a): raise OSError("Network is unreachable")
 
     monkeypatch.setattr(socket, "socket", NoRoute)
-    monkeypatch.setattr(ST, "addresses", lambda: ["192.168.1.20", "10.0.0.5"])
-    assert ST.auto_host() == "192.168.1.20"
+    monkeypatch.setattr(ST, "addresses", lambda: ["198.51.100.20", "192.0.2.5"])
+    assert ST.auto_host() == "198.51.100.20"
     monkeypatch.setattr(ST, "addresses", lambda: [])
     assert ST.auto_host() == "127.0.0.1"
 

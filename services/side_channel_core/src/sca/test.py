@@ -152,7 +152,7 @@ def test(
         run_cfg["env"] = run_cfg.get("env", "dev")
         runtime_lm = resolve_runtime_leakage_model(run_cfg)
         logger.info("Resolved runtime leakage_model=%s", runtime_lm)
-        run_cfg = _ensure_visualization_cfg(run_cfg, project_name=(run_cfg.get("project") or {}).get("name", "DLSCA_ASCAD"))
+        run_cfg = _ensure_visualization_cfg(run_cfg, project_name=(run_cfg.get("project") or {}).get("name"))   # none: master.yaml's default_project
         if "paths" in run_cfg:
             run_cfg["paths_abs"] = resolve_paths_dict(run_cfg["paths"], run_cfg, inject=True, mkdir=False)
         # Resolve base_dir for this run

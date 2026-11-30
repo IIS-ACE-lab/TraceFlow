@@ -1,7 +1,7 @@
 # services/side_channel_core/utils/latest_test.py
 """
 The latest test of a run, by kind (owner 2026-10-27): what the panel, the model judge, the graph manager and the
-P2 report read, never an earlier test.
+reports read, never an earlier test.
 
 A run's tests are its training's recorded test (kind all: every test trace), in the run folder's metrics/, and
 every DONE test appended after it (src/sca/test_request.py: Retest / Test, All / Budget), each under

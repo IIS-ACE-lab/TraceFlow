@@ -41,34 +41,34 @@ def calls(monkeypatch, tmp_path):
 
 
 def test_queue_runs_its_commands_in_the_listed_order(tmp_path, calls):
-    config = _queue_file(tmp_path, f"fig6:\n  - {B}\n  - {A}\nfig7:\n  - {C}\n")
+    config = _queue_file(tmp_path, f"freesia:\n  - {B}\n  - {A}\ngorse:\n  - {C}\n")
 
-    assert run_queue(config, project="P", queue="fig6", env="dev") == 0
+    assert run_queue(config, project="P", queue="freesia", env="dev") == 0
     assert [a[-3] for a in calls.argv] == ["MODEL_ID=B", "MODEL_ID=A"]
 
 
 def test_force_adds_force_to_every_command_and_resume_adds_nothing(tmp_path, calls):
-    config = _queue_file(tmp_path, f"fig6:\n  - {A}\n  - {B}\n")
+    config = _queue_file(tmp_path, f"freesia:\n  - {A}\n  - {B}\n")
 
-    run_queue(config, project="P", queue="fig6", env="dev", force=True)
-    run_queue(config, project="P", queue="fig6", env="dev")
+    run_queue(config, project="P", queue="freesia", env="dev", force=True)
+    run_queue(config, project="P", queue="freesia", env="dev")
 
     assert [a[-3] for a in calls.argv] == ["FORCE=1", "FORCE=1", "MODEL_ID=A", "MODEL_ID=B"]
 
 
 def test_queue_stops_at_the_first_failed_command(tmp_path, calls):
-    config = _queue_file(tmp_path, f"fig6:\n  - {A}\n  - {B}\n  - {C}\n")
+    config = _queue_file(tmp_path, f"freesia:\n  - {A}\n  - {B}\n  - {C}\n")
     calls.codes[2] = 3
 
-    assert run_queue(config, project="P", queue="fig6", env="dev") == 3
+    assert run_queue(config, project="P", queue="freesia", env="dev") == 3
     assert len(calls.argv) == 2
 
 
 def test_commands_do_not_inherit_the_variables_of_make_experiment(tmp_path, calls, monkeypatch):
-    monkeypatch.setenv("MAKEFLAGS", " -- QUEUE=fig6 FORCE=1")
-    config = _queue_file(tmp_path, f"fig6:\n  - {A}\n")
+    monkeypatch.setenv("MAKEFLAGS", " -- QUEUE=freesia FORCE=1")
+    config = _queue_file(tmp_path, f"freesia:\n  - {A}\n")
 
-    run_queue(config, project="P", queue="fig6", env="dev")
+    run_queue(config, project="P", queue="freesia", env="dev")
 
     assert "MAKEFLAGS" not in calls.env[0]
 
@@ -78,9 +78,9 @@ def test_run_selectors_of_make_experiment_never_reach_a_queued_line(tmp_path, ca
     for name, value in {"MODELS": "x", "REPEAT": "3", "MODEL_ID": "Z", "ENV": "prod", "PROJECT": "Q"}.items():
         monkeypatch.setenv(name, value)
     monkeypatch.setenv("CONTAINER_NAME", "sidechannel")                    # a machine setting stays
-    config = _queue_file(tmp_path, "fig6:\n  - make orchestrate DATASET=ascad MODEL_ID=A\n")
+    config = _queue_file(tmp_path, "freesia:\n  - make orchestrate DATASET=ascad MODEL_ID=A\n")
 
-    run_queue(config, project="P", queue="fig6", env="dev")
+    run_queue(config, project="P", queue="freesia", env="dev")
 
     env, argv = calls.env[0], calls.argv[0]
     assert not {"MODELS", "REPEAT", "MODEL_ID", "ENV", "PROJECT"} & set(env)
@@ -95,17 +95,17 @@ def test_run_selectors_of_make_experiment_never_reach_a_queued_line(tmp_path, ca
     (A.replace("ENV=dev", "ENV=prod"), "ENV=prod, not dev"),
 ])
 def test_a_command_outside_the_scope_is_refused_before_anything_runs(tmp_path, calls, command, message):
-    config = _queue_file(tmp_path, f"fig6:\n  - {A}\n  - {command}\n")
+    config = _queue_file(tmp_path, f"freesia:\n  - {A}\n  - {command}\n")
 
     with pytest.raises(ExperimentQueueError, match=message):
-        run_queue(config, project="P", queue="fig6", env="dev")
+        run_queue(config, project="P", queue="freesia", env="dev")
     assert calls.argv == []
 
 
 @pytest.mark.parametrize("text, queue, message", [
-    (f"fig6:\n  - {A}\n", "fig9", "available: fig6"),
-    ("fig6: []\n", "fig6", "non-empty list"),
-    ("- a\n", "fig6", "must be a mapping"),
+    (f"freesia:\n  - {A}\n", "heather", "available: freesia"),
+    ("freesia: []\n", "freesia", "non-empty list"),
+    ("- a\n", "freesia", "must be a mapping"),
 ])
 def test_a_damaged_queue_file_is_reported(tmp_path, text, queue, message):
     with pytest.raises(ExperimentQueueError, match=message):
@@ -114,31 +114,31 @@ def test_a_damaged_queue_file_is_reported(tmp_path, text, queue, message):
 
 def test_missing_queue_file_is_reported(tmp_path):
     with pytest.raises(ExperimentQueueError, match="missing queue file"):
-        load_queue(tmp_path / "experiment_queue.yaml", "fig6")
+        load_queue(tmp_path / "experiment_queue.yaml", "freesia")
 
 
 def test_the_project_queue_file_holds_only_runnable_commands():
     import yaml
     from pathlib import Path
 
-    path = Path(__file__).resolve().parents[4] / "projects/DLSCA_ASCAD/config/experiment_queue.yaml"
+    path = Path(__file__).resolve().parents[1] / "fixtures/projects/ASCAD_FIXTURE/config/experiment_queue.yaml"
     queues = yaml.safe_load(path.read_text(encoding="utf-8"))
 
-    assert "fig6" in queues
+    assert "queue_b" in queues
     for name in queues:
         for command in load_queue(path, name):
-            build_argv(command, project="DLSCA_ASCAD", env="dev", force=False)
+            build_argv(command, project="ASCAD_FIXTURE", env="dev", force=False)
 
 
 def test_every_command_of_one_execution_gets_the_same_batch(tmp_path, calls):
-    config = _queue_file(tmp_path, f"fig6:\n  - {A}\n  - {B}\n")
+    config = _queue_file(tmp_path, f"freesia:\n  - {A}\n  - {B}\n")
 
-    run_queue(config, project="P", queue="fig6", env="dev")
-    run_queue(config, project="P", queue="fig6", env="dev")
+    run_queue(config, project="P", queue="freesia", env="dev")
+    run_queue(config, project="P", queue="freesia", env="dev")
 
-    assert [a[-2] for a in calls.argv] == ["BATCH=fig6"] * 4
+    assert [a[-2] for a in calls.argv] == ["BATCH=freesia"] * 4
     ids = [a[-1] for a in calls.argv]
-    assert all(i.startswith("BATCH_ID=fig6-") for i in ids)
+    assert all(i.startswith("BATCH_ID=freesia-") for i in ids)
     assert ids[0] == ids[1]                    # one id per execution of the queue
 
 
@@ -153,37 +153,37 @@ def _registry(root, batch_id, statuses):
     import json
     (root / "projects/P/artifacts").mkdir(parents=True)
     entries = {f"h{i}": {"model_name": f"m{i}", "status": st, "batch_ids": [batch_id]} for i, st in enumerate(statuses)}
-    entries["other"] = {"model_name": "x", "status": "DONE", "batch_ids": ["fig9-20260101T000000Z"]}
+    entries["other"] = {"model_name": "x", "status": "DONE", "batch_ids": ["heather-20260101T000000Z"]}
     (root / "projects/P/artifacts/run_registry.json").write_text(json.dumps(entries), encoding="utf-8")
 
 
 def test_experiments_of_a_batch_are_counted_by_status_from_the_registry(tmp_path):
-    _registry(tmp_path, "fig3-20261006T061136Z", ["DONE", "DONE", "FAILED"])
+    _registry(tmp_path, "clover-20261006T061136Z", ["DONE", "DONE", "FAILED"])
 
-    assert batch_experiments(tmp_path / "projects/P", "fig3-20261006T061136Z") == {"DONE": 2, "FAILED": 1}
-    assert batch_experiments(tmp_path / "projects/P", "fig3-20270101T000000Z") == {}
-    assert batch_experiments(tmp_path / "nowhere", "fig3-20261006T061136Z") == {}
+    assert batch_experiments(tmp_path / "projects/P", "clover-20261006T061136Z") == {"DONE": 2, "FAILED": 1}
+    assert batch_experiments(tmp_path / "projects/P", "clover-20270101T000000Z") == {}
+    assert batch_experiments(tmp_path / "nowhere", "clover-20261006T061136Z") == {}
 
 
 def test_the_queue_reports_the_experiments_of_its_batch_not_only_its_commands(tmp_path, calls, caplog, monkeypatch):
     import logging
-    config = _queue_file(tmp_path, f"fig3:\n  - {A}\n")
-    monkeypatch.setattr(eq, "batch_id_for", lambda queue: "fig3-20261006T061136Z")
-    _registry(tmp_path, "fig3-20261006T061136Z", ["DONE", "DONE", "DONE"])     # one command, three sweep points
+    config = _queue_file(tmp_path, f"clover:\n  - {A}\n")
+    monkeypatch.setattr(eq, "batch_id_for", lambda queue: "clover-20261006T061136Z")
+    _registry(tmp_path, "clover-20261006T061136Z", ["DONE", "DONE", "DONE"])     # one command, three sweep points
 
     with caplog.at_level(logging.INFO):
-        run_queue(config, project="P", queue="fig3", env="dev", cwd=tmp_path)
+        run_queue(config, project="P", queue="clover", env="dev", cwd=tmp_path)
 
     assert any("3 experiment(s): 3 DONE" in m for m in caplog.messages)
 
 
 def test_the_queue_numbers_the_planned_experiments_across_its_commands(tmp_path, calls, caplog, monkeypatch):
     import logging
-    config = _queue_file(tmp_path, f"fig3:\n  - {A}\n  - {B}\n")
+    config = _queue_file(tmp_path, f"clover:\n  - {A}\n  - {B}\n")
     monkeypatch.setattr(eq, "planned_experiments", lambda project: 12)
 
     with caplog.at_level(logging.INFO):
-        run_queue(config, project="P", queue="fig3", env="dev", cwd=tmp_path)
+        run_queue(config, project="P", queue="clover", env="dev", cwd=tmp_path)
 
     assert any("24 experiment(s) planned by params.yaml, 12 per command" in m for m in caplog.messages)
     assert any("command 1/2 (experiments 1-12 of 24)" in m for m in caplog.messages)
@@ -203,7 +203,7 @@ def test_planned_experiments_follow_the_sweep_lists_of_params_yaml(monkeypatch):
 
 def test_the_config_is_frozen_at_queue_start_and_every_command_reads_that_copy(tmp_path, calls, monkeypatch):
     monkeypatch.delenv(eq.ENV_DIR, raising=False)
-    config = _queue_file(tmp_path, f"fig6:\n  - {A}\n  - {B}\n")
+    config = _queue_file(tmp_path, f"freesia:\n  - {A}\n  - {B}\n")
     live = calls.root / "config" / "params.yaml"
     frozen_seen = []
 
@@ -213,9 +213,9 @@ def test_the_config_is_frozen_at_queue_start_and_every_command_reads_that_copy(t
         live.write_text("seed: 2\n", encoding="utf-8")         # an edit while the queue runs
 
     calls.during = during
-    assert run_queue(config, project="P", queue="fig6", env="dev") == 0
+    assert run_queue(config, project="P", queue="freesia", env="dev") == 0
     rels = {e[eq.ENV_DIR] for e in calls.env}
-    assert len(rels) == 1 and next(iter(rels)).startswith("config/.frozen/fig6-")
+    assert len(rels) == 1 and next(iter(rels)).startswith("config/.frozen/freesia-")
     assert {e[eq.ENV_PROJECT] for e in calls.env} == {"P"}
     assert frozen_seen == ["seed: 1\n", "seed: 1\n"]           # the second command still reads the queue's start
     assert live.read_text(encoding="utf-8") == "seed: 2\n"       # the edit stays, for the next queue
@@ -224,7 +224,7 @@ def test_the_config_is_frozen_at_queue_start_and_every_command_reads_that_copy(t
 
 
 def test_a_failed_queue_removes_its_frozen_copy_too(tmp_path, calls):
-    config = _queue_file(tmp_path, f"fig6:\n  - {A}\n  - {B}\n")
+    config = _queue_file(tmp_path, f"freesia:\n  - {A}\n  - {B}\n")
     calls.codes = {1: 2}
-    assert run_queue(config, project="P", queue="fig6", env="dev") == 2
+    assert run_queue(config, project="P", queue="freesia", env="dev") == 2
     assert list((calls.root / "config" / ".frozen").iterdir()) == []

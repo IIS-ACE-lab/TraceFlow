@@ -10,7 +10,7 @@ const Module = require('module');
 // extension.js needs `vscode`; these tests touch only its file reading, so an empty stub is enough.
 const load = Module._load;
 Module._load = function (request, ...rest) {
-  if (request === 'vscode') return { workspace: { getConfiguration: () => ({ get: () => undefined }) }, Uri: { file: p => ({ fsPath: p }) } };
+  if (request === 'vscode') return { workspace: { getConfiguration: () => ({ get: () => undefined }) }, Uri: { file: p => ({ fsPath: p }) }, window: { terminals: [] } };
   return load.call(this, request, ...rest);
 };
 const E = require('../extension');
@@ -26,7 +26,7 @@ function project(tmp) {
     heartbeat: path.join(proj, 'artifacts', 'dev', 'heartbeat.json'),       // where the tests write a beat
     artifacts: path.join(proj, 'artifacts'),
     graph_jobs_dir: path.join(proj, 'graphs', 'jobs'),
-    queues: [{ key: 'fig2', commands: [{}] }],
+    queues: [{ key: 'bluet', commands: [{}] }],
     graph_jobs: [{ id: 2, name: 'fig', enabled: true, dir: 'job_002_fig' }, { id: 3, name: 'g', enabled: true, dir: 'job_003_g' }],
     errors: [],
   };
@@ -36,7 +36,7 @@ test('a registry run without a heartbeat is shown, grey, with its trial', () => 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-'));
   const p = project(tmp);
   fs.writeFileSync(p.registry, JSON.stringify({
-    abcd: { model_name: 'm', status: 'in_progress', batches: ['fig2'], trial_index: 6, total_trials: 14, path: 'P/artifacts/dev/generated_models/m' },
+    abcd: { model_name: 'm', status: 'in_progress', batches: ['bluet'], trial_index: 6, total_trials: 14, path: 'P/artifacts/dev/generated_models/m' },
   }));
   const panel = new E.Panel({});
   panel.layout = { projects: [p] };
@@ -44,7 +44,7 @@ test('a registry run without a heartbeat is shown, grey, with its trial', () => 
   const s = panel.projectState(p, Date.now());
   assert.equal(s.light.color, 'grey');
   assert.match(s.run.phase, /no heartbeat/);
-  assert.deepEqual([s.run.trial, s.run.trials, s.run.queue], [1, 14, 'fig2']);   // first started of fig2's 14 planned
+  assert.deepEqual([s.run.trial, s.run.trials, s.run.queue], [1, 14, 'bluet']);   // first started of bluet's 14 planned
   assert.equal(s.queues[0].state, 'running');
   assert.deepEqual(s.figures.map(f => f.drawn), [true, false]);
   assert.equal(s.figures[0].filePaths[0], path.join(p.graph_jobs_dir, 'job_002_fig', 'sub', 'a.pdf'));
@@ -53,7 +53,7 @@ test('a registry run without a heartbeat is shown, grey, with its trial', () => 
 test('a beating heartbeat wins, and a half-written registry keeps the last good copy', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-'));
   const p = project(tmp);
-  fs.writeFileSync(p.registry, JSON.stringify({ abcd: { model_name: 'm', status: 'DONE', batches: ['fig2'] },
+  fs.writeFileSync(p.registry, JSON.stringify({ abcd: { model_name: 'm', status: 'DONE', batches: ['bluet'] },
                                                ef01: { model_name: 'n', status: 'in_progress' } }));
   fs.writeFileSync(p.heartbeat, JSON.stringify({ status: 'running', written_ns: Date.now() * 1e6, model_name: 'n', model_hash: 'ef01', progress: 0.5, phase: 'refit', epoch: 3, refit_epochs: 10 }));
   const panel = new E.Panel({});
@@ -286,30 +286,30 @@ test('Housekeeping menus: every value the registry\'s runs hold, beside params.y
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-'));
   const p = { ...project(tmp), model_ids: ['MLP'], datasets: ['ascad'] };
   fs.writeFileSync(p.registry, JSON.stringify({
-    h1: { model_name: 'alpha', model_id: 'MLP', status: 'DONE', env: 'dev', batches: ['fig24'], started_at: '2026-10-01' },
-    h2: { model_name: 'beta', model_id: 'OLD_CNN', status: 'FAILED', env: 'staging', batches: ['fig2', 'fig24'], started_at: '2026-10-02' },
+    h1: { model_name: 'alpha', model_id: 'MLP', status: 'DONE', env: 'dev', batches: ['oxlip'], started_at: '2026-10-01' },
+    h2: { model_name: 'beta', model_id: 'OLD_CNN', status: 'FAILED', env: 'staging', batches: ['bluet', 'oxlip'], started_at: '2026-10-02' },
   }));
   const store = { 'traceflow.deleteFilters': {} };
   const panel = new E.Panel({ workspaceState: { get: k => store[k], update: async (k, v) => { store[k] = v; } } });
   let hk = panel.projectState(p, Date.now()).housekeeping;
   assert.deepEqual(JSON.parse(JSON.stringify(hk.options)), {
     ENV: ['dev', 'staging', 'prod'], MODEL_ID: ['MLP', 'OLD_CNN'], DATASET: ['ascad'],
-    STATUS: ['done', 'failed'], BATCH: ['fig2', 'fig24'] });
+    STATUS: ['done', 'failed'], BATCH: ['bluet', 'oxlip'] });
   store['traceflow.deleteFilters'] = { P: { MODEL_ID: 'OLD_CNN' } };          // no longer in params.yaml
   hk = panel.projectState(p, Date.now()).housekeeping;
   assert.deepEqual([hk.error, hk.runs.map(r => r.name)], ['', ['beta']]);
   panel.stop();
 });
 
-test('a queue row counts only the runs the queue makes: never what params.yaml plans now, never another queue\'s sweep (fig10: 6, not 30; fig5: 8, not 40)', async () => {
+test('a queue row counts only the runs the queue makes: never what params.yaml plans now, never another queue\'s sweep (ixia: 6, not 30; erica: 8, not 40)', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-'));
-  const p = { ...project(tmp), queues: [{ key: 'fig10', commands: [{}, {}, {}, {}, {}, {}] },
-    { key: 'fig5', commands: Array.from({ length: 8 }, () => ({})) }] };
+  const p = { ...project(tmp), queues: [{ key: 'ixia', commands: [{}, {}, {}, {}, {}, {}] },
+    { key: 'erica', commands: Array.from({ length: 8 }, () => ({})) }] };
   fs.mkdirSync(p.config_dir, { recursive: true });
   fs.writeFileSync(path.join(p.config_dir, 'params.yaml'), 'seed: 1\n');
-  fs.writeFileSync(p.registry, JSON.stringify({ c8802d52: { model_name: 'ketchup_computer', status: 'DONE', env: 'dev', total_trials: 5,
-    started_at: '2026-10-15T20:16:17+08:00', batches: ['fig10_optimizers', 'fig10'],
-    batch_ids: ['fig10_optimizers-20261015T120942Z', 'fig10-20261019T232656Z'] } }));
+  fs.writeFileSync(p.registry, JSON.stringify({ c8802d52: { model_name: 'delta_heron', status: 'DONE', env: 'dev', total_trials: 5,
+    started_at: '2026-10-15T20:16:17+08:00', batches: ['ixia_optimizers', 'ixia'],
+    batch_ids: ['ixia_optimizers-20261015T120942Z', 'ixia-20261019T232656Z'] } }));
   const python = path.join(tmp, 'python');                       // layout.py plan: params.yaml holds another queue's 5 optimizers
   fs.writeFileSync(python, '#!/bin/sh\necho \'{"per_command": 5}\'\n');
   fs.chmodSync(python, 0o755);
@@ -320,9 +320,9 @@ test('a queue row counts only the runs the queue makes: never what params.yaml p
     panel.projectState(p, Date.now());
     await new Promise(r => setTimeout(r, 50));
   }
-  const [q10, q5] = panel.projectState(p, Date.now()).queues;
-  assert.deepEqual([q10.planned, q10.done, q10.state], [6, 1, 'incomplete']);
-  assert.deepEqual([q5.planned, q5.done, q5.state], [8, 0, 'not started']);
+  const [qIx, qEr] = panel.projectState(p, Date.now()).queues;
+  assert.deepEqual([qIx.planned, qIx.done, qIx.state], [6, 1, 'incomplete']);
+  assert.deepEqual([qEr.planned, qEr.done, qEr.state], [8, 0, 'not started']);
   panel.stop();
 });
 

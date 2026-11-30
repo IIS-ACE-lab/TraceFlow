@@ -24,7 +24,7 @@ open work is in the repository root [`TODO.md`](../../TODO.md).
 
 - **Work in a git worktree**, never in the checkout an experiment runs from: the container
   mounts that checkout live, so an edit there reaches the next queued command.
-  `git worktree add ../TraceFlow-<topic> -b <topic> dev`.
+  `git worktree add ../TraceFlow-<topic> -b <topic> main`.
 - **Merge between queue commands**, never while `make orchestrate|experiment|test` runs, and
   only after the full test suite passes (§10). `device.yaml` of every run records the commit.
 - **Official library functions only**: activations, initialisers, losses, optimizers and
@@ -33,8 +33,8 @@ open work is in the repository root [`TODO.md`](../../TODO.md).
 - **No silent fallbacks**: a setting that cannot be honoured fails with the reason and the fix
   (a CUDA device that cannot be used fails the run; it never falls back to the CPU).
 - **File conventions**: every source file starts with its path as a comment
-  (`# services/side_channel_core/...`) and names the authors (Shraddha Mishra); modules log
-  through `utils/logger.py`.
+  (`# services/side_channel_core/...`) and names its author (`Author: Shraddha Mishra`);
+  modules log through `utils/logger.py`.
 - **`make -n` runs recipes that call `$(MAKE)`**: the Makefile sets `.ONESHELL`, so a dry run
   of such a target executes it. Read the recipe instead.
 
@@ -52,15 +52,15 @@ A key in a configuration file that no code reads fails the run with `ConfigError
    and a commented example, or only a commented example if it is optional.
 4. **The hash decision** ([§4](#4-the-run-hash)): does the key change what a run computes?
 5. **A test**: the key read, its wrong values refused, and `test_config_schema.py` still green.
-6. **The documentation**: the annotated `projects/DLSCA_ASCAD/config/params.yaml` comment if the
-   reference project uses it, and the guide that covers its subject.
+6. **The documentation**: the key's comment in the blueprint's file, and the guide that covers its
+   subject.
 
 **Renaming** a key: keep the old name in the schema and make its reader refuse it with the new
 name (as `perform_attack.*.attack_repetitions` and `trainer.lr` do). The schema then lets it
 through, and the user reads where it went instead of "not a key".
 
 **Removing** a key: remove the code, the schema entry and the blueprint line; the key then fails
-as unknown. Check the reference project and the registered projects' files first
+as unknown. Check the registered projects' files first
 (`python -m pytest services/side_channel_core/tests/unit/test_config_schema.py` checks the
 blueprint and `master.yaml`).
 
@@ -152,7 +152,7 @@ templates are written by hand:
   (`make_blueprint complete`, empty keys only; the panel's Load Blueprint for the rest). A true / false key goes in `choices.BOOLEAN_KEYS` (its menu); a key
   of a known set gets a rule in `choices.py`. The panel then draws the key, faded, in every
   project's form from the blueprint, with its menu and hint;
-- `make_blueprint.py from-project` builds an emptied copy of DLSCA_ASCAD's config in memory
+- `make_blueprint.py from-project --project <folder>` builds an emptied copy of that project's config in memory
   only; `--write` would replace the hand-written templates.
 
 ## 8. Dependencies and the training image
@@ -163,14 +163,17 @@ templates are written by hand:
   (the Dockerfile, `setup_sca_env.sh`, `requirements.yaml`): one resolution installs every pin
   once. Check a new pin with a build log free of `Attempting uninstall` (except pip) and a clean
   `pip check`.
-- The image tag is `dev-<commit>`: every new commit builds a new image on the next
-  `make orchestrate` (about 5 minutes when the pip layer is cached).
+- The dev image's tag is `dev-<hash>` of the Dockerfile, `requirements.txt`, your ids and the
+  timezone: a commit never rebuilds it; a changed pin or Dockerfile does (about 3 minutes when the
+  downloads are cached). staging and prod copy the code; their tag is the commit.
 - The image's clock is `master.yaml` `timezone`, resolved by `utils/timestamps.py` at build time;
-  compose passes the same zone as `TZ`.
-- Running the container from a worktree needs the untracked local files: copy
-  `services/side_channel_core/deployment/docker/.env`; `secrets/`,
-  `services/side_channel_core/deployment/harbor/harbor-certs/` and
-  `services/side_channel_core/deployment/docker/tmp/` may be empty folders.
+  `make run-stack` passes the same zone as `TZ`.
+- The image is built and run with rootless podman (`deployment/docker/README.md`): nothing in the
+  Makefile, the scripts or the panel may call `sudo`. A worktree runs the container as it is;
+  `secrets/` is mounted only when it exists.
+- TraceFlow's pip package (`pyproject.toml`, `traceflow/`) holds only the `traceflow` command; its
+  dependencies are read from `requirements.txt`, so a new pin goes there alone. The version is in
+  `pyproject.toml` (the `traceflow` command reads it from the installed package).
 
 ## 9. The TraceFlow panel
 
@@ -188,12 +191,13 @@ echo "pytest exit $?"            # merge only on 0
 python -m pyflakes <the files you changed>
 ```
 
-- `CUDA_VISIBLE_DEVICES=` hides the GPU: with a GPU visible, five Keras tests fail on a
-  device mismatch of the test itself.
+- `CUDA_VISIBLE_DEVICES=` hides the GPU, as `scripts/run_cicd.sh` runs the suite (CPU only); the suite also passes with a GPU
+  visible (1,361 passed on an RTX 5090, 2026-11-28).
 - Never chain `pytest ... | tail && git commit`: the pipe hides the failure and the commit runs
   anyway. Read the exit code first.
 - For a change that touches training, run one short real training of the affected path
   (`make orchestrate` with a small model) and check its `device.yaml`, its key-recovery report,
   and `make snapshots` before and after.
-- Merge with a fast-forward into `dev` between queue commands; check first that none of the
-  merged files has uncommitted changes in the main checkout.
+- Merge with a fast-forward into your `main` between queue commands (upstream, through a pull request into
+  `IIS-ACE-lab/TraceFlow:main`, guide [07](07_git_and_github.md)); check first that none of the merged files
+  has uncommitted changes in the main checkout.

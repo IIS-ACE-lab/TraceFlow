@@ -103,16 +103,16 @@ terminal has to stay open, and none is needed to look.
     offers **Force tear down** instead: `make docker-teardown ENV=… FORCE=1`
     kills the experiment's make and python, the build with `make kill-build`,
     and the containers by force, then tears down): `make docker-clean`, every `sidechannel*`
-    container and `sidechannel:*` image, `builder prune -af`, `image prune -f`,
-    `volume prune -f`, an empty `deployment/docker/tmp/` and no build log. The
-    prunes act on the whole containerd namespace `default` (other projects'
-    build cache and unused volumes too). Refused while an experiment runs or
-    an image builds.
+    container and `sidechannel:*` image, `image prune -f`, `volume prune -f`,
+    leftover build containers, an empty `deployment/docker/tmp/` and no build
+    log. Rootless podman: only your own images, volumes and build cache.
+    A plain tear down is not started while an experiment runs or an image builds;
+    the panel says what blocks it and offers **Force tear down**.
   - beside it, the **image build %**: the Dockerfile steps done out of those
     seen so far, read from `logs/build_image.log` (`make build-image` writes
     it); `built`, `failed at`, or `stopped at` once it ends;
-  - beneath that, the **health of each `sidechannel*` container** (`sudo -n
-    nerdctl ps -a`, read while the panel shows): running, exited (code 0),
+  - beneath that, the **health of each `sidechannel*` container** (`podman
+    ps -a`, read while the panel shows): running, exited (code 0),
     failed (another code), restarting or created.
 - **One collapsible heading per project**, with a light and the progress of
   the running experiment:
@@ -128,7 +128,7 @@ terminal has to stay open, and none is needed to look.
     under 60 s old) and red when it is terminated or dead (no beat, stopped, ended); name
     (click for its detail tab), phase
     (`fold k/n · epoch e/E`, `refit`, `test`), progress bar with percentage,
-    and its queue (`fig26 6/7 done`).
+    and its queue (`<QUEUE> 6/7 done`).
   - **Tiles** queued (○, yellow) / running (◉, blue, pulsing while any) /
     done (✓, green) / failed (✕, red) from `run_registry.json` (a running run's row
     has the same green / red dot): the count in
@@ -139,7 +139,7 @@ terminal has to stay open, and none is needed to look.
   - **Trial numbers**: a queue plans `total_trials` (the sweep size of one
     command, in every registry row) x its commands; a run is trial k of
     those, k by start order within the queue. The Queued tile also counts
-    the trials a running queue has not started yet (`fig26 trial 11/14`).
+    the trials a running queue has not started yet (`<QUEUE> trial 11/14`).
     The trainer numbers new runs the same way (`trial_index` = the run's
     place in the sweep grid), so the registry, the logs
     (`SCC trial=k/N`) and the panel agree.
@@ -164,9 +164,9 @@ terminal has to stay open, and none is needed to look.
     Rerun once it is done (the same line again).
     The graph column lists the graph jobs drawing its runs. **Overlay Graph**
     (before Rerun and Log) shows once every queue of the queue's study is DONE: the study is
-    the key before its first `_` (`fig14_cnnbest`, `fig14_vgg16`, `fig14_mlpbest`:
-    `fig14`), the key itself when a queue of that stem exists (`fig10_optimizers`
-    beside `fig10`). It lists the study's axes (what differs between its runs);
+    the key before its first `_` (`mlpbest_d0`, `mlpbest_d50`, `mlpbest_d100`:
+    `mlpbest`), the key itself when a queue of that stem exists (`cnnbest_optimizers`
+    beside `cnnbest`). It lists the study's axes (what differs between its runs);
     you tick those drawn as lines (pre-ticked: the axis of most values), each
     value of the others is a figure, then the metrics (`metrics_to_log`
     pre-ticked; a fit time also as **relative**, which then asks for the reference
@@ -324,8 +324,7 @@ An editor tab (`webview/planner.js`, logic `webview/planner_core.js`); it surviv
   params.yaml keeps its settings whenever its layers are theirs one for one: its pattern and repeats are read from
   its blocks, its Dropout layers set aside and put back after their layers, and every argument it sets otherwise (an
   activation, a pooling's type or window, one layer's kernel) is that layer's own; `in_features` and the like still
-  follow the layer above. Only a model whose layers differ in kind or number reads as "custom" (none of
-  DLSCA_ASCAD's).
+  follow the layer above. Only a model whose layers differ in kind or number reads as "custom".
 - **Middle: layer cards**, coloured by group, each opening its arguments; **+** between two cards adds a layer,
   ▲ ▼ × move and remove. `in_channels`, `num_features`, `in_features` follow the layer above unless set by hand.
 - **Selection.** A tick box per card; over the cards **Select all**, the count, **Delete N layers**, **Edit N
@@ -374,14 +373,14 @@ An editor tab (`webview/planner.js`, logic `webview/planner_core.js`); it surviv
 
   The files go to params.yaml `paths.model_preview` (`artifacts/<env>/model_preview/<name>.<fmt>`; env: a
   trained run's, else the one followed), named after the model, the trained run chosen and the Observe Trace
-  settings drawn: `ASCAD_CNNbase`, `ASCAD_CNNbase__tulip_hold`, `ASCAD_CNNbase__trace_ascad_untrained_t5`,
-  `ASCAD_CNNbase__tulip_hold__trace_ascad_t0-9` (a range). They are copied, replacing earlier ones, into
+  settings drawn: `ASCAD_MLPbest`, `ASCAD_MLPbest__<RUN>`, `ASCAD_MLPbest__trace_ascad_untrained_t5`,
+  `ASCAD_MLPbest__<RUN>__trace_ascad_t0-9` (a range). They are copied, replacing earlier ones, into
   `paths.model_out` of every DONE run of the model whose recorded layers are the ones drawn (`auto` alike what it
   became) as `<run>_diagram[__trace_…].<fmt>`; trace lines through a trained run's weights go into that run's
   folder only. The tab names runs left out, and runs whose folder is root's (guide 03 §3.1).
 
 **Visualise** starts from that model (its settings, with any layer's arguments of its own; "custom" only when its layers
-differ in kind or number from what settings build). Every layer-list model of DLSCA_ASCAD reads its settings exactly.
+differ in kind or number from what settings build).
 Its changes are staged in the params.yaml form as one `yamledit.py arrange` of its layers (comments kept).
 Any edit (a setting, a chip, a per-layer menu, a card) brings the **Configuration Change · <model_id> · N
 changes** bar to the top of the settings (tooltip: changed, added, removed, moved); back at the saved layers
@@ -401,7 +400,7 @@ question; Undo takes it back); each layer keeps its own line in params.yaml, so 
 would write it (its comments and style kept), the edited lines marked.
 Visualise has no model_id box or Add the Model of its own. The per-layer rows and the cards mark **edited** only
 what differs from params.yaml (the Configuration Change); a model as the file holds it (e.g.
-ASCAD_CNNbase_sigmoid's own BatchNorm1d activations) shows no mark. Plan a Model marks its hand edits **edited**.
+its BatchNorm1d layers' own activations) shows no mark. Plan a Model marks its hand edits **edited**.
 
 **Observe Trace** (**Hide Trace** folds it; nothing is traced while hidden) draws under each card what that
 layer makes of an attack trace (`trace_view.py`): channels as their root mean square per sample, vectors as
@@ -435,10 +434,10 @@ reports (traces per attack, key space, `recovery_rank`, `require_stable_recovery
 | Run Single Experiment → a line's Start | that line of `single_runs.yaml`: `make orchestrate ENV PROJECT DATASET MODEL_ID` | tmux `tf-<project>`, log `projects/<P>/artifacts/<ENV>/tmux_logs/orchestrate_<MODEL_ID>_<DATASET>.txt` |
 | Test | `make test ENV PROJECT` (models of test_config.yaml) | tmux `tf-<project>`, log `projects/<P>/artifacts/<ENV>/tmux_logs/test.txt` |
 | Queue Start | `make experiment ENV PROJECT QUEUE=<key>` | tmux `tf-<project>`, log `projects/<P>/artifacts/<ENV>/tmux_logs/<key>.txt` |
-| Attach / Detach (beside the running run's name) | the tmux session holding the run: the one running its `make` (its batch's first: `QUEUE=`/`BATCH=` in the make line, found from the running make's parent processes, whoever named the session), else a session following the container's log (`nerdctl logs`, e.g. `fig26` after its own stream ended). **Detach** while a terminal is attached to it (`tmux detach-client -s`; the run keeps going), **Attach** when detached (`tmux attach -t`); no session: a notification | a terminal |
-| Container log (beside Attach) | the training container's live output, whoever started it: `sudo nerdctl logs -f --tail 100 sidechannel` (sudo may ask for your password) | a terminal |
+| Attach / Detach (beside the running run's name) | the tmux session holding the run: the one running its `make` (its batch's first: `QUEUE=`/`BATCH=` in the make line, found from the running make's parent processes, whoever named the session), else a session following the container's log (`podman logs`, e.g. `<QUEUE>` after its own stream ended). **Detach** while a terminal is attached to it (`tmux detach-client -s`; the run keeps going), **Attach** when detached (`tmux attach -t`); no session: a notification | a terminal |
+| Container log (beside Attach) | the training container's live output, whoever started it: `podman logs -f --tail 100 sidechannel` | a terminal |
 | Kill session (beside Attach) | `tmux kill-session` of that session, only after *Are you sure? → Yes, kill*; its make chain and log stream end, the container may keep training (`make stack-down ENV=…` stops it); no session: a notification | — |
-| Terminate Run (beside Kill session) | stops the run itself, after one confirmation: kills the tmux session holding its make chain (else `make experiment` would start the queue's next command), then `make stack-down ENV=…`, which stops the training container (sudo may ask for your password). The run stays `in progress` in the registry; the next `make orchestrate` resumes or retrains it. Its dot turns red once the heartbeat stops | a terminal |
+| Terminate Run (beside Kill session) | stops the run itself, after one confirmation: kills the tmux session holding its make chain (else `make experiment` would start the queue's next command), then `make stack-down ENV=…`, which stops the training container. The run stays `in progress` in the registry; the next `make orchestrate` resumes or retrains it. Its dot turns red once the heartbeat stops | a terminal |
 | Done tile: **Retest** at the right end of the run's line; under it every metric the run recorded (grouped by source · process) and **Export to Graph Config**, or **Delete from Graph Config** when a graph job already draws that metric for the run | Export writes the run into the graph job of its batch, dataset, source, metric and process (`graph_export.py export`; made when there is none, with `models` commented by what differs in the batch, `legend.labels`, a header); **Draw** then offers `make graph`. Delete asks first, then takes the run out of those jobs (`graph_export.py remove`); a job left with no run is deleted and the later jobs move down one id (folders, facet panels, header lines follow) | `graph_config.yaml` |
 | Config forms → a facet's panel `address` → **Find Figure** | a file picker in `graphs/jobs/`; the chosen figure's path, relative to `graphs/` (a run's figure: relative to the project, `artifacts/...`), is staged into the box (or type it); OK writes it | `graph_config.yaml` |
 | Config forms → a facet's `arrangement` | rows × columns picked on a grid, as Word's Insert Table; the grid is 4 × 4, **Rows** and **Columns** under it set its size (up to 20 × 20; a smaller grid trims a larger layout); then, left-aligned on its own line, one box per cell, each a menu of the facet's panels (file_id: file); a panel goes in one box. One row is written as `mode: horizontal`, one column as `vertical`, else `grid` with `order` one list per row; OK writes `mode` and `order` | `graph_config.yaml` |
@@ -447,7 +446,7 @@ reports (traces per attack, key space, `recovery_rank`, `require_stable_recovery
 | FIGURES → tick figures → **Export to Facet**, **Clear** | the ticked figures that are drawn, in the order ticked, become one facet of `graph_config.yaml` (`graph_export.py export-facet`): panels numbered in that order, one row for up to three, a grid beyond, a header naming each panel's job, every key commented with its options; **Draw** then runs `make graph FACE_ID=<id>` | `graph_config.yaml` |
 | A graph job (or a facet) removed from `graph_config.yaml` in the editor | the panel asks once (the removed job's panels also leave every facet; a facet left with fewer than two goes): **Shift ids** moves every later job down one id (`graph_export.py close-gap`: the id, its figure folder, the faceting addresses into it, the `JOB N`/`GRAPH_ID=N` lines of its header; the removed job's figures to `graphs/jobs/_deleted/`; mentions of old ids elsewhere are listed, not edited), **Leave the gap** keeps every id | `graph_config.yaml`, `graphs/jobs/` |
 | Housekeeping (at the end of each project): filters ENV, MODEL_ID, DATASET, STATUS, BATCH, NAME over the runs of the registry (newest first, each with a tick box; dataset from its snapshot); **Delete all** ticks every run shown; **DELETE** | `make delete_database` for the ticked runs the filters show; the deleted names leave every graph job (`models`, `legend.labels`, job 0's `top_models`). ENV, MODEL_ID, DATASET, STATUS and BATCH are menus of the values the registry's runs hold (MODEL_ID and DATASET also params.yaml's, and a model or dataset params.yaml no longer lists, so its runs can still be found), **any** keeping every run; NAME (a part of the name) and PARAM are typed; a filter kept from before as comma-separated alternatives stays chosen as its own entry; a wrong entry (an ENV, model_id or dataset neither params.yaml nor a run has, a status no run has) is shown instead of the list. The filters are kept per project across reloads; Clear empties them. Refused while an experiment runs on the machine. DELETE runs the target's own dry run (`JSON=1`, `MODEL=` the ticked names), once per ENV among them, and shows one dialog: the experiments it would delete (name · ENV · model · dataset · status · batches), their total and the runs per ENV. **OK** runs the same lines with `CONFIRM=1`; **Cancel** closes. Nothing ticked deletes nothing. Runs go from `artifacts/`, `model_selection/` and `graphs/`; the tmux logs stay | a terminal |
-| SNAPSHOTS (after the projects): Scan, Open, Reproduce | one sub-panel per project in master.yaml (its root joined with `paths.params_out`, e.g. `projects/DLSCA_ASCAD/artifacts/<ENV>/generated_models/<model_name>/config/<model_name>_params.yaml`; the pattern is shown) and one **CUSTOM** (**Choose folder…**, remembered per workspace: every `<model_name>_params.yaml` under it; the folder is the root of what it reproduces, every `paths:` entry inside it). **Scan** takes the filters above it (BATCH, MODEL_ID, DATASET, ENV, LEAKAGE, STATUS, NAME; comma-separated values are alternatives): none filled, a wrong entry (not an ENV, leakage model or status; for a project not a `model_id` or dataset of its params.yaml) or no match is an error; otherwise the snapshots matching all of them are listed (state.js `snapFilter`; `layout.py snapshots --project` / `--folder` checks each as a re-run would). Every snapshot: origin, ENV from the snapshot, name, hash, state; **Open** opens the file (only files a scan listed); **Reproduce** starts `make reproduce ENV=<its ENV> PROJECT=<its project> MODEL=<its name> BATCH=<its batch>` (CUSTOM: `REPRODUCE_ROOT=<the folder>`, the snapshot copied to its params_out path inside it after the confirmation by `layout.py place --into`, never over a different file; its tmux log in `<folder>/artifacts/<ENV>/tmux_logs/`) in tmux after the busy checks (*Let the current run finish*); a DONE run asks first and gets `FORCE=1`. The sub-panel then shows what is being reproduced; CUSTOM also the run beating in its folder | the tmux session `tf-<project>` |
+| SNAPSHOTS (after the projects): Scan, Open, Reproduce | one sub-panel per project in master.yaml (its root joined with `paths.params_out`, e.g. `projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow/artifacts/<ENV>/generated_models/<model_name>/config/<model_name>_params.yaml`; the pattern is shown) and one **CUSTOM** (**Choose folder…**, remembered per workspace: every `<model_name>_params.yaml` under it; the folder is the root of what it reproduces, every `paths:` entry inside it). **Scan** takes the filters above it (BATCH, MODEL_ID, DATASET, ENV, LEAKAGE, STATUS, NAME; comma-separated values are alternatives): none filled, a wrong entry (not an ENV, leakage model or status; for a project not a `model_id` or dataset of its params.yaml) or no match is an error; otherwise the snapshots matching all of them are listed (state.js `snapFilter`; `layout.py snapshots --project` / `--folder` checks each as a re-run would). Every snapshot: origin, ENV from the snapshot, name, hash, state; **Open** opens the file (only files a scan listed); **Reproduce** starts `make reproduce ENV=<its ENV> PROJECT=<its project> MODEL=<its name> BATCH=<its batch>` (CUSTOM: `REPRODUCE_ROOT=<the folder>`, the snapshot copied to its params_out path inside it after the confirmation by `layout.py place --into`, never over a different file; its tmux log in `<folder>/artifacts/<ENV>/tmux_logs/`) in tmux after the busy checks (*Let the current run finish*); a DONE run asks first and gets `FORCE=1`. The sub-panel then shows what is being reproduced; CUSTOM also the run beating in its folder | the tmux session `tf-<project>` |
 | Log | `tail -f projects/<P>/artifacts/<ENV>/tmux_logs/<key>.txt` | a terminal |
 | Draw | `make graph ENV PROJECT GRAPH_ID=<id>`; the job's PDF opens beside | the project's terminal |
 | Find models (model_filter.yaml) | `make find_model ENV PROJECT`; `artifacts/filtered_models.yaml` opens | the project's terminal |
@@ -472,12 +471,10 @@ Every line runs inside the `sca` conda env made by
 `services/side_channel_core/infra/environment/setup_sca_env.sh`
 (`source "$(conda info --base)/etc/profile.d/conda.sh" && conda activate sca`),
 from the repository root, in the ENV the commands point at (see *Which ENV*), after
-`sudo chown -R "$(id -u):$(id -g)" projects/`: the container writes there as
-root, so a host-side writer (find_model, judge, graph, test bookkeeping)
-would otherwise fail with `Permission denied`. The chown does not disturb a
-running container (root writes regardless of owner); sudo may ask for your
-password in that terminal. A form edit on a file the container left
-root-owned tries the same with `sudo -n` (never a prompt) first.
+a check that names the first file under `projects/` you do not own (the
+container runs as you, rootless podman, so its files are yours; one left by a
+container that once ran as root cannot be written, and the line says so for
+the machine's administrator). Nothing asks for `sudo`.
 
 A long run (tmux) keeps going when its terminal, the panel or VS Code
 closes; its session stays open on a shell after the end so the output can
@@ -509,13 +506,13 @@ does the same from a terminal.
 
 ## The same forms for every project
 
-The config forms are one code for every project; what a new project sees differs from DLSCA_ASCAD's
+The config forms are one code for every project; what a new project sees differs from a filled project's
 only by its content, and the template gives it the same structure: every key the system reads, empty,
-with its menu. Checked against DLSCA_ASCAD (2026-10-22) form by form: graph_config.yaml (a job's
+with its menu. Checked against a filled project (2026-10-22) form by form: graph_config.yaml (a job's
 true / false keys are true / false menus even while empty: `choices.BOOLEAN_KEYS`; `processes` is a
 row per process with × and a menu to add one, in block or flow style, also while empty; the
 template's text rules start as an empty list, each target set in the panel), model_filter.yaml,
-model_judge.yaml and test_config.yaml draw alike; what DLSCA_ASCAD shows beyond that is its content
+model_judge.yaml and test_config.yaml draw alike; what a filled project shows beyond that is its content
 (its runs in the models' and test's menus, its second tie-breaker, its figures).
 
 ## A project master.yaml no longer declares
@@ -729,7 +726,7 @@ so they do not count until that queue is started:
 
 It reads that ENV's heartbeat and shows it next to the project, with where it
 came from ("ENV dev, followed from the running command: make experiment
-ENV=dev PROJECT=DLSCA_ASCAD QUEUE=fig26"). Buttons:
+ENV=dev PROJECT=EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow QUEUE=mlpbest_d0"). Buttons:
 
 - a queue's **Start** runs in the ENV its own lines name (`make experiment`
   refuses a line naming another); a queue whose lines name different ENVs is
@@ -764,7 +761,7 @@ ENV=dev PROJECT=DLSCA_ASCAD QUEUE=fig26"). Buttons:
 | `model_check.py` | Python: a model built as a run builds it, each layer's output shape (`walk`: layer by layer, PyTorch or Keras) |
 | `trace_view.py` | Python: data entries, a model's DONE runs, one trace or a range through a design or a trained run, a run's recorded key recovery |
 | `webview/planner*.js`, `planner.css` | the planner tab (Plan a Model, Visualise) |
-| `make_blueprint.py`, `yamlspan.py` | builds an emptied copy of DLSCA_ASCAD's config (`--write` replaces the hand-written blueprint); spans shared with `yamledit.py` |
+| `make_blueprint.py`, `yamlspan.py` | builds an emptied copy of a project's config (`from-project --project <folder>`; `--write` replaces the hand-written blueprint); spans shared with `yamledit.py` |
 
 ## Tests
 

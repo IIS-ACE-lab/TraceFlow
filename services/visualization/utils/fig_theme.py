@@ -2,8 +2,7 @@
 """Colour themes shared by TraceFlow's figures: the paper's system figures and the planner's model diagrams.
 
 Location : services/visualization/utils/fig_theme.py
-Used by  : paper/draft_4/figures/system/ (fig_training_protocol.py, make_system_design.py,
-           make_model_pipeline.py, make_system_figures.py, make_evaluation_workflow.py, P2_report.py);
+Used by  : the paper's figure scripts (outside services/);
            services/visualization/vscode_monitor/model_diagram.py (the planner's Download, its theme menu)
 
 A theme is a page, a panel, two text colours and eleven palette slots. A
@@ -170,7 +169,7 @@ THEMES = {
         key="#440154", neutral="#8C8C8C", dark="#482878", primary="#3E4A89",
         secondary="#31688E", tertiary="#26828E", deep="#FDE725", support="#1F9E89",
         accent="#35B779", highlight="#6DCD59", fresh="#B4DE2C"),
-    "results": dict(        # the P2 results figure (P2_report.py): navy heat map, blue agrees, forest-green repository
+    "results": dict(        # the results report figure: navy heat map, blue agrees, forest-green repository
                             # agrees (orange until 2026-10-28: it met the report's fire-shade rank headers), teal
                             # recovered (green until 2026-10-28: it met the repository's forest green),
                             # maroon / hot pink contradicts, purple test GE, goldenrod N_val and partly

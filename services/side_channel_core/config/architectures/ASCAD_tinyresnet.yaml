@@ -1,0 +1,50 @@
+model:
+  # ➊ A list of named nodes (layers)...
+  nodes:
+    - name: conv1
+      type: Conv1d
+      params:
+        in_channels: 1
+        out_channels: 16
+        kernel_size: 3
+        padding: 1
+
+    - name: bn1
+      type: BatchNorm1d
+      inputs: [conv1]          # ➋ Which node(s) feed this one?
+      params:
+        num_features: 16
+
+    - name: relu1
+      type: Activation        # our Activation wrapper in _ACTIVATION_MAP
+      inputs: [bn1]
+      params:
+        name: relu
+
+    - name: conv2
+      type: Conv1d
+      inputs: [relu1]
+      params:
+        in_channels: 16
+        out_channels: 16
+        kernel_size: 3
+        padding: 1
+
+    - name: bn2
+      type: BatchNorm1d
+      inputs: [conv2]
+      params:
+        num_features: 16
+
+    - name: add1
+      type: Add               # a custom small op that sums its inputs
+      inputs: [bn2, relu1]
+
+    - name: relu2
+      type: Activation
+      inputs: [add1]
+      params:
+        name: relu
+
+  # ➌ Finally declare which node(s) are the model outputs
+  outputs: [relu2]

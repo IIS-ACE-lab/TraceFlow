@@ -9,18 +9,20 @@ A run's snapshot is the complete resolved config it was trained with, at
 experiment means shipping those files: the receiver copies them to the same
 place in their project (the run folder with only ``config/`` inside) and runs
 
-    make snapshots ENV=dev PROJECT=DLSCA_ASCAD                  # what is on disk, and its state
-    make reproduce ENV=dev PROJECT=DLSCA_ASCAD BATCH=fig26      # register them, then train
+    make snapshots ENV=dev PROJECT=<PROJECT>                  # what is on disk, and its state
+    make reproduce ENV=dev PROJECT=<PROJECT> BATCH=<BATCH>    # register them, then train
 
 The project is found by its name in master.yaml (project: - name / root): the
 snapshots are looked for at <projects>/<root>/ + paths.params_out of its
-params.yaml, e.g. projects/DLSCA_ASCAD/artifacts/dev/generated_models/
-cake_bacon/config/cake_bacon_params.yaml.
+params.yaml, e.g. projects/<PROJECT>/artifacts/dev/generated_models/
+<RUN>/config/<RUN>_params.yaml.
 
 ``list`` finds every snapshot under ``artifacts/<env>/generated_models/`` and
 checks it the way a re-run would: it parses, is complete, matches its digest,
 sits in the folder of its own model_name, and its config still hashes to its
-model_hash (make_experiment_hash with this project's live project block).
+model_hash (make_experiment_hash under the snapshot's hash_identity: a run made
+before hash rule 2 with the project block it was made under, so a project
+renamed in master.yaml keeps its runs).
 
 ``register`` takes the snapshots of one ENV that match ``--batch`` (the
 snapshot's ``batches``) and/or ``--model`` (names or hashes), refuses any that
@@ -124,7 +126,7 @@ def _check(snapshot_file: Path, env: Optional[str], project_block: Optional[dict
     custom folder). expected_name: the name it must carry (its run folder; a custom file's name).
     """
     from utils.data_reproducibility import SNAPSHOT_DIGEST_KEY, read_params_snapshot
-    from utils.model_naming import make_experiment_hash
+    from utils.model_naming import HASH_IDENTITY, make_experiment_hash, project_identity
 
     folder = expected_name or snapshot_file.parent.parent.name
     row: dict[str, Any] = {"env": env or "", "folder": folder, "path": str(snapshot_file), "problem": ""}
@@ -158,6 +160,8 @@ def _check(snapshot_file: Path, env: Optional[str], project_block: Optional[dict
         row["problem"] = f"recorded env {row['snapshot_env']!r}, found under artifacts/{env}/"
     elif project_block is not None:
         body = {k: v for k, v in snap.items() if k != SNAPSHOT_DIGEST_KEY}
+        if HASH_IDENTITY not in body and isinstance(snap.get("project"), dict):   # made before rule 2: its own block
+            body[HASH_IDENTITY] = {"rule": 1, "project": project_identity(snap["project"])}
         body["project"] = copy.deepcopy(project_block)
         try:
             recomputed = make_experiment_hash(body)
@@ -166,7 +170,7 @@ def _check(snapshot_file: Path, env: Optional[str], project_block: Optional[dict
         else:
             if recomputed != row["model_hash"]:
                 row["problem"] = (f"hashes to {recomputed} here, not to its model_hash {row['model_hash']} "
-                                  "(edited, or this project's master.yaml scripts differ)")
+                                  "(edited)")
     row["verified"] = not row["problem"]
     return row
 

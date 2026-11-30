@@ -153,7 +153,7 @@ def test_a_std_band_stays_within_its_runs_range(tmp_path):
 
 
 def test_a_group_takes_its_own_colour_and_band_colour(tmp_path):
-    """Fig. 8's GE (2026-10-30): the mean #4A148C, its band #7E57C2, not the colour cycle's slot."""
+    """The report's GE (2026-10-30): the mean #4A148C, its band #7E57C2, not the colour cycle's slot."""
     import matplotlib
 
     x = np.arange(1, 6, dtype=float)

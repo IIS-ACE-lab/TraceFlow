@@ -74,9 +74,10 @@ from utils.logger import get_logger
 from utils.metrics_logger import flat_history_row
 from utils.optimizer_util import resolve_scheduler_config, takes_loop_length
 from core.framework_switch import resolve_framework
-from utils.path_utils import resolve_path, resolve_paths_dict
+from utils.path_utils import portable_paths, resolve_path, resolve_paths_dict
 from utils.timestamps import now_iso
 from utils.seal import check as check_seal, seal_text, seal_zip_file
+from utils import split_record
 from utils.seed import run_seed
 from src.sca.dataset_types import random_profiling_keys, require_cross_validation_settings
 
@@ -342,7 +343,7 @@ def _atomic_write_text(path: Path, text: str) -> None:
 
 
 def _atomic_write_json(path: Path, payload: Any) -> None:
-    serializable = _to_serializable(payload)
+    serializable = portable_paths(_to_serializable(payload))   # paths relative to the repository root
     text = json.dumps(
         serializable,
         indent=2,
@@ -365,7 +366,7 @@ _CurveDumper.add_representer(
 
 
 def _atomic_write_yaml(path: Path, payload: Any) -> None:
-    serializable = _to_serializable(payload)
+    serializable = portable_paths(_to_serializable(payload))   # paths relative to the repository root
     text = yaml.dump(
         serializable,
         Dumper=_CurveDumper,
@@ -1609,6 +1610,9 @@ def prepare_cross_validation_plan(
     # coverage and train/held-out separation before returning.
     folds = create_fold_plans(y, cfg)
     n_profiling = int(y.shape[0])
+    # the run's recorded folds when it has them (use-and-warn), else these, recorded (utils/split_record.py)
+    folds = split_record.cv_folds(cfg, folds, n_profiling, make_fold=FoldPlan)
+    _validate_generated_folds(folds, n_samples=n_profiling, n_folds=spec.n_folds)
     held_out_sizes = sorted({int(fold.validation_indices.size) for fold in folds})
     if len(held_out_sizes) > 1:
         # Fold rank curves end at the held-out size; unequal folds cannot be
@@ -2407,7 +2411,7 @@ def save_fold_mean_accuracy(
             / f"{model_name}_metrics_{process}_history.jsonl"
         )
         path.parent.mkdir(parents=True, exist_ok=True)
-        _atomic_write_text(path, "".join(json.dumps(_history_row(row)) + "\n" for row in process_rows))
+        _atomic_write_text(path, "".join(json.dumps(portable_paths(_history_row(row))) + "\n" for row in process_rows))
         written.append(path)
     return written
 

@@ -593,6 +593,7 @@ def _fixed_key_attack_from_indices(
     scores_are_log: bool = False,
     tie_break_seed: Any = None,
     hypotheses: Optional[np.ndarray] = None,
+    endpoint_tie_break_seed: Any = None,
 ) -> Dict[str, Any]:
     """Accumulate float64 per-key log-likelihoods over ``indices``.
 
@@ -602,7 +603,9 @@ def _fixed_key_attack_from_indices(
     ``scores`` is ``[N, C]`` float64: log-probabilities when
     ``scores_are_log`` is true, probabilities otherwise. See the module
     docstring for the ``eps`` floor contract and the tie rule;
-    ``tie_break_seed`` seeds the tie-break draws.
+    ``tie_break_seed`` seeds the tie-break draws. ``endpoint_tie_break_seed``, when given, ranks
+    the last point (all ``indices``) again with the first draw of a fresh stream from that seed,
+    as perform_attacks ranks a full-population endpoint, so a tied endpoint agrees with it.
     """
     # Retained for caller compatibility. Evidence always contains the complete
     # keyspace; report construction applies the configured candidate selection.
@@ -685,6 +688,12 @@ def _fixed_key_attack_from_indices(
     ranks, tie_counts = true_key_ranks(
         cumulative[endpoints - 1], true_key, tie_break_rng(tie_break_seed), endpoints
     )
+    if endpoint_tie_break_seed is not None and int(endpoints[-1]) == count:
+        # The full-population endpoint's own draw (perform_attacks): only a tied endpoint can change.
+        end_rank, end_ties = true_key_ranks(
+            cumulative[[count - 1]], true_key, tie_break_rng(endpoint_tie_break_seed), count
+        )
+        ranks[-1], tie_counts[-1] = end_rank[0], end_ties[0]
     curve_rows: List[List[float]] = [
         [float(e), float(r)] for e, r in zip(endpoints, ranks)
     ]
@@ -748,6 +757,7 @@ def fixed_key_attack_evidence(
     preds_are_log_probs: bool = False,
     tie_break_seed: Any = None,
     target: str = "sbox",
+    endpoint_tie_break_seed: Any = None,
 ) -> Dict[str, Any]:
     """Compute one fixed-key attack curve together with final key evidence.
 
@@ -818,6 +828,7 @@ def fixed_key_attack_evidence(
         scores_are_log=preds_are_log_probs,
         hypotheses=_hypotheses(metadata, target, target_byte, leakage_model),
         tie_break_seed=tie_break_seed,
+        endpoint_tie_break_seed=endpoint_tie_break_seed,
     )
 
 
@@ -886,10 +897,13 @@ def full_ranks_curve(
     target: str = "sbox",
     preds_are_log_probs: bool = False,
     tie_break_seed: Any = None,
+    endpoint_tie_break_seed: Any = None,
 ) -> np.ndarray:
     """Return a one-based key-rank curve with shape ``[M, 2]``.
 
     ``preds_are_log_probs=True`` marks ``preds`` as float64 log-probabilities.
+    ``endpoint_tie_break_seed`` (fixed key only): the last point's own tie-break stream
+    (_fixed_key_attack_from_indices).
     """
     _validate_rank_base(rank_base)
     leakage_model = normalize_leakage_model(leakage_model)
@@ -924,6 +938,7 @@ def full_ranks_curve(
             preds_are_log_probs=preds_are_log_probs,
             tie_break_seed=tie_break_seed,
             target=target,
+            endpoint_tie_break_seed=endpoint_tie_break_seed,
         )["curve"]
 
     probs = _to_numpy_probs(preds)

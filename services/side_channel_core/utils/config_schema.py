@@ -173,10 +173,10 @@ _STYLE = {
     "series": Named(_keys("color", "hatch", "width", "dashes")),  # graph_job_validator._normalize_series_style: per series {color, hatch}
     "colormap": ANY,                         # graph_job_validator._normalize_colormap: a heatmap's colour scale
     "bar_values": ANY,                       # graph_job_validator._normalize_bar_values: a bar's value at its end
-    "heatmap": _keys("limits", "colorbar", "cell_values", "row_groups"),   # graph_job_validator._normalize_heatmap
+    "heatmap": _keys("limits", "colorbar", "cell_values", "row_groups", "group_size"),   # graph_job_validator._normalize_heatmap
     "grid": _keys("enabled", "alpha"),
     "std_band": _keys("enabled", "alpha"),
-    "axes": _keys("x_scale", "y_scale", "x_limits", "y_limits", "x_step", "y_step", "x_grid", "x_grid_first",
+    "axes": _keys("x_scale", "y_scale", "x_limits", "y_limits", "x_step", "x_zero_plain", "y_step", "x_grid", "x_grid_first",
                   "x_margin", "y_margin"),
     "text_rules": Seq(_TEXT_RULE),
 }                                            # graph_manager/plot_style.py DEFAULT_STYLE
@@ -189,7 +189,9 @@ _JOB = {
             "method", "aggregate", "traces", "layers",            # model_explanation jobs
             "combine", "combines", "active_context",
             "folder"),                       # job_paths.job_dir: run (a one-run job in its run's folder) | project
-    "array_epoch": {**_keys("mode", "epoch", "epochs"), "summary": _keys("type", "threshold", "trace_index")},
+    "models_from": ANY,                      # graph_job_validator.normalize_models_from: {project: [runs]}
+    "array_epoch": {**_keys("mode", "epoch", "epochs"), "per_model": ANY,
+                    "summary": _keys("type", "threshold", "trace_index")},
     "relative": ANY,                         # graph_job_validator.py checks rule / where / label
     "metric_process": ANY,                   # graph_job_validator.normalize_metric_process: {metric: process}
     "groups": ANY,                           # graph_job_validator.py checks label / models / band
@@ -198,18 +200,22 @@ _JOB = {
     "test": ANY,                             # graph_manager/trace_budget.py: recorded, or an external test's index
     "overlays": {**_keys("ge_averages", "ntge", "trace_lines"), "colors": _keys("geometric", "median", "ntge")},   # graph_job_validator.normalize_overlays_config
     "export": _EXPORT,
-    "legend": {**_keys("enabled", "position", "handle", "mode", "columns", "frame", "title", "anchor", "size",
-                       "rule"), "labels": ANY,
-               "entries": Seq(_keys("label", "color", "hatch", "linestyle", "width", "dashes"))},   # graph_job_validator._normalize_legend_entries
+    "legend": {**_keys("enabled", "position", "handle", "handle_length", "mode", "columns", "frame", "title", "anchor",
+                       "size", "rule"), "labels": ANY,
+               "entries": Seq({**_keys("label", "color", "hatch", "linestyle", "width", "dashes"),
+                               "pair": _keys("color", "linestyle", "width", "dashes")})},   # graph_job_validator._normalize_legend_entries
     "style": _STYLE,
 }
 _FACET = {
     **_keys("id", "name", "enabled", "output_file_name", "panel_height", "spacing"),
+    "frame": _keys("width", "color"),        # faceting._frame: a line around the panels and the legend
     "panels": Seq({**_keys("file_id", "address", "orientation", "label", "label_position")}),
     "arrangement": _keys("mode", "order", "rows", "columns", "fit"),
-    "legend": {**_keys("enabled", "position", "columns", "handle", "mode", "title", "caption", "frame", "style"),
-               "entries": Seq({**_keys("label", "color", "marker", "shape", "size", "style")}),
-               "colormap": _keys("name", "limits", "label")},    # faceting._validate_legend: one spectrum for all
+    "legend": {**_keys("enabled", "position", "columns", "handle", "handle_length", "over", "align", "line_spacing", "mode", "title", "caption",
+                       "frame", "style"),
+               "entries": Seq({**_keys("label", "color", "marker", "shape", "size", "style", "linestyle", "dashes",
+                                       "width", "hatch"), "pair": _keys("color", "linestyle", "width", "dashes")}),
+               "colormap": _keys("name", "limits", "label", "step")},    # faceting._validate_legend: one spectrum for all
     "export": _EXPORT,
     "text_rules": Seq(_TEXT_RULE),
     "style": ANY,                            # moved to text_rules; faceting.py names the new key

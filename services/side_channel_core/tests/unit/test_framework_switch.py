@@ -34,6 +34,18 @@ from utils.model_naming import make_experiment_hash
 keras = keras_module()
 
 
+@pytest.fixture(autouse=True)
+def _keras_on_the_cpu(monkeypatch):
+    """Keras's torch backend puts its tensors on a visible GPU (its DEFAULT_DEVICE, which train_on_batch forces
+    even inside a device scope); the tests build theirs on the CPU and compare bit for bit, so all of Keras runs
+    on the CPU here, with or without a GPU (CI has none)."""
+    from keras.src.backend.torch import core as keras_torch_core
+
+    monkeypatch.setattr(keras_torch_core, "DEFAULT_DEVICE", "cpu")
+    with keras.device("cpu"):
+        yield
+
+
 def _cfg(framework="keras", activation="relu", *, layers=None, optimizer=None, loss=None, **dl):
     layers = layers or [
         {"Flatten": {}},
@@ -288,11 +300,13 @@ def test_legacy_weight_init_without_the_block_maps_to_the_same_torch_function():
     cfg = _cfg(layers=layers)
     del cfg["deep_learning"]
     cfg["model"][0]["architecture_args"]["weight_init"] = "glorot_uniform"
-    model = _build(cfg)
+    with pytest.warns(FutureWarning, match="pre-2026-10-10 legacy name"):
+        model = _build(cfg)
     limit = (6.0 / 900) ** 0.5
     assert float(model[1].weight.abs().max()) <= limit + 1e-7 and torch.count_nonzero(model[1].bias) == 0
     cfg["model"][0]["architecture_args"]["weight_init"] = "kaiming_uniform"     # "PyTorch's default"
-    assert torch.count_nonzero(_build(cfg)[1].bias) > 0
+    with pytest.warns(FutureWarning, match=r"PyTorch's default reset_parameters\(\), not torch.nn.init.kaiming_uniform_"):
+        assert torch.count_nonzero(_build(cfg)[1].bias) > 0
     cfg["model"][0]["architecture_args"]["weight_init"] = "lecun_normal"        # no torch.nn.init equivalent
     with pytest.raises(ValueError, match="needs a deep_learning block"):
         _build(cfg)

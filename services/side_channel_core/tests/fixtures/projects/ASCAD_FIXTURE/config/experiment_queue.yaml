@@ -1,0 +1,16 @@
+# A test fixture.
+queue_a:
+  - make orchestrate ENV=dev PROJECT=ASCAD_FIXTURE DATASET=ascad MODEL_ID=ASCAD_VGG16
+  - make orchestrate ENV=dev PROJECT=ASCAD_FIXTURE DATASET=ascad MODEL_ID=ASCAD_ResNet50
+  - make orchestrate ENV=dev PROJECT=ASCAD_FIXTURE DATASET=ascad MODEL_ID=ASCAD_InceptionV3
+
+queue_b:
+  - make orchestrate ENV=dev PROJECT=ASCAD_FIXTURE DATASET=ascad MODEL_ID=ASCAD_CNNbase_conv0
+  - make orchestrate ENV=dev PROJECT=ASCAD_FIXTURE DATASET=ascad MODEL_ID=ASCAD_CNNbase
+  # the same on another data entry
+  - make orchestrate ENV=dev PROJECT=ASCAD_FIXTURE DATASET=ascad_desync100 MODEL_ID=ASCAD_CNNbase_conv0
+  - make orchestrate ENV=dev PROJECT=ASCAD_FIXTURE DATASET=ascad_desync100 MODEL_ID=ASCAD_CNNbase
+  # - make orchestrate ENV=dev PROJECT=ASCAD_FIXTURE DATASET=ascad_desync100_raw MODEL_ID=ASCAD_CNNbase
+
+queue_c:
+  - make orchestrate ENV=dev PROJECT=ASCAD_FIXTURE DATASET=ascad MODEL_ID=ASCAD_MLPbest

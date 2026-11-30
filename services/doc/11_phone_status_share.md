@@ -45,7 +45,7 @@ The request to IT, with this machine's address and the port:
 status_share:
   enabled: true            # false, or no block at all: the page is off
   port: 8765               # a TCP port the network lets through to this machine
-  # host: "10.0.0.5"       # optional: the address to use; without it, this machine's own (found by itself)
+  # host: "192.0.2.5"       # optional: the address to use; without it, this machine's own (found by itself)
 ```
 
 - **The address** is found by itself: the address this machine's default route

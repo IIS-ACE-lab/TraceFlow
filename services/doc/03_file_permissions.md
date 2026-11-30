@@ -1,9 +1,8 @@
 # 03 · File permissions
 
-Training runs in a rootful container, so files it writes under
-`projects/<P>/` can end up owned by `root` or by the container user. The
-symptom is `Permission denied` when you delete or edit artifacts, or when
-`make judge` / `make graph` write their output.
+The training container runs as you (rootless podman, `--userns=keep-id`), so every file a run writes under
+`projects/<P>/` is yours, and TraceFlow never needs `sudo`. A `Permission denied` comes from a file someone
+else owns: written by a container that once ran as root, or by another user.
 
 Run every command below from the repository root:
 
@@ -12,74 +11,50 @@ cd "$(git rev-parse --show-toplevel)"
 ```
 
 ## 3.1 Cannot delete or write project artifacts
-
-Take ownership of the project back:
+Find what is not yours:
 
 ```bash
-P=DLSCA_ASCAD
-sudo chown -R "$(id -u):$(id -g)" "projects/$P"
-sudo chmod -R u+rwX "projects/$P"
+find projects -not -user "$(id -u)" | head
 ```
 
-The whole repository, if several directories are affected:
+`make` prints the first such file before every target that writes to `projects/`, and goes on. TraceFlow
+cannot take them over; the machine's administrator gives them back once:
 
 ```bash
-sudo chown -R "$(id -u):$(id -g)" .
-sudo chmod -R u+rwX .
+chown -R <uid>:<gid> projects/<P>                 # run by the administrator; `id -u`, `id -g` give your ids
 ```
 
 ## 3.2 Stop pip from trying `--user` inside conda
+When pip finds `site-packages` not writable it installs into `~/.local` instead of the environment. Create
+the environment in your own conda (guide [01](01_setting_up_the_sca_environment.md)), where it is always
+writable, rather than in a shared one.
 
-When pip finds `site-packages` not writable it installs into `~/.local`
-instead of the environment. Make the environment writable once:
-
-```bash
-conda activate sca
-sudo chown -R "$(id -u):$(id -g)" "$(python -c 'import site; print(site.getsitepackages()[0])')"
-```
-
-## 3.3 Bind-mount permission or missing-path errors (nerdctl/containerd)
-
-containerd refuses to start a container whose bind-mount source does not
-exist, and the container user cannot write into a root-owned directory.
-Prepare the project directory:
+## 3.3 A mount source is missing or not writable
+`podman run` refuses a mount whose source does not exist. `make` creates what it mounts
+(`deployment/docker/tmp/`, the seal key folder); a project folder must exist and be yours:
 
 ```bash
-set -euo pipefail
-cd "$(git rev-parse --show-toplevel)"
-
-UID_NOW="$(id -u)"; GID_NOW="$(id -g)"
-PROJ_ABS="$(pwd)/projects/DLSCA_ASCAD"          # your project
-
-# Create the directories the container mounts
-sudo install -d -o "$UID_NOW" -g "$GID_NOW" -m 2775 \
-  "$PROJ_ABS" "$PROJ_ABS/config" "$PROJ_ABS/artifacts"
-
-# Ownership, then permissions (setgid keeps the group on new files)
-sudo chown -R "$UID_NOW:$GID_NOW" "$PROJ_ABS"
-sudo find "$PROJ_ABS" -type d -exec chmod 2775 {} \;
-sudo find "$PROJ_ABS" -type f -exec chmod 0664 {} \;
-
-test -w "$PROJ_ABS/artifacts" && echo "artifacts writable" || echo "artifacts NOT writable"
+P=projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow     # your project
+mkdir -p "$P/config" "$P/artifacts"
+test -w "$P/artifacts" && echo "artifacts writable" || echo "artifacts NOT writable"
 ```
 
-The image is built with your `USER_ID`/`GROUP_ID` (`make build-image`
-passes them), so files written by a freshly built image are owned by you.
-An image built by another user keeps that user's IDs — rebuild with
-`FORCE=1`.
+The image is built with your user and group ids (`make build-image` passes them), and the container's user
+is mapped to you, so files written by a run are owned by you.
 
 ## 3.4 `Permission denied` on a `.sh` script
-
+Every script is tracked as executable; a copy or an editor can drop the bit. Restore it:
 ```bash
-bash services/side_channel_core/scripts/setup.sh    # makes all repo scripts executable
+chmod +x <the script>                          # or: git checkout -- <the script>
 ```
+(`setup.sh` also sets the bit on `scripts/*.sh` and `infra/environment/*.sh`, but it is the whole installer and
+stops when the `sca` environment exists: guide 01 §1.3.)
 
 ## 3.5 Stale lock files
-
 | File | Written by | Safe to delete when |
 |---|---|---|
 | `projects/<P>/config/.graph_config.yaml.lock` | `make judge` updating job 0 | no `make judge` is running |
-| `services/side_channel_core/deployment/docker/tmp/orchestrator.pid` | the orchestrator | no stack is running (`make docker-clean` removes it) |
-| `services/side_channel_core/deployment/docker/tmp/cleanup.lock` | trial cleanup | no stack is running |
+| `services/side_channel_core/deployment/docker/tmp/orchestrator.pid` | the orchestrator | no run is going: delete it by hand (`make docker-teardown` also removes it, with the images) |
+| `services/side_channel_core/deployment/docker/tmp/cleanup.lock` | trial cleanup | no run is going |
 
 Lock files are not errors by themselves; they are left over after a crash.

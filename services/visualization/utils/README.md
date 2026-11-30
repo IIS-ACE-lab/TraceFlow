@@ -17,12 +17,12 @@ utils/
 
 - `ensure.py` finds master.yaml via `$SCC_MASTER_YAML`, else `<repo>/services/side_channel_core/config/master.yaml`.
 - `get_clearml_scope.py` uses a relative path `services/side_channel_core/config/master.yaml`, so it must run from the repo root.
-- `fig_theme.py` (moved here from `paper/draft_4/figures/system/` on 2026-10-21): 24 themes, `python services/visualization/utils/fig_theme.py` lists them. A figure maps its roles to palette slots (`resolve`), so a theme added here reaches every figure. Added with the move: `traceflow` (the planner's light colours, the Download's default), `cyberpunk` (TraceFlow at night: the panel's dark ground, its neon status lights and the share button's glowing blue, with magenta and cyan), `okabe_ito` (colour-blind safe), `grayscale` (black-and-white print), `nord`; then `solarized`, `solarized_dark`, `dracula`, `monokai`, `gruvbox`, `tokyo_night` (the editors' palettes; the dark ones for slides) and `viridis` (perceptually even, readable in grey).
+- `fig_theme.py`: 24 themes, `python services/visualization/utils/fig_theme.py` lists them. A figure maps its roles to palette slots (`resolve`), so a theme added here reaches every figure. Added with the move: `traceflow` (the planner's light colours, the Download's default), `cyberpunk` (TraceFlow at night: the panel's dark ground, its neon status lights and the share button's glowing blue, with magenta and cyan), `okabe_ito` (colour-blind safe), `grayscale` (black-and-white print), `nord`; then `solarized`, `solarized_dark`, `dracula`, `monokai`, `gruvbox`, `tokyo_night` (the editors' palettes; the dark ones for slides) and `viridis` (perceptually even, readable in grey).
 
 ## Used by
 - `ensure.py`: `services/side_channel_core/src/sca/train.py:102`, `services/side_channel_core/src/sca/test.py:47` (called at `test.py:143`, `test.py:390`).
 - `helpers.py`: `services/visualization/clearml/clearml_tracker.py:62`.
-- `fig_theme.py`: `paper/draft_4/figures/system/*.py` (every system figure; `paper/draft_4/Makefile` sets each one's theme), `services/visualization/vscode_monitor/model_diagram.py` (the planner's Download) and `choices.py` (its theme menu). Older drafts (`paper/draft_2`, `paper/draft_3`) keep their own copies.
+- `fig_theme.py`: `services/visualization/vscode_monitor/model_diagram.py` (the planner's Download) and `choices.py` (its theme menu).
 - `get_clearml_scope.py`: not referenced by any script, Makefile or module.
 - `io.py`, `jsonl.py`, `paths.py`, `time.py`: not referenced; empty.
 

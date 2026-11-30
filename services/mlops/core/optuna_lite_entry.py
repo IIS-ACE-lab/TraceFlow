@@ -18,9 +18,9 @@ contracts do not need to change when internal runner logic evolves.
 
 Usage
 -----
-python -m services.mlops.core.optuna_lite_entry --project DLSCA_ASCAD
-python -m services.mlops.core.optuna_lite_entry --project DLSCA_ASCAD --env dev
-python -m services.mlops.core.optuna_lite_entry --project DLSCA_ASCAD --mode train --max-trials 10
+python -m services.mlops.core.optuna_lite_entry --project <PROJECT>
+python -m services.mlops.core.optuna_lite_entry --project <PROJECT> --env dev
+python -m services.mlops.core.optuna_lite_entry --project <PROJECT> --mode train --max-trials 10
 
 Notes
 -----

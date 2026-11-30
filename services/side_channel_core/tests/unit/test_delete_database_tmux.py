@@ -6,14 +6,14 @@ from utils.delete_database import _wipe_keeping_tmux_logs
 def test_full_wipe_keeps_the_batch_logs(tmp_path):
     art = tmp_path / "artifacts"
     (art / "dev" / "tmux_logs").mkdir(parents=True)
-    (art / "dev" / "tmux_logs" / "fig26.txt").write_text("run 1\nrun 2\n")
+    (art / "dev" / "tmux_logs" / "peony.txt").write_text("run 1\nrun 2\n")
     (art / "dev" / "generated_models" / "x").mkdir(parents=True)
     (art / "dev" / "heartbeat.json").write_text("{}")
     (art / "staging" / "generated_models").mkdir(parents=True)
     (art / "run_registry.json").write_text("{}")
     _wipe_keeping_tmux_logs(art)
-    assert (art / "dev" / "tmux_logs" / "fig26.txt").read_text() == "run 1\nrun 2\n"
-    assert sorted(p.relative_to(art).as_posix() for p in art.rglob("*")) == ["dev", "dev/tmux_logs", "dev/tmux_logs/fig26.txt"]
+    assert (art / "dev" / "tmux_logs" / "peony.txt").read_text() == "run 1\nrun 2\n"
+    assert sorted(p.relative_to(art).as_posix() for p in art.rglob("*")) == ["dev", "dev/tmux_logs", "dev/tmux_logs/peony.txt"]
 
 
 def test_full_wipe_without_batch_logs_removes_artifacts(tmp_path):

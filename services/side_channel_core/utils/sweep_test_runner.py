@@ -22,7 +22,7 @@ import yaml
 from utils.data_reproducibility import SNAPSHOT_DIGEST_KEY, read_params_snapshot
 from utils.logger import configure_global_logging, get_logger
 from utils.path_utils import resolve_path
-from services.side_channel_core.utils.model_naming import make_experiment_hash
+from services.side_channel_core.utils.model_naming import HASH_IDENTITY, make_experiment_hash, project_identity
 from .sweep_engine import load_registry as load_train_registry
 from .device import failure_reason
 from .test_registry import (
@@ -111,6 +111,10 @@ def load_run_snapshot(cfg: dict, train_info: dict, *, model_name: str) -> dict:
         )
     # Rejects a truncated/damaged snapshot (digest, required sections, model_hash).
     saved = read_params_snapshot(path)
+    # A run made before hash rule 2 keeps the project block it was hashed under (its name, scripts,
+    # extra_configs), so a project renamed or moved in master.yaml keeps the run's hash.
+    if HASH_IDENTITY not in saved and isinstance(saved.get("project"), dict):
+        saved[HASH_IDENTITY] = {"rule": 1, "project": project_identity(saved["project"])}
     # The snapshot stores portable (relative) project paths; use the live ones.
     # Other relative paths are re-rooted by resolve_path() where they are used.
     saved["project"] = copy.deepcopy(cfg["project"])
@@ -131,8 +135,8 @@ def verify_snapshot_identity(
 
     A snapshot with snapshot_sha256 (written since 2026-09-29, layout-
     independent hashing) must also reproduce model_hash: make_experiment_hash
-    is recomputed from it (with the live project block) and a mismatch
-    raises. An older snapshot cannot reproduce its hash (the hash then
+    is recomputed from it (under its hash_identity: rule 2, or rule 1 with the
+    project block it was made under) and a mismatch raises. An older snapshot cannot reproduce its hash (the hash then
     included absolute paths); it keeps the registry hash with a WARNING.
     """
     for field, expected in (("model_hash", model_hash), ("model_name", model_name)):
@@ -145,10 +149,9 @@ def verify_snapshot_identity(
         if recomputed != model_hash:
             message = (
                 f"Snapshot of {model_name} hashes to {recomputed}, not to its registered "
-                f"model_hash {model_hash}: the snapshot was edited, master.yaml changed "
-                "this project's scripts since training, or the run was re-trained under a "
-                "hash registered before 2026-09-29. Restore the snapshot / master.yaml "
-                "scripts, or re-run the experiment as a new run."
+                f"model_hash {model_hash}: the snapshot was edited, or the run was re-trained "
+                "under a hash registered before 2026-09-29. Restore the snapshot, or re-run "
+                "the experiment as a new run."
             )
             logger.error(message)
             raise ValueError(message)

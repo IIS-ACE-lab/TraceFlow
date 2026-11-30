@@ -1,0 +1,97 @@
+# ========= Python bytecode / caches =========
+__pycache__/
+*.py[cod]
+*$py.class
+throwaway
+# ========= Caches / temp =========
+.cache/
+tmp/
+**/tmp/
+services/side_channel_core/.cache/
+
+# ========= pip install . (pyproject.toml): what it leaves in the clone =========
+/build/
+/*.egg-info/
+
+# ========= Logs =========
+logs/
+*.log
+*.pid
+services/side_channel_core/logs/
+# ========= Virtualenvs =========
+venv/
+.venv/
+env/
+
+# ========= Local env config =========
+.env
+*.env
+
+# ========= Jupyter =========
+.ipynb_checkpoints/
+
+# ========= OS trash =========
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# ========= IDE configs =========
+
+.idea/
+
+# ========= Artifacts / benchmarks =========
+Project_1/artifacts/
+Project_1/benchmark/
+projects/*/artifacts/
+projects/*/benchmark/
+projects/ICSP/*
+# LaTeX build
+out/
+*.aux
+*.bbl
+*.bcf
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.run.xml
+*.synctex.gz
+*.toc
+*.lof
+*.lot
+*.nav
+*.snm
+*.vrb
+*.xdv
+
+# ========= Credentials and runtime secrets (kept on disk, never tracked) =========
+/secrets/*
+!/secrets/README.md
+services/side_channel_core/infra/secrets_*/*
+!services/side_channel_core/infra/secrets_*/README.md
+services/side_channel_core/deployment/docker/secrets/*
+!services/side_channel_core/deployment/docker/secrets/README.md
+services/side_channel_core/deployment/docker/.env
+services/side_channel_core/infra/secrets_other_machine/*
+services/side_channel_core/infra/secrets_this_machine/*
+
+# ASCAD source archive; its extracted contents are the ASCAD_data submodule
+services/side_channel_core/data/ASCAD/ATMEGA_AES_v1/ATM_AES_v1_fixed_key/ASCAD_data.zip
+# Databases a run downloads from their authors (utils/dataset_fetch.py), or a checkout's data submodules: never
+# code, so a run's device.yaml does not count them as a change of services/
+services/side_channel_core/data/**/*_data/
+# SHA-256 of the databases by size and mtime (utils/dataset_fetch.database_digest)
+services/side_channel_core/data/.traceflow_digests.json
+
+# Planning notes of the coding assistant; never committed
+docs/superpowers/
+# a run's frozen copy of its config folder (utils/config_freeze.py)
+projects/*/config/.frozen/
+
+# ========= Local folders that never belong in the repository =========
+# Every hidden folder at the top (editor settings, assistant and tool folders, caches).
+/.*/
+/attendance_evidence/

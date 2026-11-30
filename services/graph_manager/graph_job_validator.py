@@ -186,7 +186,7 @@ def _normalize_one_metric(metric: Any) -> str:
 
 def check_heatmap_job(job: Mapping[str, Any]) -> None:
     """
-    plot_type heatmap (owner 2026-10-27, Fig. 20 c): a model per row and a cross-validation fold per column, each
+    plot_type heatmap (owner 2026-10-27): a model per row and a cross-validation fold per column, each
     cell one scalar of that fold's key-recovery report (GraphManager.run_fold_heatmap). So: a model_overlay of one
     metric, source key_recovery, process validation (a fold's held-out traces).
     """
@@ -292,8 +292,8 @@ def _normalize_series_style(raw: Any, job: Mapping[str, Any]) -> dict[str, dict[
     """
     style.series: a series ("<model_name>", or "<model_name>:<metric>" in a job of several metrics) ->
     {color, hatch, width, dashes}: its colour instead of its slot's, the hatch of its bars ("" solid), and its
-    line's width (pt) and dash pattern ([on, off] pt). Owner 2026-10-27: Fig. 10's accuracy of both
-    desynchronizations in one panel, a hatch per N_max; Fig. 26's HW curves in longer, thicker dashes.
+    line's width (pt) and dash pattern ([on, off] pt). Owner 2026-10-27: the accuracy of both
+    desynchronizations in one panel, a hatch per N_max; HW curves in longer, thicker dashes.
     """
     if raw in (None, "", {}):
         return {}
@@ -371,15 +371,16 @@ def _normalize_colormap(raw: Any, job: Mapping[str, Any]) -> str:
 
 def _normalize_heatmap(raw: Any, job: Mapping[str, Any]) -> dict[str, Any]:
     """
-    style.heatmap (owner 2026-10-28, Fig. 5.ii): limits [low, high], one colour scale for several heat maps (empty:
+    style.heatmap (owner 2026-10-28): limits [low, high], one colour scale for several heat maps (empty:
     0 to the largest value); colorbar (default true) false leaves the heat map's own out, a facet's legend.colormap
     drawing one for all; cell_values the cells' number format (default ",.0f"); row_groups (default false) true
-    groups row names "group, item": the items as the row names, a bracket and the group's name beside them.
+    groups row names "group, item": the items as the row names, a bracket and the group's name beside them;
+    group_size their names' size in pt (default: the cells' size; owner 2026-10-31: names that fit two low rows).
     """
     where = f"graph job id={job.get('id')} style.heatmap"
     raw = {} if raw in (None, "") else raw
-    if not isinstance(raw, Mapping) or set(raw) - {"limits", "colorbar", "cell_values", "row_groups"}:
-        raise GraphJobValidationError(f"{where} is {{limits, colorbar, cell_values, row_groups}}, got {raw!r}")
+    if not isinstance(raw, Mapping) or set(raw) - {"limits", "colorbar", "cell_values", "row_groups", "group_size"}:
+        raise GraphJobValidationError(f"{where} is {{limits, colorbar, cell_values, row_groups, group_size}}, got {raw!r}")
     limits = raw.get("limits")
     if limits not in (None, "", []):
         if (not isinstance(limits, list) or len(limits) != 2
@@ -395,14 +396,17 @@ def _normalize_heatmap(raw: Any, job: Mapping[str, Any]) -> dict[str, Any]:
     except (ValueError, TypeError):
         raise GraphJobValidationError(f"{where}.cell_values={cell!r} is not a number format (e.g. \",.0f\")") from None
     return {"limits": limits, "colorbar": _normalize_bool(raw.get("colorbar", True), default=True),
-            "cell_values": cell, "row_groups": _normalize_bool(raw.get("row_groups", False), default=False)}
+            "cell_values": cell, "row_groups": _normalize_bool(raw.get("row_groups", False), default=False),
+            "group_size": _normalize_float(raw.get("group_size", 0.0), default=0.0)}
 
 
 def _normalize_legend_entries(raw: Any, job: Mapping[str, Any]) -> list[dict[str, str]]:
     """
     legend.entries: the legend's own entries in place of one per series, each {label, color, hatch, linestyle}: a
     patch of that colour (default grey) and hatch, or with linestyle a line of that style. Owner 2026-10-27:
-    "N_max = 0" solid, "N_max = 100" hatched; Fig. 26's epoch colours and "HW" dashed, "ID" solid.
+    "N_max = 0" solid, "N_max = 100" hatched; epoch colours and "HW" dashed, "ID" solid. pair: {color,
+    linestyle, width, dashes} a second line in the same handle, the two with a slash between (owner 2026-10-31: two
+    bit-identical runs).
     """
     if raw in (None, "", []):
         return []
@@ -412,9 +416,9 @@ def _normalize_legend_entries(raw: Any, job: Mapping[str, Any]) -> list[dict[str
     out = []
     for i, entry in enumerate(raw):
         if (not isinstance(entry, Mapping) or not str(entry.get("label") or "").strip()
-                or set(entry) - {"label", "color", "hatch", "linestyle", "width", "dashes"}):
+                or set(entry) - {"label", "color", "hatch", "linestyle", "width", "dashes", "pair"}):
             raise GraphJobValidationError(
-                f"{where}[{i}] is {{label, color, hatch, linestyle, width, dashes}} with a label, got {entry!r}")
+                f"{where}[{i}] is {{label, color, hatch, linestyle, width, dashes, pair}} with a label, got {entry!r}")
         linestyle = entry.get("linestyle")
         if linestyle not in (None, "") and str(linestyle).strip() not in LINE_STYLES:
             raise GraphJobValidationError(f"{where}[{i}].linestyle={linestyle!r} invalid. Allowed: {sorted(LINE_STYLES)}")
@@ -422,8 +426,21 @@ def _normalize_legend_entries(raw: Any, job: Mapping[str, Any]) -> list[dict[str
                     "color": _colour(entry.get("color") or "0.6", f"{where}[{i}].color"),
                     "hatch": _hatch(entry.get("hatch"), f"{where}[{i}].hatch"),
                     **({"linestyle": str(linestyle).strip()} if linestyle not in (None, "") else {}),
-                    **_line_look(entry, f"{where}[{i}]")})
+                    **_line_look(entry, f"{where}[{i}]"),
+                    **({"pair": _legend_pair(entry["pair"], f"{where}[{i}].pair")} if entry.get("pair") else {})})
     return out
+
+
+def _legend_pair(raw: Any, where: str) -> dict[str, Any]:
+    """legend.entries[].pair: the second line of an entry's handle, {color, linestyle, width, dashes}."""
+    if not isinstance(raw, Mapping) or set(raw) - {"color", "linestyle", "width", "dashes"}:
+        raise GraphJobValidationError(f"{where} is {{color, linestyle, width, dashes}}, got {raw!r}")
+    linestyle = raw.get("linestyle")
+    if linestyle not in (None, "") and str(linestyle).strip() not in LINE_STYLES:
+        raise GraphJobValidationError(f"{where}.linestyle={linestyle!r} invalid. Allowed: {sorted(LINE_STYLES)}")
+    return {"color": _colour(raw.get("color") or "0.6", f"{where}.color"),
+            **({"linestyle": str(linestyle).strip()} if linestyle not in (None, "") else {}),
+            **_line_look(raw, where)}
 
 
 def _normalize_line_styles(raw: Any, job: Mapping[str, Any]) -> dict[str, str]:
@@ -900,9 +917,13 @@ def normalize_legend_config(job: Mapping[str, Any]) -> dict[str, Any]:
         # [shape, thickness pt] of the legend entries; None keeps Matplotlib's.
         "handle": handle,
         "entries": _normalize_legend_entries(raw.get("entries"), job),
-        # entries per legend row (owner 2026-10-27: Fig. 24's eight activations, four by two, below the axes)
+        # entries per legend row (owner 2026-10-27: eight activations, four by two, below the axes)
         "columns": _normalize_int(raw.get("columns", 1), default=1, min_value=1),
         "anchor": _normalize_legend_anchor(raw.get("anchor"), job),
+        # the legend's heading, and its handles' length in font sizes (owner 2026-10-31: a Legend column)
+        "title": str(raw.get("title") or "").strip(),
+        "handle_length": _normalize_float(raw.get("handle_length", 0.0), default=0.0),
+        "frame": None if raw.get("frame") is None else _normalize_bool(raw.get("frame"), default=True),
     }
 
 
@@ -1187,7 +1208,7 @@ def normalize_style_config(job: Mapping[str, Any]) -> dict[str, Any]:
         # a heatmap's colour scale: any Matplotlib colormap (owner 2026-10-27: turbo, the RGB spectrum)
         "colormap": _normalize_colormap(raw.get("colormap"), job),
         "heatmap": _normalize_heatmap(raw.get("heatmap"), job),
-        # each bar's value printed at its end, in this format (owner 2026-10-27: Fig. 20 b's accuracies)
+        # each bar's value printed at its end, in this format (owner 2026-10-27: bar accuracies)
         "bar_values": _normalize_bar_values(raw.get("bar_values"), job),
         "grid": {
             "enabled": _normalize_bool(grid_raw.get("enabled", True), default=True),
@@ -1215,6 +1236,7 @@ def normalize_style_config(job: Mapping[str, Any]) -> dict[str, Any]:
             "x_limits": x_limits,
             "y_limits": y_limits,
             "x_step": x_step,
+            "x_zero_plain": _normalize_bool(axes_raw.get("x_zero_plain", False), default=False),
             "y_step": y_step,
             "x_grid": x_grid,
             "x_grid_first": x_grid_first_raw,
@@ -1316,6 +1338,19 @@ def normalize_array_epoch_config(job: Mapping[str, Any]) -> dict[str, Any]:
             f"graph job id={job.get('id')} array_epoch.mode='overlay' requires non-empty array_epoch.epochs"
         )
 
+    per_model_raw = raw.get("per_model") or {}
+    if not isinstance(per_model_raw, Mapping):
+        raise GraphJobValidationError(f"graph job id={job.get('id')} array_epoch.per_model must be {{run: epoch}}")
+    if per_model_raw and mode not in ("latest", "selected"):
+        raise GraphJobValidationError(
+            f"graph job id={job.get('id')} array_epoch.per_model goes with mode latest or selected, not {mode!r}")
+    per_model = {}
+    for name, value in per_model_raw.items():
+        per_model[str(name).strip()] = _normalize_int(value, default=0, min_value=0)
+        if per_model[str(name).strip()] < 1:
+            raise GraphJobValidationError(
+                f"graph job id={job.get('id')} array_epoch.per_model[{name!r}]={value!r} is an epoch, >= 1")
+
     if mode == "summary":
         if summary_type == "value_at_trace" and trace_index < 1:
             raise GraphJobValidationError(
@@ -1338,7 +1373,46 @@ def normalize_array_epoch_config(job: Mapping[str, Any]) -> dict[str, Any]:
             "trace_index": trace_index,
             "threshold": threshold,
         },
+        "per_model": per_model,
     }
+
+
+def array_epoch_of(job: Mapping[str, Any], model: str) -> dict[str, Any]:
+    """The job's array_epoch for one run: array_epoch.per_model {run: epoch} reads that run at its own epoch (owner
+    2026-10-31: CNNbest without BN trained to 100, read at epoch 75, beside runs read at their final epochs)."""
+    policy = dict(job.get("array_epoch") or {})
+    epoch = (policy.get("per_model") or {}).get(model)
+    return {**policy, "mode": "selected", "epoch": str(epoch)} if epoch else policy
+
+
+def normalize_models_from(job: Mapping[str, Any]) -> dict[str, list[str]]:
+    """
+    models_from: {project: [runs]}: runs of the job's models list that belong to another project of master.yaml,
+    read from there and bound through that project's registries (owner 2026-10-31: one project's jobs overlay
+    another project's released runs, which stay in their own project).
+    """
+    raw = job.get("models_from")
+    if raw in (None, "", {}):
+        return {}
+    where = f"graph job id={job.get('id')} models_from"
+    if not isinstance(raw, Mapping):
+        raise GraphJobValidationError(f"{where} must be {{project: [runs]}}, got {raw!r}")
+    if str(job.get("type", "")).strip() == "model_explanation":
+        raise GraphJobValidationError(f"{where}: a model_explanation job loads its runs from its own project")
+    listed = {str(m).strip() for m in job.get("models") or []}
+    out = {}
+    for project, runs in raw.items():
+        if not isinstance(runs, list) or not runs:
+            raise GraphJobValidationError(f"{where}[{project!r}] must be a non-empty list of runs")
+        out[str(project).strip()] = [str(r).strip() for r in runs]
+        unlisted = [r for r in out[str(project).strip()] if r not in listed]
+        if unlisted:
+            raise GraphJobValidationError(f"{where}[{project!r}] names {unlisted}, not in the job's models")
+    names = [r for runs in out.values() for r in runs]
+    if len(set(names)) != len(names):
+        raise GraphJobValidationError(f"{where} lists a run under two projects: {names}")
+    return out
+
 
 RELATIVE_RULES = ("run", "anchor", "probe")
 
@@ -1765,6 +1839,7 @@ def validate_graph_job(job: Mapping[str, Any], *, require_models: bool = True) -
 
     # Remove deprecated plot block if user accidentally leaves it in YAML.
     out.pop("plot", None)
+    out["models_from"] = normalize_models_from(out)
 
     if out["type"] == "solo":
         models = _require_non_empty_list(out, "models") if require_models else list(out.get("models") or [])
@@ -1913,13 +1988,19 @@ def _validate_explanation_job(job: Mapping[str, Any], *, require_models: bool) -
     return out
 
 
+def _is_unfilled(job: Mapping[str, Any]) -> bool:
+    """A job left as the blueprint's empty template: neither its type nor its metric is set."""
+    return not str(job.get("type") or "").strip() and not str(job.get("metric") or "").strip()
+
+
 def validate_graph_jobs(jobs: Any, *, target_id: int | None = None) -> list[dict[str, Any]]:
     """
     Validate the full cfg['graph']['jobs'] list.
 
     Every job is validated; only the target job (all jobs when None) must
     resolve to at least one model, since top_models stays empty until the
-    model judge has run.
+    model judge has run. A job not filled in at all (the blueprint's template:
+    no type, no metric) is skipped, unless it is the target.
     """
 
     if not isinstance(jobs, list) or not jobs:
@@ -1929,6 +2010,15 @@ def validate_graph_jobs(jobs: Any, *, target_id: int | None = None) -> list[dict
     normalized: list[dict[str, Any]] = []
 
     for job in jobs:
+        if isinstance(job, Mapping) and _is_unfilled(job):
+            # The blueprint's template job (no type, no metric) of a new project: drawing another job does not
+            # need it; asking for it says what is missing.
+            if target_id is not None and str(job.get("id")) == str(target_id):
+                raise GraphJobValidationError(
+                    f"graph job id={job.get('id')} is not filled in yet (no type and no metric): fill it in "
+                    "config/graph_config.yaml (job 0 takes its models from make judge) before drawing it."
+                )
+            continue
         require = True
         if isinstance(job, Mapping):
             require = target_id is None or str(job.get("id")) == str(target_id)

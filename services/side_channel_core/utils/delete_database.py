@@ -45,11 +45,11 @@ prints the plan.
 
 Usage (repo root)::
 
-    make delete_database ENV=dev PROJECT=DLSCA_ASCAD                # dry run
-    make delete_database ENV=dev PROJECT=DLSCA_ASCAD CONFIRM=1      # delete
-    make delete_database ENV=dev PROJECT=DLSCA_ASCAD MODEL=mesh_chicken,21f73d17 CONFIRM=1
-    make delete_database ENV=dev PROJECT=DLSCA_ASCAD DATASET=ascad_desync100 CONFIRM=1
-    make delete_database ENV=dev PROJECT=DLSCA_ASCAD BATCH=fig26 CONFIRM=1
+    make delete_database ENV=dev PROJECT=<PROJECT>                # dry run
+    make delete_database ENV=dev PROJECT=<PROJECT> CONFIRM=1      # delete
+    make delete_database ENV=dev PROJECT=<PROJECT> MODEL=<RUN>,21f73d17 CONFIRM=1
+    make delete_database ENV=dev PROJECT=<PROJECT> DATASET=ascad_desync100 CONFIRM=1
+    make delete_database ENV=dev PROJECT=<PROJECT> BATCH=<BATCH> CONFIRM=1
 
 Author: Shraddha Mishra
 """

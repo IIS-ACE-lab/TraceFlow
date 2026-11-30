@@ -388,7 +388,7 @@ def eta_t(optimizer: Any) -> Optional[float]:
     Its purpose. The record shows the schedule the run followed, against the one the paper states: one-cycle
     (Smith and Topin, Super-Convergence, 2019; the policy Zaid et al. TCHES 2020(1) train with) rises from
     max / div_factor to max and falls to max / (div_factor x final_div_factor), so the last epoch's η_t is
-    the evidence that the cycle completed (projects/ZvW D1a). Large early rates move fast across the loss
+    the evidence that the cycle completed. Large early rates move fast across the loss
     surface, small late ones let stochastic gradient descent settle: stochastic approximation (Robbins and
     Monro, 1951) converges only when the step sizes decrease (their sum diverges, the sum of their squares
     does not)."""
@@ -769,8 +769,10 @@ def _get_or_compute_rank_curve(
         leakage_model=leakage_model,
         target=label_target(cfg),
         preds_are_log_probs=True,
-        # the endpoint's tie-break stream of this process (perform_attack): a tied endpoint ranks the same here
         tie_break_seed=endpoint_tie_seed(cfg, process),
+        # the endpoint's own draw from this process's endpoint stream, as perform_attacks ranks it: a tied
+        # endpoint ranks the same here
+        endpoint_tie_break_seed=endpoint_tie_seed(cfg, process),
     )
 
     if not isinstance(curve, np.ndarray) or curve.ndim != 2 or curve.shape[1] != 2:

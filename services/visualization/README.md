@@ -1,7 +1,7 @@
 # services/visualization
 Experiment-tracking and visualization service for TraceFlow. Three parts work: the ClearML integration (`clearml/` plus three helpers in `utils/`), which SCC train/test use to log runs; the TraceFlow Monitor (`vscode_monitor/`), a VS Code side panel that watches, configures and launches the experiments of every project in `master.yaml`; and the status page (`server/status.py` serving `mobile/`), a read-only view of the runs for phones and shared links. The web dashboard, ingest, reports, schemas and CLI directories are empty placeholders.
 
-Authors: Shraddha Mishra.
+Author: Shraddha Mishra.
 
 ## What is live and what is not
 
@@ -82,7 +82,7 @@ visualization:
 - `services/side_channel_core/src/sca/test.py` (lines 35, 47)
 - `services/side_channel_core/utils/epoch_utils.py` (line 54)
 
-Deployment note: `services/side_channel_core/deployment/docker/docker-compose.yaml` bind-mounts `services/side_channel_core` and `services/mlops` but not `services/visualization`, and the Dockerfile `staging` stage copies only those two services. Only the `prod` stage (`COPY . /app`) includes this directory, although train/test import it unconditionally.
+Deployment note: `make run-stack` (repo-root Makefile) mounts `services/side_channel_core`, `mlops`, `visualization`, `graph_manager` and `model_judge` into the container; the Dockerfile `staging` stage copies only `side_channel_core` and `mlops`, and only the `prod` stage (`COPY . /app`) includes this directory, although train/test import it unconditionally.
 
 ## TODOs
 None. `grep -rn "TODO\|FIXME" services/visualization` finds nothing.

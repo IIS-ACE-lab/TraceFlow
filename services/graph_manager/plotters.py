@@ -25,6 +25,7 @@ import numpy as np
 import pandas as pd
 
 import matplotlib.pyplot as plt
+from matplotlib.legend_handler import HandlerBase
 
 from .plot_style import (
     apply_all_text_styles,
@@ -57,8 +58,8 @@ POSITION_MAP = {
     "bottom-left": "lower left",
     "lower-left": "lower left",
     "center": "center",
-    "top": "upper center",       # inside the box at its top, centred (owner 2026-10-27: Fig. 24 a's long legend)
-    "bottom": "lower center",    # inside the box at its bottom, centred (owner 2026-10-28: Fig. 4 II)
+    "top": "upper center",       # inside the box at its top, centred (owner 2026-10-27: a long legend)
+    "bottom": "lower center",    # inside the box at its bottom, centred (owner 2026-10-28)
     "best": "best",
     "below": "upper center",     # outside the axes, under the x label (owner 2026-10-27: it covers no bar)
 }
@@ -488,7 +489,7 @@ def _set_category_ticks(ax: Any, n_bars: int, *, horizontal: bool = False) -> No
 
 
 def _integer_epoch_ticks(ax: Any, x_col: str, job: Mapping[str, Any]) -> None:
-    # style.axes.x_step, when set, keeps its ticks (owner 2026-10-27: Fig. 26 b, a tick every 200 epochs)
+    # style.axes.x_step, when set, keeps its ticks (owner 2026-10-27: a tick every 200 epochs)
     if x_col == "epoch" and not ((job.get("style") or {}).get("axes") or {}).get("x_step"):
         from matplotlib.ticker import MaxNLocator
         ax.xaxis.set_major_locator(MaxNLocator(integer=True))
@@ -576,6 +577,12 @@ def _finalize_axes(
     place = {"loc": loc, "ncol": int((job.get("legend") or {}).get("columns") or 1),
              **({"bbox_to_anchor": (0.5, below_offset(ax)), "frameon": False} if below else {}),
              **({"bbox_to_anchor": tuple(anchor)} if anchor else {})}
+    if (job.get("legend") or {}).get("title"):
+        place.update(title=job["legend"]["title"], title_fontproperties={"weight": "bold"}, alignment="left")
+    if (job.get("legend") or {}).get("handle_length"):
+        place["handlelength"] = job["legend"]["handle_length"]
+    if (job.get("legend") or {}).get("frame") is not None:
+        place["frameon"] = job["legend"]["frame"]
     if loc and entries:
         # legend.entries: the legend's own patches (or lines, with a linestyle) in place of one per series
         from matplotlib.lines import Line2D
@@ -585,9 +592,12 @@ def _finalize_axes(
             style = (0, tuple(e["dashes"])) if e.get("dashes") else e.get("linestyle") or "-"
             return Line2D([], [], color=e["color"], linestyle=style, linewidth=e.get("width") or 1.2)
 
-        legend_args = ([line(e) if e.get("linestyle") or e.get("dashes")
+        legend_args = ([(line(e), line(e["pair"])) if e.get("pair")
+                        else line(e) if e.get("linestyle") or e.get("dashes")
                         else Patch(facecolor=e["color"], hatch=e["hatch"], edgecolor="white", linewidth=0)
                         for e in entries], [e["label"] for e in entries])
+        if any(e.get("pair") for e in entries):
+            place["handler_map"] = {tuple: PairHandler()}
     elif loc and handles:
         legend_args = (legend_handles(job, handles), labels)
     else:
@@ -616,6 +626,25 @@ def _finalize_axes(
         tuck_below(ax, ax.get_legend())
 
 
+class PairHandler(HandlerBase):
+    """legend.entries' pair: a handle of two lines with a slash between, each line as it was given."""
+
+    def create_artists(self, legend, orig_handle, xdescent, ydescent, width, height, fontsize, trans):
+        from matplotlib.lines import Line2D
+
+        y, middle, gap = (height - ydescent) / 2.0, width / 2.0 - xdescent, 0.05 * width
+        pieces = []
+        for line, x0, x1 in ((orig_handle[0], -xdescent, middle - gap), (orig_handle[1], middle + gap, width - xdescent)):
+            piece = Line2D([x0, x1], [y, y])
+            piece.update_from(line)
+            piece.set_data([x0, x1], [y, y])
+            piece.set_transform(trans)
+            pieces.append(piece)
+        slash = Line2D([middle - gap / 2.0, middle + gap / 2.0], [y - height / 2.0, y + height / 2.0],
+                       color="black", linewidth=1.0, transform=trans)
+        return [*pieces, slash]
+
+
 def fit_legend_in_box(ax: Any, make_legend: Any, minimum: float = 6.0) -> None:
     """
     A legend inside the plot box no wider than the box (owner 2026-10-27: legends inside the figure, at its top or
@@ -631,7 +660,7 @@ def fit_legend_in_box(ax: Any, make_legend: Any, minimum: float = 6.0) -> None:
     prop, colour = text.get_fontproperties().copy(), text.get_color()
     size = prop.get_size_in_points()
     # first shorter marks and narrower gaps at the full text size, then smaller text (owner 2026-10-28: larger
-    # legend text in Fig. 5.i V a and VI a)
+    # legend text in two panels)
     tight = {"handlelength": 1.2, "columnspacing": 0.8, "handletextpad": 0.4}
     if legend.get_window_extent(renderer).width > box:
         legend = make_legend(prop=prop, **tight)
@@ -945,8 +974,8 @@ def _draw_row_groups(ax: Any, groups: Sequence[Sequence[str]], rule: Mapping[str
                      colours: Sequence[Any] = ()) -> None:
     """
     style.heatmap.row_groups: each run of rows of one group ("HW, 20" ... "HW, 800") gets a bracket left of its
-    row names and the group's name beside it, turned upright (owner 2026-10-28: Fig. 26 c, HW and ID over the
-    epochs); the name in its rows' colour when they share one (Fig. 5.ii I to III: the model's), else black.
+    row names and the group's name beside it, turned upright (owner 2026-10-28: HW and ID over the
+    epochs); the name in its rows' colour when they share one (the model's), else black.
     """
     runs: list[list[Any]] = []
     for i, (group, _) in enumerate(groups):
@@ -990,7 +1019,7 @@ def plot_fold_heatmap(
     fig, ax = plt.subplots()
     grid = np.asarray(values, dtype=float)
     finite = grid[np.isfinite(grid)]
-    # style.heatmap (owner 2026-10-28, Fig. 5.ii): limits one scale for several heat maps (else 0 to the largest
+    # style.heatmap (owner 2026-10-28): limits one scale for several heat maps (else 0 to the largest
     # value), colorbar, cell_values the cells' number format, row_groups "group, item" row names grouped
     heat = (job.get("style") or {}).get("heatmap") or {}
     low, top = heat.get("limits") or (0.0, float(finite.max()) if finite.size else 1.0)
@@ -1004,10 +1033,10 @@ def plot_fold_heatmap(
     for (i, j), value in np.ndenumerate(grid):
         shade = (0.85, 0.85, 0.85) if never[i, j] else image.cmap(image.norm(value))
         light = 0.299 * shade[0] + 0.587 * shade[1] + 0.114 * shade[2] > 0.5
-        # a grey cell: the rank alone (owner 2026-10-27: Fig. 5.ii, one look in all six heat maps)
+        # a grey cell: the rank alone (owner 2026-10-27: one look in all six heat maps)
         ax.text(j, i, notes[i][j].split("\n")[-1] if never[i, j] else format(value, cell_format), ha="center",
                 va="center", fontsize=size, linespacing=1.0, color="black" if light else "white")
-    # no colour bar without a coloured cell: its 0 to 1 scale would name nothing (Fig. 10: no fold recovers);
+    # no colour bar without a coloured cell: its 0 to 1 scale would name nothing (no fold recovers);
     # style.heatmap.colorbar false: none (a facet's legend draws one spectrum for all)
     bar = fig.colorbar(image, ax=ax) if finite.size and heat.get("colorbar", True) else None
     if bar is not None:
@@ -1034,7 +1063,7 @@ def plot_fold_heatmap(
     for tick, colour in zip(ax.get_yticklabels(), colours):
         tick.set_color(colour)
     # a colour-bar label longer than its bar on as few lines as fit it, at most four, its words spread evenly
-    # (owner 2026-10-27: Fig. 26 c's label ran past the title; Fig. 5.ii's short heat maps)
+    # (owner 2026-10-27: a label ran past the title; short heat maps)
     renderer = fig.canvas.get_renderer()
     label = bar.ax.yaxis.label if bar is not None else None
     words = label.get_text().split(" ") if label is not None else []
@@ -1051,7 +1080,7 @@ def plot_fold_heatmap(
             part.append(word)
         label.set_text("\n".join(" ".join(r) for r in parts + [part]))
     ax.grid(False)
-    _draw_row_groups(ax, groups, y_rule, size, colours)
+    _draw_row_groups(ax, groups, y_rule, heat.get("group_size") or size, colours)
     if never.any() and (job.get("legend") or {}).get("enabled", True):
         # what a grey cell means, under the axes (owner 2026-10-27): it covers no cell; legend.enabled false leaves
         # it out (a facet row whose heat maps share one panel's legend)

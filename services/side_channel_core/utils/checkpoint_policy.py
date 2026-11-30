@@ -46,7 +46,7 @@ from typing import Any, Mapping, Optional
 from uuid import uuid4
 
 from utils.logger import get_logger
-from utils.path_utils import resolve_path
+from utils.path_utils import OUTSIDE_REPOSITORY, portable_paths, resolve_path, resolve_portable
 from utils.seal import archive_digest, check as check_seal, seal_text, strip as strip_seal
 
 logger = get_logger("checkpoint_policy")
@@ -262,7 +262,7 @@ def _atomic_write_json(path: Path, payload: Mapping[str, Any]) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
 
     serialized = json.dumps(
-        dict(payload),
+        portable_paths(dict(payload)),  # paths relative to the repository root
         indent=2,
         sort_keys=True,
         allow_nan=False,
@@ -625,6 +625,8 @@ def load_checkpoint_manifest(
 def _same_run_file(named: Path, expected: Path) -> bool:
     """Whether a manifest's path names this run's file under another checkout root: the same parts from the last
     `projects` folder on (projects/<project>/artifacts/<env>/generated_models/<run>/...)."""
+    if named.parts and named.parts[0] == OUTSIDE_REPOSITORY:   # written outside the repository: its name only
+        return named.name == expected.name
     parts = expected.resolve().parts
     if "projects" not in parts:
         return False
@@ -639,7 +641,7 @@ def _verify_manifest_checkpoint(
     expected_sha256: str,
     field: str,
 ) -> tuple[Path, str]:
-    resolved = Path(path).resolve()
+    resolved = resolve_portable(path).resolve()   # relative to the repository root, or an older run's absolute path
     if resolved != expected_path.resolve():
         # The manifest names the file where training wrote it: the container's /app checkout. On another root (a
         # host test, a copied checkout) the same run file is the one at the same place under projects/; its

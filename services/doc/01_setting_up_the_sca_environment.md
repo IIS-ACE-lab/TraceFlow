@@ -17,16 +17,17 @@ What happens, in order:
 
 | Step | Done by | What |
 |---|---|---|
-| 1 | `scripts/setup.sh` | Checks `conda` is on `PATH`; makes `scripts/*.sh`, `infra/environment/*.sh`, `ci_cd/*.sh` executable |
+| 1 | `scripts/setup.sh` | Checks `conda` is on `PATH`; makes `scripts/*.sh`, `infra/environment/*.sh` executable |
 | 2 | `infra/environment/setup_sca_env.sh` | With `--sys-deps`: `apt-get install` of build tools, HDF5 tools, `jq`, `gettext`, … (Ubuntu 24.04 package names) |
-| 3 | 〃 | Accepts the Anaconda Terms of Service for the `main` and `r` channels |
-| 4 | 〃 | `conda create -n sca python=3.12 pip`; sets `KERAS_BACKEND=torch` in the env (as in the image) |
+| 3 | 〃 | Accepts the Anaconda Terms of Service for the `main` and `r` channels (skipped when conda has no `conda tos`) |
+| 4 | 〃 | `conda create -n sca python=3.12 pip`; sets `KERAS_BACKEND=torch` in the env (as in the image). An existing `sca` is never replaced: the script stops (1.3) |
 | 5 | 〃 | PyTorch 2.9.1, torchvision 0.24.1, torchaudio 2.9.1 from the CUDA 12.8 index (`whl/cu128`, as in the training image) |
 | 6 | 〃 | `pip install -r infra/environment/requirements.txt` (pinned: numpy, keras 3.12.4, optuna, clearml, pytest, pylint, …) |
 | 7 | 〃 | Saves `infra/environment/environment_dev.yaml` and `pip_freeze_dev.txt` |
-| 8 | 〃 | Prints the Python and PyTorch versions and whether PyTorch sees the GPU |
-| 9 | 〃 | `sudo chown`/`chmod` of `infra/environment/` back to your user |
-| 10 | 〃 | Installs the TraceFlow Monitor, only when the editor is VS Code (see 1.15) |
+| 8 | 〃 | `pip install .` of the clone: TraceFlow itself (`pyproject.toml`), the `traceflow` command; records the clone in the env as `TRACEFLOW_ROOT` (after step 7, so the saved files never name it) |
+| 9 | 〃 | Prints the Python and PyTorch versions and whether PyTorch sees the GPU |
+| 10 | 〃 | Only when a file in `infra/environment/` is not yours: `sudo chown`/`chmod` of it back to your user (1.11) |
+| 11 | 〃 | Installs the TraceFlow Monitor, only when the editor is VS Code (see 1.15) |
 
 The host env and the training image (`ubuntu:24.04` with PyTorch's cu128 wheels, which bring their own CUDA libraries)
 both run Python 3.12. `infra/environment/requirements.yaml` describes the same
@@ -38,7 +39,7 @@ The files, in `services/side_channel_core/infra/environment/`:
 
 | File | What |
 |---|---|
-| `setup_sca_env.sh` | what `setup.sh` runs: Python 3.12, PyTorch 2.9.1 for CUDA 12.8, `requirements.txt`; saves `environment_dev.yaml` and `pip_freeze_dev.txt`, reports whether PyTorch sees the GPU, installs the panel |
+| `setup_sca_env.sh` | what `setup.sh` runs: Python 3.12, PyTorch 2.9.1 for CUDA 12.8, `requirements.txt`; saves `environment_dev.yaml` and `pip_freeze_dev.txt`, installs TraceFlow (`pip install .`), reports whether PyTorch sees the GPU, installs the panel |
 | `requirements.txt` | the pinned packages (plus pytest, pylint, pyflakes); the training image installs the same file |
 | `requirements.yaml` | the same environment as a conda file |
 
@@ -48,11 +49,34 @@ The files, in `services/side_channel_core/infra/environment/`:
 conda activate sca
 python -c "import torch; print(torch.__version__, torch.cuda.is_available())"
 python -c "import yaml, h5py, rich, optuna, clearml; print('ok')"
-make -n graph ENV=dev GRAPH_ID=1        # dry run: Makefile parses
+traceflow --version                     # prints: TraceFlow 1.0.0 by Shraddha Mishra
+                                        #         MIT License, Copyright (c) 2026 IIS-ACE-lab
+traceflow where                         # this clone
 ```
 
 `torch.cuda.is_available()` must print `True` for GPU work on the host.
 Training itself uses the container's own PyTorch.
+
+## Installing with pip
+
+TraceFlow is a pip package ([`pyproject.toml`](../../pyproject.toml), name `TraceFlow`, version 1.0.0, MIT):
+the `traceflow` command, a short form of `make` in the clone that works from any directory. Step 8 above installs
+it into the `sca` environment. Into an environment of your own (Python 3.12), from the clone:
+
+```bash
+pip install torch==2.9.1+cu128 torchvision==0.24.1+cu128 torchaudio==2.9.1+cu128 \
+  --extra-index-url https://download.pytorch.org/whl/cu128          # GPU (CUDA 12.8)
+# or, without a GPU: the CPU wheels, without +cu128 in the versions
+# pip install torch==2.9.1 torchvision==0.24.1 torchaudio==2.9.1 --index-url https://download.pytorch.org/whl/cpu
+pip install .                                                       # TraceFlow and the pins of requirements.txt
+export TRACEFLOW_ROOT="$PWD"                                        # optional: traceflow from any directory
+```
+
+PyTorch comes first because its CUDA or CPU build comes from its own index, which a package cannot choose; the
+other dependencies are the pins of `infra/environment/requirements.txt`, the file the container installs.
+Without `TRACEFLOW_ROOT`, `traceflow` works inside the clone. `traceflow <target> [NAME=value ...]` is
+`make <target> [NAME=value ...]` run in the clone ([08](08_command_line.md)); training still runs in the
+container ([02](02_container_runtime_and_image_build.md)). More: [`traceflow/README.md`](../../traceflow/README.md).
 
 ---
 
@@ -75,8 +99,8 @@ If conda is installed but not found in a non-login shell, run
 ### 1.2 `CondaToSNonInteractiveError` / Terms of Service not accepted
 
 The script accepts the ToS for `repo.anaconda.com/pkgs/main` and `pkgs/r`.
-Older conda versions have no `conda tos` command; the step then prints an
-error and continues (`|| true`). If `conda create` still refuses:
+Older conda versions have no `conda tos` command; the script then skips the
+step. If `conda create` still refuses:
 
 ```bash
 conda update -n base conda
@@ -84,13 +108,25 @@ conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/ma
 conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r
 ```
 
-### 1.3 Running the script again deletes my `sca` environment
+### 1.3 Running the script again: `Conda environment 'sca' already exists`
 
-`conda create -n sca -y` replaces an existing `sca` environment without
-asking. To keep an environment, rename it before re-running:
+The script never replaces an existing environment: it stops with this message (exit 1). Choose:
 
 ```bash
-conda create -n sca_backup --clone sca
+# new pins only (a release changed requirements.txt): update the environment in place
+conda activate sca
+pip install -r services/side_channel_core/infra/environment/requirements.txt \
+  torch==2.9.1+cu128 torchvision==0.24.1+cu128 torchaudio==2.9.1+cu128 \
+  --extra-index-url https://download.pytorch.org/whl/cu128
+pip install . --no-deps
+
+# a new environment: keep a copy if you want one, remove the old one, run the script
+conda create -n sca_backup --clone sca          # optional
+conda env remove -n sca
+bash services/side_channel_core/scripts/setup.sh
+
+# or a second environment beside it
+SCA_ENV_NAME=sca2 bash services/side_channel_core/scripts/setup.sh
 ```
 
 To only add a missing package, do not re-run the script:
@@ -128,15 +164,15 @@ pip install --force-reinstall --no-deps \
 
 If the driver is older than CUDA 12.8, update the driver (the training image
 needs it too), or use a matching wheel index on the host only (for example
-`.../whl/cu126`): edit `CUDA_TORCH_INDEX` at the top of
-`infra/environment/setup_sca_env.sh`.
+`.../whl/cu126`): edit both `CUDA_TORCH_INDEX` and `TORCH_PINS` at the top of
+`infra/environment/setup_sca_env.sh` (the pins then end in `+cu126`).
 
 ### 1.6 `No module named 'tensorflow'` or `'onnxruntime'`
 
 The environment no longer installs TensorFlow or ONNX Runtime: TraceFlow
-imports neither. Only the upstream ANSSI reference scripts
-`data/ASCAD/ASCAD_train_models.py` and `ASCAD_test_models.py` import
-TensorFlow; install it yourself (in a separate env) to run them.
+imports neither. Only ANSSI's own reference scripts `ASCAD_train_models.py` and
+`ASCAD_test_models.py` (in ANSSI's repository, https://github.com/ANSSI-FR/ASCAD; not part of
+TraceFlow) import TensorFlow; install it yourself (in a separate env) to run them.
 
 ### 1.7 pip dependency conflicts or `ResolutionImpossible`
 
@@ -183,9 +219,10 @@ failing package by hand.
 
 ### 1.11 `sudo` prompts at the end of the script
 
-Step 9 runs `sudo chown -R` on `services/side_channel_core/infra/environment`
-so the environment files are owned by you, not root. Enter your password, or
-press Ctrl-C — the environment is already complete at that point.
+Step 10 runs `sudo chown -R` on `services/side_channel_core/infra/environment` only when a file
+there is not yours (for example one written by root), so the environment files are yours again.
+Enter your password, or press Ctrl-C: the environment is complete at that point, but Ctrl-C also
+skips step 11, the panel (install it later with `make panel ENV=dev`, 1.15).
 
 ### 1.12 `make` fails with `No module named yaml` or `python: command not found`
 
@@ -200,12 +237,15 @@ conda activate sca
 
 ```bash
 conda env create -n sca -f services/side_channel_core/infra/environment/requirements.yaml
-# or the exact export of an earlier run:
-conda env create -n sca -f services/side_channel_core/infra/environment/environment_dev.yaml
+# or the exact export of an earlier run (its +cu128 pins come from PyTorch's index, which the export does not name):
+PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cu128 \
+  conda env create -n sca -f services/side_channel_core/infra/environment/environment_dev.yaml
 # or, into an existing Python 3.12 env (one resolution: every pin installed once):
 pip install -r services/side_channel_core/infra/environment/requirements.txt \
   torch==2.9.1+cu128 torchvision==0.24.1+cu128 torchaudio==2.9.1+cu128 \
   --extra-index-url https://download.pytorch.org/whl/cu128
+# then TraceFlow itself (the traceflow command), in the clone:
+pip install . --no-deps
 ```
 
 ### 1.14 `A module that was compiled using NumPy 1.x cannot be run in NumPy 2` / `module 'numpy' has no attribute 'trapezoid'`
@@ -239,3 +279,22 @@ terminal:
 conda activate sca
 make panel ENV=dev        # then: Developer: Reload Window
 ```
+
+### 1.16 Training on the host, without podman
+
+Every `make` target that trains or tests starts the container, and stops first when podman is missing
+(`podman not found`). Without podman, a run can still be started on the host, in the `sca`
+environment, with the command the container runs; `ALLOW_HOST_RUN=1` lets it run outside a
+container (`utils/container_guard.py`):
+
+```bash
+conda activate sca
+cd <the TraceFlow clone>
+export PYTHONPATH=$PWD:$PWD/services/side_channel_core:$PWD/services/side_channel_core/src
+ALLOW_HOST_RUN=1 python -m core.cli orchestrate-cmd --project <PROJECT> --env dev --dataset <data entry> \
+  [--model-id <MODEL_ID>] [--force]
+```
+
+The run then records the host's Python environment in its `device.yaml` instead of an image. Results
+are comparable with container runs only as far as the two environments agree (the same pins of
+`requirements.txt`, the same PyTorch build). `python -m core.cli --help` lists the other commands.

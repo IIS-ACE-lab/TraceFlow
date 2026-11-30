@@ -8,8 +8,8 @@ whatever their results were. Configured by `projects/<P>/config/model_filter.yam
 ## Usage
 
 ```bash
-make find_model ENV=dev PROJECT=DLSCA_ASCAD                          # config/model_filter.yaml
-make find_model ENV=dev PROJECT=DLSCA_ASCAD FILTER=config/deep.yaml  # another filter file
+make find_model ENV=dev PROJECT=<PROJECT>                              # config/model_filter.yaml
+make find_model ENV=dev PROJECT=<PROJECT> FILTER=config/<filter>.yaml  # another filter file
 ```
 
 Runs on the host in the `sca` environment. Output:
@@ -17,11 +17,11 @@ Runs on the host in the `sca` environment. Output:
 
 ```yaml
 models:                 # copy into a graph job's `models` list
-- mesh_chicken
+- <RUN>
 details:                # one entry per match: hash, model_id, env and the queried values
-- model_name: mesh_chicken
-  model_hash: 30f464fd
-  values: {model.architecture: CNN, trainer.optimizer.type: RMSprop}
+- model_name: <RUN>
+  model_hash: <hash>
+  values: {model.architecture: MLP, trainer.optimizer.type: RMSprop}
 ```
 
 The terminal shows a table of every candidate run with the value each has at
@@ -31,8 +31,9 @@ run), so a filter that matches nothing can be adjusted from what is there.
 For the panel's FIND MODEL form (`model_filter.yaml` under EXPERIMENT SETTINGS):
 
 ```bash
-python services/model_filter/model_filter.py --project P --fields                  # JSON: every field the runs hold
-python services/model_filter/model_filter.py --project P --write-where '[{"path": "batches", "contains": "fig26"}]'
+export PYTHONPATH="$PWD:$PWD/services/side_channel_core:$PWD/services/side_channel_core/src"   # in the clone
+python -m services.model_filter.model_filter --project P --fields                  # JSON: every field the runs hold
+python -m services.model_filter.model_filter --project P --write-where '[{"path": "batches", "contains": "<BATCH>"}]'
 ```
 
 `--fields` lists every path a condition can name, from every run of `run_map.jsonl`: where the

@@ -486,6 +486,13 @@ def is_snapshot(path: str | Path, head: bytes) -> bool:
     return Path(path).name.endswith("_params.yaml") and b"snapshot_sha256" in head[:400]
 
 
+def travels(path: str | Path, head: bytes) -> bool:
+    """A file that travels with a run: its params_out snapshot (is_snapshot) and the rows it trained on beside it
+    (<run>/config/<run>_rows.npz, utils/split_record.py). Any valid key is accepted on it; its seal still guards it."""
+    path = Path(path)
+    return is_snapshot(path, head) or (path.name.endswith("_rows.npz") and path.parent.name == "config")
+
+
 def verify(path: str | Path) -> SealStatus:
     """The seal state of one file, by its format."""
     path = Path(path)
@@ -588,7 +595,7 @@ def judge(path: str | Path) -> SealStatus:
             and path.name != "device.yaml" and kind_of(path) != "log"):
         status = SealStatus("tampered", str(path), "the seal was removed from a file of a sealed run")
     elif (status.state == "ok" and declared and status.key and status.key != declared["key"]
-          and not is_snapshot(path, path.read_bytes()[:400])):
+          and not travels(path, path.read_bytes()[:400])):
         status = SealStatus("tampered", str(path),
                             f"signed by key {status.key}, but its run was sealed by key {declared['key']} (re-signed)", status.key)
     return status

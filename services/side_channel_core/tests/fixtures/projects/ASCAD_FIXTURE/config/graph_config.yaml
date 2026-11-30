@@ -1,0 +1,231 @@
+# A test fixture.
+jobs:
+
+  - id: 0
+    name: "{{metric}}_default_test"
+    type: "model_overlay"
+    mode: "auto"
+    enabled: true
+
+    source: "attack_metrics"
+    metric: "mean_attack_rank_curve"
+    plot_type: "line"
+
+    top_models:
+      []
+
+    processes:
+      - "test"
+
+    array_epoch:
+      mode: "latest"
+
+    output_file_name: "default_test_ge_curve"
+
+    export:
+      formats:
+        - "svg"
+      save_raw_plot_data: false
+      svg:
+        sanitize: true
+        validate_xml: true
+        on_error: "warn"
+      png:
+        dpi: 300
+
+    legend:
+      enabled: true
+      position: "top-right"
+      handle: ["line", 1.0]
+      mode: "auto"
+      labels:
+        disk_squirrel: ""
+
+    style:
+      font:
+        family: "Latin Modern Roman"
+        base_size: 10
+        title_size: 10
+        label_size: 9
+        tick_size: 8
+        legend_size: 8
+      line:
+        width: 1.0
+        marker:
+        marker_size: 3.5
+      grid:
+        enabled: true
+        alpha: 0.35
+      axes:
+        x_scale: "linear"
+        y_scale: "linear"
+        x_grid_first: false
+      text_rules:
+        - target: "title"
+          text: "Guessing Entropy on the Test Set"
+          bold: true
+          color: "black"
+          font:
+            family: "Latin Modern Roman"
+            size: 10
+        - target: "x_label"
+          text: "Number of Attack Traces"
+          color: "black"
+          font:
+            family: "Latin Modern Roman"
+            size: 9
+        - target: "y_label"
+          text: "Guessing Entropy"
+          italic: true
+          color: "black"
+          font:
+            family: "Latin Modern Roman"
+            size: 9
+        - target: "legend_text"
+          text: "{model_name}"
+          bold: true
+          color: "black"
+          font:
+            family: "Latin Modern Roman"
+            size: 8
+
+  - id: 1
+    name: "rank_curves"
+    type: "model_overlay"
+    mode: "auto"
+    enabled: true
+
+    source: "cross_validation"
+    metric: "mean_attack_rank_curve"
+    plot_type: "line"
+
+    models:
+      - run_a
+      - run_b
+      - run_c
+
+    processes:
+      - "validation"
+
+    array_epoch:
+      mode: "latest"
+
+    output_file_name: "rank_curves"
+
+    export:
+      formats:
+        - "svg"
+      save_raw_plot_data: false
+      svg:
+        sanitize: true
+        validate_xml: true
+        on_error: "warn"
+      png:
+        dpi: 300
+
+    legend:
+      enabled: true
+      position: "top"
+      columns: 3
+      handle: ["line", 2.5]
+      mode: "custom"
+      labels:
+        delta_heron: "ReLU"
+        iris_marten: "tanh"
+        juniper_vole: "sigmoid"
+
+    style:
+      figure:
+        orientation: "landscape"
+        width: 5.84
+        height: 4.57
+        margins: {top: 0.32, bottom: 0.65, left: 0.81, right: 0.18}
+      font:
+        family: "Latin Modern Roman"
+        base_size: 17
+        title_size: 18
+        label_size: 19
+        tick_size: 16
+        legend_size: 15
+      line:
+        width: 1.0
+        marker: none
+        marker_size: 3.5
+      grid:
+        enabled: true
+        alpha: 0.35
+      std_band:
+        enabled: false
+        alpha: 0.08
+      axes:
+        x_scale: "linear"
+        y_scale: "linear"
+        x_limits: [0, 1000]
+        y_limits: [0, 200]
+        x_step: 200
+        y_step: 20
+        x_margin: 0.02
+        y_margin: 0.02
+        x_grid_first: false
+      text_rules:
+        - target: "title"
+          text: "Mean rank of three runs"
+          bold: true
+          color: "black"
+          font:
+            family: "Latin Modern Roman"
+            size: 18
+        - target: "x_label"
+          text: "number of traces"
+          bold: false
+          italic: false
+          color: "black"
+          font:
+            family: "Latin Modern Roman"
+            size: 19
+        - target: "y_label"
+          text: "mean rank"
+          bold: false
+          italic: false
+          color: "black"
+          font:
+            family: "Latin Modern Roman"
+            size: 19
+        - target: "legend_text"
+          text: "{model_name}"
+          bold: true
+          color: "black"
+          font:
+            family: "Latin Modern Roman"
+            size: 15
+
+faceting:
+
+  - id: 1
+    name: "facet_a"
+    enabled: true
+    output_file_name: "facet_a"
+    spacing: 0.02
+    panels:
+      - file_id: 0
+        address: "jobs/job_000_default/model_overlay/test/default_test_ge_curve.svg"
+        orientation: "landscape"
+      - file_id: 1
+        address: "jobs/job_001_rank_curves/model_overlay/validation/rank_curves.svg"
+        orientation: "landscape"
+    arrangement:
+      mode: "horizontal"
+      order: [0, 1]
+    legend:
+      enabled: false
+    export:
+      formats: ["svg"]
+      margin: 0.05
+      png:
+        dpi: 300
+    text_rules:
+      - target: "legend_text"
+        color: "black"
+        font:
+          family: "Latin Modern Roman"
+          size: 9

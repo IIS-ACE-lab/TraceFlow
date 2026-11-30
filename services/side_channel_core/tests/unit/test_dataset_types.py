@@ -247,7 +247,7 @@ def test_an_empty_attack_byte_follows_the_data_entry_and_a_type_with_several_byt
 def test_a_window_declared_verified_for_one_byte_makes_it_the_entrys_byte():
     """The raw ASCAD traces allow any byte, but an entry cut to a target_range declares the bytes its window was
     verified for (trace_window_verified_by_attack_byte): those are its bytes, so the panel shows no chooser and an
-    empty sca.attack_byte takes it (DLSCA_ASCAD's ascad_desync50_raw: byte 2)."""
+    empty sca.attack_byte takes it (MY_PROJECT's ascad_desync50_raw: byte 2)."""
     raw = _entry(type="ASCADf", database=ASCAD.replace("ASCAD.h5", "ATMega8515_raw_traces.h5"))
     assert dt.attack_bytes_allowed(raw) == list(range(16))
     assert dt.attack_bytes_allowed({**raw, "trace_window_verified_by_attack_byte": {2: True}}) == [2]

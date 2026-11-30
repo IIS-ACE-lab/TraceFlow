@@ -7,7 +7,6 @@ tests/
 ├── __init__.py       # package marker (empty)
 ├── unit/             # pytest unit tests
 ├── integration/      # empty
-├── dummy_project/    # old sample project outputs (not used by tests)
 └── README.md         # this file
 ```
 
@@ -19,7 +18,7 @@ PYTHONPATH="$PWD:$PWD/services/side_channel_core:$PWD/services/side_channel_core
 ```
 
 ## Used by
-- `ci_cd/test.sh` (`pytest ../tests`).
+- `scripts/run_cicd.sh unit`.
 
 ## TODOs
 None.

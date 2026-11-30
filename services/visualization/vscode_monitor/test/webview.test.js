@@ -30,7 +30,7 @@ const CONFIG = `jobs:
     source: cross_validation
     metric: accuracy
     processes: [validation]
-    models: [kite_pierce]
+    models: [amber_falcon]
 faceting:
   - id: 1
     name: two
@@ -85,27 +85,27 @@ test('the webview draws the metric row, the menus, Find Figure and the facet lay
   const rules = lastJson(execFileSync(E.python(), ['-m', 'services.visualization.vscode_monitor.choices', 'static'], PY)).rules;
   const k = p => `n:${file}:${JSON.stringify(p)}`;
   const state = {
-    open: { 'dr:DLSCA_ASCAD:kite_pierce': true, 'dr:DLSCA_ASCAD:angle_ox': true, 'p:DLSCA_ASCAD': true, 'c:DLSCA_ASCAD': true, [`cf:${file}`]: true, [k(['jobs'])]: true, [k(['jobs', 0])]: true,
+    open: { 'dr:MY_PROJECT:amber_falcon': true, 'dr:MY_PROJECT:birch_otter': true, 'p:MY_PROJECT': true, 'c:MY_PROJECT': true, [`cf:${file}`]: true, [k(['jobs'])]: true, [k(['jobs', 0])]: true,
             [k(['faceting'])]: true, [k(['faceting', 0])]: true, [k(['faceting', 0, 'panels'])]: true, [k(['faceting', 0, 'panels', 0])]: true },
-    group: { DLSCA_ASCAD: 'done' },
-    figsel: { DLSCA_ASCAD: ['2'] },
-    facsel: { DLSCA_ASCAD: ['1'] },
-    gmetric: { DLSCA_ASCAD: { kite_pierce: 'cross_validation|validation|accuracy', angle_ox: 'cross_validation|validation|accuracy' } },
+    group: { MY_PROJECT: 'done' },
+    figsel: { MY_PROJECT: ['2'] },
+    facsel: { MY_PROJECT: ['1'] },
+    gmetric: { MY_PROJECT: { amber_falcon: 'cross_validation|validation|accuracy', birch_otter: 'cross_validation|validation|accuracy' } },
   };
   const { regions, post } = render({ state, tree, file });
   const done = (name, choices, ranks = null) => ({ hash: name, name, model: 'ASCAD_MLPbest', env: 'dev', status: 'DONE',
-    batches: ['fig14'], spark: '', last: ranks && ranks.val ? ranks.val.rank : null, ranks, choices });
+    batches: ['kalmia'], spark: '', last: ranks && ranks.val ? ranks.val.rank : null, ranks, choices });
   const choices = [{ source: 'cross_validation', process: 'validation', metric: 'accuracy', kind: 'per_epoch' },
                    { source: 'cross_validation', process: 'validation', metric: 'mean_attack_rank_curve', kind: 'curve' }];
   post({ type: 'state', busy: [], gpu: null, timezone: 'UTC', snapshots: {}, errors: [], menus: { rules, refs: {} }, projects: [{
-    name: 'DLSCA_ASCAD', env: 'dev', envSource: 'test', path: dir, configDir: dir, graphJobsDir: dir, session: null, runSession: null,
+    name: 'MY_PROJECT', env: 'dev', envSource: 'test', path: dir, configDir: dir, graphJobsDir: dir, session: null, runSession: null,
     runAttached: 0, modelIds: [], datasets: [], light: { color: 'grey', label: 'idle' }, run: null, eta: null,
-    tiles: { queued: [], running: [], done: [done('kite_pierce', choices, { val: { rank: 107, traces: 2500 }, same: { rank: 107.83, traces: 2500 }, test: { rank: 36, traces: 22500 }, budget: { rank: 112.4, traces: 1200 } }), done('angle_ox', choices)], failed: [] },
+    tiles: { queued: [], running: [], done: [done('amber_falcon', choices, { val: { rank: 107, traces: 2500 }, same: { rank: 107.83, traces: 2500 }, test: { rank: 36, traces: 22500 }, budget: { rank: 112.4, traces: 1200 } }), done('birch_otter', choices)], failed: [] },
     tests: [], housekeeping: { runs: [], total: 0, error: '', note: '', filters: {} }, queues: [], figures: [
       { id: 1, name: 'drawn', enabled: true, drawn: true, dir: 'job_001_a', dirPath: path.join(dir, 'job_001_a'), filePaths: [path.join(dir, 'job_001_a', 'a.pdf')] },
       { id: 2, name: 'not drawn', enabled: true, drawn: false, dir: 'job_002_b', dirPath: '', filePaths: [] }],
     configs: [{ file: 'graph_config.yaml', path: file }], errors: [],
-    graphJobs: [{ id: 3, metric: 'accuracy', source: 'cross_validation', processes: ['validation'], models: ['kite_pierce'] }],
+    graphJobs: [{ id: 3, metric: 'accuracy', source: 'cross_validation', processes: ['validation'], models: ['amber_falcon'] }],
     facets: [{ id: 1, name: 'two', drawn: true, dir: 'facet_001_two', dirPath: path.join(dir, 'facet_001_two'), filePaths: [path.join(dir, 'facet_001_two', 'two.pdf')] },
       { id: 2, name: 'three', drawn: false, dir: null, dirPath: null, filePaths: [] }],
   }] });
@@ -115,45 +115,45 @@ test('the webview draws the metric row, the menus, Find Figure and the facet lay
   // grouped, with the right button, then its Graph sub-panel: the ids and the jobs that list it, as forms
   // each Done line: validation, all N_val traces | test, first N_val traces | test, all N_test traces, each with its trace
   // count, coloured; – where a run has none; their key under the tiles
-  assert.match(html, /kite_pierce[^]*?<small class="num ranks" title="[^"]*"><span class="rk val">107 <small>@2.5k<\/small><\/span> \| <span class="rk same">107.83 <small>@2.5k<\/small><\/span> \| <span class="rk budget">112.4 <small>@1.2k<\/small><\/span> \| <span class="rk test">36 <small>@22.5k<\/small><\/span><\/small>/);
-  assert.match(html, /angle_ox[^]*?<span class="rk val">–<\/span> \| <span class="rk same">–<\/span> \| <span class="rk budget">–<\/span> \| <span class="rk test">–<\/span>/);
-  assert.match(html, /<\/div><div class="done-bar"><span class="list-tools">[^]*?<\/span><div class="rank-legend"><span><span class="rk-key val"><\/span>validation, all N_val traces<\/span><span><span class="rk-key same"><\/span>test, first N_val traces<\/span><span><span class="rk-key budget"><\/span>test, budget N_test traces<\/span><span><span class="rk-key test"><\/span>test, all N_test traces<\/span><\/div><\/div><div class="budget-bar"[^>]*><\/div><ul class="runs box" data-scrollkey="DLSCA_ASCAD:done">/);
+  assert.match(html, /amber_falcon[^]*?<small class="num ranks" title="[^"]*"><span class="rk val">107 <small>@2.5k<\/small><\/span> \| <span class="rk same">107.83 <small>@2.5k<\/small><\/span> \| <span class="rk budget">112.4 <small>@1.2k<\/small><\/span> \| <span class="rk test">36 <small>@22.5k<\/small><\/span><\/small>/);
+  assert.match(html, /birch_otter[^]*?<span class="rk val">–<\/span> \| <span class="rk same">–<\/span> \| <span class="rk budget">–<\/span> \| <span class="rk test">–<\/span>/);
+  assert.match(html, /<\/div><div class="done-bar"><span class="list-tools">[^]*?<\/span><div class="rank-legend"><span><span class="rk-key val"><\/span>validation, all N_val traces<\/span><span><span class="rk-key same"><\/span>test, first N_val traces<\/span><span><span class="rk-key budget"><\/span>test, budget N_test traces<\/span><span><span class="rk-key test"><\/span>test, all N_test traces<\/span><\/div><\/div><div class="budget-bar"[^>]*><\/div><ul class="runs box" data-scrollkey="MY_PROJECT:done">/);
   // [Retest All] then the Budget box in the old [Retest Budget]'s size: [Test] and the entry (no params.yaml here: disabled)
-  assert.match(html, /<li class="done-run"><details class="done-run" data-key="dr:DLSCA_ASCAD:kite_pierce" open><summary[^>]*>[^]*?kite_pierce[^]*?<span class="end">[^]*?data-kind="all"[^>]*>Retest All<\/button><span class="budget-form" data-size="Retest Budget" data-file=""><button [^>]*data-kind="budget" disabled[^>]*>Test<\/button><input class="val budget" placeholder="Budget" size="1" disabled[^>]*><\/span><\/span><\/summary><div class="metric-row"/);
-  assert.match(html, /<details class="rungraph" data-key="rg:DLSCA_ASCAD:kite_pierce" data-file="[^"]*graph_config.yaml" open><summary[^>]*>Graph <small>id 3<\/small><\/summary><div class="form" data-file="[^"]*graph_config.yaml" data-project="DLSCA_ASCAD" data-sha="[^"]*"><details class="node" data-key="n:[^"]*:\[&quot;jobs&quot;,1\]"><summary[^>]*>#1 <small>name: acc<\/small><span class="end"><button class="x danger jobdel" data-jobdel="DLSCA_ASCAD" data-id="3"[^>]*>×<\/button><button class="jobdraw" data-run="draw" data-form-project="1" data-id="3"[^>]*>Draw<\/button><\/span><\/summary><\/details><\/div><\/details>/);
+  assert.match(html, /<li class="done-run"><details class="done-run" data-key="dr:MY_PROJECT:amber_falcon" open><summary[^>]*>[^]*?amber_falcon[^]*?<span class="end">[^]*?data-kind="all"[^>]*>Retest All<\/button><span class="budget-form" data-size="Retest Budget" data-file=""><button [^>]*data-kind="budget" disabled[^>]*>Test<\/button><input class="val budget" placeholder="Budget" size="1" disabled[^>]*><\/span><\/span><\/summary><div class="metric-row"/);
+  assert.match(html, /<details class="rungraph" data-key="rg:MY_PROJECT:amber_falcon" data-file="[^"]*graph_config.yaml" open><summary[^>]*>Graph <small>id 3<\/small><\/summary><div class="form" data-file="[^"]*graph_config.yaml" data-project="MY_PROJECT" data-sha="[^"]*"><details class="node" data-key="n:[^"]*:\[&quot;jobs&quot;,1\]"><summary[^>]*>#1 <small>name: acc<\/small><span class="end"><button class="x danger jobdel" data-jobdel="MY_PROJECT" data-id="3"[^>]*>×<\/button><button class="jobdraw" data-run="draw" data-form-project="1" data-id="3"[^>]*>Draw<\/button><\/span><\/summary><\/details><\/div><\/details>/);
   // GRAPH_CONFIG.YAML: every job line and facet line ends in [Delete][Draw]; job 0 (the judge's) only Draw
   assert.match(html, /<summary[^>]*>#0 <small>[^<]*<\/small><span class="end"><button class="jobdraw" data-run="draw" data-form-project="1" data-id="0"[^>]*>Draw<\/button><\/span><\/summary>/);
-  assert.match(html, /<summary[^>]*>#0 <small>[^<]*<\/small><span class="end"><button class="x danger facetdel" data-facetdel="DLSCA_ASCAD" data-id="1"[^>]*>×<\/button><button class="jobdraw" data-run="draw-facet" data-form-project="1" data-id="1"[^>]*>Draw<\/button><\/span><\/summary>/);
+  assert.match(html, /<summary[^>]*>#0 <small>[^<]*<\/small><span class="end"><button class="x danger facetdel" data-facetdel="MY_PROJECT" data-id="1"[^>]*>×<\/button><button class="jobdraw" data-run="draw-facet" data-form-project="1" data-id="1"[^>]*>Draw<\/button><\/span><\/summary>/);
   // FIGURES: a Graph sub-panel (the jobs, as before) and a Faceting sub-panel, every facet with its light and buttons
-  assert.match(html, /<details[^>]*data-key="fg:DLSCA_ASCAD"[^>]*><summary[^>]*>Graphs <small>1\/2 drawn<\/small>[^]*?Select all \(2\)/);
-  const faceting = html.match(/data-key="ff:DLSCA_ASCAD"[^]*?<\/details>/)[0];
+  assert.match(html, /<details[^>]*data-key="fg:MY_PROJECT"[^>]*><summary[^>]*>Graphs <small>1\/2 drawn<\/small>[^]*?Select all \(2\)/);
+  const faceting = html.match(/data-key="ff:MY_PROJECT"[^]*?<\/details>/)[0];
   assert.match(faceting, /<summary[^>]*>Faceting <small>1\/2 drawn<\/small>/);
   // above the facets: Select all, Draw all (n chosen), Delete all (the ticked that are drawn); facet 1 is ticked
-  assert.match(faceting, /<div class="figall"><label class="delall"><input type="checkbox" data-facall="DLSCA_ASCAD"> Select all \(2\)<\/label><button data-facdrawall="DLSCA_ASCAD"[^>]*>Draw all \(1 chosen\)<\/button><button class="danger" data-figdelall="DLSCA_ASCAD" data-dirs="\[&quot;[^"]*facet_001_two&quot;\]"[^>]*>Delete all \(1 chosen\)<\/button><\/div>/);
-  assert.match(faceting, /<input type="checkbox" data-facpick="DLSCA_ASCAD" data-id="1" checked> <span class="light green"><\/span><small>1<\/small>/);
-  assert.match(faceting, /<span class="light green"><\/span><small>1<\/small><\/label><\/td><td class="num">1<\/td><td class="name"[^>]*>two<\/td><td class="acts"><button data-open="[^"]*two.pdf"[^>]*>Open<\/button><button data-reveal="[^"]*facet_001_two"[^>]*>Folder<\/button><button class="danger" data-figdel="DLSCA_ASCAD"[^>]*>Delete<\/button><button data-run="draw-facet"[^>]*data-id="1"[^>]*>Draw<\/button><\/td>/);
+  assert.match(faceting, /<div class="figall"><label class="delall"><input type="checkbox" data-facall="MY_PROJECT"> Select all \(2\)<\/label><button data-facdrawall="MY_PROJECT"[^>]*>Draw all \(1 chosen\)<\/button><button class="danger" data-figdelall="MY_PROJECT" data-dirs="\[&quot;[^"]*facet_001_two&quot;\]"[^>]*>Delete all \(1 chosen\)<\/button><\/div>/);
+  assert.match(faceting, /<input type="checkbox" data-facpick="MY_PROJECT" data-id="1" checked> <span class="light green"><\/span><small>1<\/small>/);
+  assert.match(faceting, /<span class="light green"><\/span><small>1<\/small><\/label><\/td><td class="num">1<\/td><td class="name"[^>]*>two<\/td><td class="acts"><button data-open="[^"]*two.pdf"[^>]*>Open<\/button><button data-reveal="[^"]*facet_001_two"[^>]*>Folder<\/button><button class="danger" data-figdel="MY_PROJECT"[^>]*>Delete<\/button><button data-run="draw-facet"[^>]*data-id="1"[^>]*>Draw<\/button><\/td>/);
   // Graphs, the same order: drawn [Open][Folder][Delete][Draw], not drawn [Draw] alone
-  assert.match(html, /<td class="name"[^>]*>drawn<\/td><td class="acts"><button data-open="[^"]*a.pdf"[^>]*>Open<\/button><button data-reveal="[^"]*job_001_a"[^>]*>Folder<\/button><button class="danger" data-figdel="DLSCA_ASCAD"[^>]*>Delete<\/button><button data-run="draw"[^>]*data-id="1"[^>]*>Draw<\/button><\/td>/);
+  assert.match(html, /<td class="name"[^>]*>drawn<\/td><td class="acts"><button data-open="[^"]*a.pdf"[^>]*>Open<\/button><button data-reveal="[^"]*job_001_a"[^>]*>Folder<\/button><button class="danger" data-figdel="MY_PROJECT"[^>]*>Delete<\/button><button data-run="draw"[^>]*data-id="1"[^>]*>Draw<\/button><\/td>/);
   assert.match(html, /<td class="name"[^>]*>not drawn<\/td><td class="acts"><button data-run="draw"[^>]*data-id="2"[^>]*>Draw<\/button><\/td>/);
   assert.match(faceting, /<span class="light"><\/span><small><\/small><\/label><\/td><td class="num">2<\/td><td class="name"[^>]*>three<\/td><td class="acts"><button data-run="draw-facet"[^>]*data-id="2"[^>]*>Draw<\/button><\/td>/);
   // a job opened: inside it only OK, and only once one of its values is changed (Draw is on its line)
   assert.ok(!/<div class="buttons">[^<]*<button[^>]*data-run="draw"/.test(html));
-  assert.match(html, /data-key="rg:DLSCA_ASCAD:angle_ox"[^>]*open><summary[^>]*>Graph <small>no graph job lists this run<\/small>/);
+  assert.match(html, /data-key="rg:MY_PROJECT:birch_otter"[^>]*open><summary[^>]*>Graph <small>no graph job lists this run<\/small>/);
 
   // a run opened before its menu is read asks for it at once; a failed read shows why
   post({ type: 'state', busy: [], gpu: null, timezone: 'UTC', snapshots: {}, errors: [], menus: { rules, refs: {} }, projects: [{
-    name: 'DLSCA_ASCAD', env: 'dev', envSource: 'test', path: dir, configDir: dir, graphJobsDir: dir, session: null, runSession: null,
+    name: 'MY_PROJECT', env: 'dev', envSource: 'test', path: dir, configDir: dir, graphJobsDir: dir, session: null, runSession: null,
     runAttached: 0, modelIds: [], datasets: [], light: { color: 'grey', label: 'idle' }, run: null, eta: null,
-    tiles: { queued: [], running: [], done: [done('kite_pierce', null), done('angle_ox', { error: 'boom' })], failed: [] },
+    tiles: { queued: [], running: [], done: [done('amber_falcon', null), done('birch_otter', { error: 'boom' })], failed: [] },
     tests: [], housekeeping: { runs: [], total: 0, error: '', note: '', filters: {} }, queues: [], figures: [],
     configs: [{ file: 'graph_config.yaml', path: file }], errors: [], graphJobs: [] }] });
   const again = Object.values(regions).map(r => r.innerHTML).join('\n');
-  assert.match(again, /data-key="dr:DLSCA_ASCAD:kite_pierce" data-want="DLSCA_ASCAD" data-name="kite_pierce" open>[^]*?reading its metrics…/);
+  assert.match(again, /data-key="dr:MY_PROJECT:amber_falcon" data-want="MY_PROJECT" data-name="amber_falcon" open>[^]*?reading its metrics…/);
   assert.match(again, /its metrics could not be read: boom; close and open the run to read them again/);
-  assert.ok(post.sent.some(m => m.type === 'want-choices' && m.name === 'kite_pierce'));
+  assert.ok(post.sent.some(m => m.type === 'want-choices' && m.name === 'amber_falcon'));
   assert.match(html, /<optgroup label="cross_validation · validation">/);
-  assert.match(html, /data-gremove="DLSCA_ASCAD" data-name="kite_pierce"[^>]*>Delete from Graph Config/);       // in job 3
-  assert.match(html, /data-gexport="DLSCA_ASCAD" data-name="angle_ox"[^>]*>Export to Graph Config/);           // in none
+  assert.match(html, /data-gremove="MY_PROJECT" data-name="amber_falcon"[^>]*>Delete from Graph Config/);       // in job 3
+  assert.match(html, /data-gexport="MY_PROJECT" data-name="birch_otter"[^>]*>Export to Graph Config/);           // in none
   // forms: a known set is a menu
   assert.match(html, /<select class="val" data-op="set" data-path="\[&quot;jobs&quot;,0,&quot;type&quot;\]"[\s\S]*?<option value="model_explanation">/);
   assert.match(html, /<select class="val" data-op="set" data-path="\[&quot;jobs&quot;,0,&quot;enabled&quot;\]"[\s\S]*?<option value="true" selected>/);
@@ -163,13 +163,13 @@ test('the webview draws the metric row, the menus, Find Figure and the facet lay
   assert.match(html, /1 × 2: one row \(horizontal\)/);
   assert.match(html, /data-tablecell="0,1"[\s\S]*?<option value="2" selected/);
   // FIGURES: every row is [check box] (status light) then the rest, as in Housekeeping; any figure can be ticked
-  assert.match(html, /<td class="pick"><label[^>]*><input type="checkbox" data-figpick="DLSCA_ASCAD" data-id="1"> <span class="light green"><\/span><small><\/small><\/label><\/td><td class="num">1<\/td>/);
-  assert.match(html, /<td class="pick"><label[^>]*><input type="checkbox" data-figpick="DLSCA_ASCAD" data-id="2" checked> <span class="light"><\/span><small>1<\/small><\/label><\/td><td class="num">2<\/td>/);
+  assert.match(html, /<td class="pick"><label[^>]*><input type="checkbox" data-figpick="MY_PROJECT" data-id="1"> <span class="light green"><\/span><small><\/small><\/label><\/td><td class="num">1<\/td>/);
+  assert.match(html, /<td class="pick"><label[^>]*><input type="checkbox" data-figpick="MY_PROJECT" data-id="2" checked> <span class="light"><\/span><small>1<\/small><\/label><\/td><td class="num">2<\/td>/);
   // above the rows: Select all, Draw all (n chosen); Export to Facet takes only ticked figures that are drawn
-  assert.match(html, /<div class="figall"><label class="delall"><input type="checkbox" data-figall="DLSCA_ASCAD"> Select all \(2\)<\/label><button data-drawall="DLSCA_ASCAD" title="[^"]*">Draw all \(1 chosen\)<\/button><button class="danger" data-figdelall="DLSCA_ASCAD"[^>]*>Delete all \(0 chosen\)<\/button><\/div><table class="figures">/);
-  assert.match(html, /data-facetexport="DLSCA_ASCAD" disabled/);
+  assert.match(html, /<div class="figall"><label class="delall"><input type="checkbox" data-figall="MY_PROJECT"> Select all \(2\)<\/label><button data-drawall="MY_PROJECT" title="[^"]*">Draw all \(1 chosen\)<\/button><button class="danger" data-figdelall="MY_PROJECT"[^>]*>Delete all \(0 chosen\)<\/button><\/div><table class="figures">/);
+  assert.match(html, /data-facetexport="MY_PROJECT" disabled/);
   // beside Draw all: Delete all of the ticked figures that are drawn (figure 2 is ticked, not drawn: none)
-  assert.match(html, /Draw all \(1 chosen\)<\/button><button class="danger" data-figdelall="DLSCA_ASCAD" data-dirs="\[\]" disabled[^>]*>Delete all \(0 chosen\)<\/button><\/div>/);
+  assert.match(html, /Draw all \(1 chosen\)<\/button><button class="danger" data-figdelall="MY_PROJECT" data-dirs="\[\]" disabled[^>]*>Delete all \(0 chosen\)<\/button><\/div>/);
 });
 
 test('FIGURES: Delete all counts the ticked figures that are drawn and carries their folders', () => {
@@ -177,11 +177,11 @@ test('FIGURES: Delete all counts the ticked figures that are drawn and carries t
   const file = path.join(dir, 'graph_config.yaml');
   fs.writeFileSync(file, CONFIG);
   const tree = lastJson(execFileSync(E.python(), ['-m', 'services.visualization.vscode_monitor.yamledit', 'tree', file], PY)).tree;
-  const state = { open: { 'p:DLSCA_ASCAD': true, 'f:DLSCA_ASCAD': true }, group: {}, figsel: { DLSCA_ASCAD: ['1', '2'] } };
+  const state = { open: { 'p:MY_PROJECT': true, 'f:MY_PROJECT': true }, group: {}, figsel: { MY_PROJECT: ['1', '2'] } };
   const { regions, post } = render({ state, tree, file });
   const drawnDir = path.join(dir, 'job_001_a');
   post({ type: 'state', busy: [], gpu: null, timezone: 'UTC', snapshots: {}, errors: [], menus: { rules: {}, refs: {} }, projects: [{
-    name: 'DLSCA_ASCAD', env: 'dev', envSource: 'test', path: dir, configDir: dir, graphJobsDir: dir, session: null, runSession: null,
+    name: 'MY_PROJECT', env: 'dev', envSource: 'test', path: dir, configDir: dir, graphJobsDir: dir, session: null, runSession: null,
     runAttached: 0, modelIds: [], datasets: [], light: { color: 'grey', label: 'idle' }, run: null, eta: null,
     tiles: { queued: [], running: [], done: [], failed: [] },
     tests: [], housekeeping: { runs: [], total: 0, error: '', note: '', filters: {} }, queues: [], figures: [
@@ -190,7 +190,7 @@ test('FIGURES: Delete all counts the ticked figures that are drawn and carries t
     configs: [{ file: 'graph_config.yaml', path: file }], errors: [], graphJobs: [] }] });
   const html = Object.values(regions).map(r => r.innerHTML).join('\n');
   const dirs = JSON.stringify([drawnDir]).replace(/"/g, '&quot;');
-  assert.ok(html.includes(`Draw all (2 chosen)</button><button class="danger" data-figdelall="DLSCA_ASCAD" data-dirs="${dirs}" title=`));
+  assert.ok(html.includes(`Draw all (2 chosen)</button><button class="danger" data-figdelall="MY_PROJECT" data-dirs="${dirs}" title=`));
   assert.match(html, />Delete all \(1 chosen\)<\/button>/);
 });
 
@@ -199,56 +199,56 @@ test('Overlay Graph shows on a queue line only once every queue of its study is 
   const file = path.join(dir, 'graph_config.yaml');
   fs.writeFileSync(file, CONFIG);
   const tree = lastJson(execFileSync(E.python(), ['-m', 'services.visualization.vscode_monitor.yamledit', 'tree', file], PY)).tree;
-  const { regions, post } = render({ state: { open: { 'p:DLSCA_ASCAD': true, 'q:DLSCA_ASCAD': true } }, tree, file });
+  const { regions, post } = render({ state: { open: { 'p:MY_PROJECT': true, 'q:MY_PROJECT': true } }, tree, file });
   const q = (key, state, refs = []) => ({ key, state, done: 1, planned: 1, runs: 1, commands: 1, refs });
   post({ type: 'state', busy: [], gpu: null, timezone: 'UTC', snapshots: {}, errors: [], menus: { rules: {}, refs: {} }, projects: [{
-    name: 'DLSCA_ASCAD', env: 'dev', envSource: 'test', path: dir, configDir: dir, graphJobsDir: dir, session: null, runSession: null,
+    name: 'MY_PROJECT', env: 'dev', envSource: 'test', path: dir, configDir: dir, graphJobsDir: dir, session: null, runSession: null,
     runAttached: 0, modelIds: [], datasets: [], light: { color: 'grey', label: 'idle' }, run: null, eta: null,
     tiles: { queued: [], running: [], done: [], failed: [] },
     tests: [], housekeeping: { runs: [], total: 0, error: '', note: '', filters: {} }, figures: [],
-    queues: [q('fig10', 'not started'), q('fig10_optimizers', 'done'), q('fig14_cnnbest', 'done'), q('fig14_vgg16', 'not started'),
-      q('fig26', 'done', ['candle_flour', 'h26'])],
+    queues: [q('ixia', 'not started'), q('ixia_optimizers', 'done'), q('kalmia_cnnbest', 'done'), q('kalmia_vgg16', 'not started'),
+      q('peony', 'done', ['fern_magpie', 'h26'])],
     configs: [{ file: 'graph_config.yaml', path: file }], errors: [],
-    graphJobs: [{ id: 0, runs: ['candle_flour'] }, { id: 8, runs: ['candle_flour'], models: ['candle_flour'] }, { id: 9, runs: [], models: ['h26'] }] }] });
+    graphJobs: [{ id: 0, runs: ['fern_magpie'] }, { id: 8, runs: ['fern_magpie'], models: ['fern_magpie'] }, { id: 9, runs: [], models: ['h26'] }] }] });
   const html = Object.values(regions).map(r => r.innerHTML).join('\n');
   const studied = [...html.matchAll(/data-run="study"[^>]*data-key="([^"]+)"/g)].map(m => m[1]);
-  assert.deepEqual(studied, ['fig10_optimizers', 'fig26']);     // fig14 waits for fig14_vgg16; fig10 never ran
-  const fig26 = html.match(/<tr><td>fig26<\/td>[^]*?<\/tr>/)[0];
-  assert.match(fig26, /<td class="gids"[^>]*>graph #8, #9<\/td>/);                      // by name or hash; job 0 aside
-  assert.deepEqual([...fig26.matchAll(/<button[^>]*>([^<]+)</g)].map(m => m[1]), ['Overlay Graph', 'Rerun', 'Log']);
-  assert.match(html, /<tr><td>fig10<\/td>[^]*?<small>no graph<\/small>/);
+  assert.deepEqual(studied, ['ixia_optimizers', 'peony']);     // kalmia waits for kalmia_vgg16; ixia never ran
+  const peony = html.match(/<tr><td>peony<\/td>[^]*?<\/tr>/)[0];
+  assert.match(peony, /<td class="gids"[^>]*>graph #8, #9<\/td>/);                      // by name or hash; job 0 aside
+  assert.deepEqual([...peony.matchAll(/<button[^>]*>([^<]+)</g)].map(m => m[1]), ['Overlay Graph', 'Rerun', 'Log']);
+  assert.match(html, /<tr><td>ixia<\/td>[^]*?<small>no graph<\/small>/);
   const labels = [...html.matchAll(/data-run="queue"[^>]*data-key="([^"]+)"[^>]*>([^<]+)</g)].map(m => [m[1], m[2]]);
-  assert.deepEqual(labels, [['fig10', 'Start'], ['fig10_optimizers', 'Rerun'], ['fig14_cnnbest', 'Rerun'],
-    ['fig14_vgg16', 'Start'], ['fig26', 'Rerun']]);                // a done queue reruns; the others start
+  assert.deepEqual(labels, [['ixia', 'Start'], ['ixia_optimizers', 'Rerun'], ['kalmia_cnnbest', 'Rerun'],
+    ['kalmia_vgg16', 'Start'], ['peony', 'Rerun']]);                // a done queue reruns; the others start
 });
 
 test('experiment_queue.yaml: a line is the panel\'s words and four menus, with × and +; Add a Queue beside Open in editor', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-webview-'));
   const file = path.join(dir, 'experiment_queue.yaml');
-  fs.writeFileSync(file, 'fig26:\n  - make orchestrate ENV=dev PROJECT=DLSCA_ASCAD DATASET=ascad MODEL_ID=ASCAD_MLPbest\n' +
-    '  - make orchestrate ENV=dev PROJECT=DLSCA_ASCAD DATASET=odd MODEL_ID=ASCAD_MLPbest\n  - make test ENV=dev PROJECT=DLSCA_ASCAD\n');
+  fs.writeFileSync(file, 'peony:\n  - make orchestrate ENV=dev PROJECT=MY_PROJECT DATASET=ascad MODEL_ID=ASCAD_MLPbest\n' +
+    '  - make orchestrate ENV=dev PROJECT=MY_PROJECT DATASET=odd MODEL_ID=ASCAD_MLPbest\n  - make test ENV=dev PROJECT=MY_PROJECT\n');
   const tree = lastJson(execFileSync(E.python(), ['-m', 'services.visualization.vscode_monitor.yamledit', 'tree', file], PY)).tree;
   const k = p => `n:${file}:${JSON.stringify(p)}`;
-  const state = { open: { 'p:DLSCA_ASCAD': true, 'c:DLSCA_ASCAD': true, [`cf:${file}`]: true, [k(['fig26'])]: true } };
+  const state = { open: { 'p:MY_PROJECT': true, 'c:MY_PROJECT': true, [`cf:${file}`]: true, [k(['peony'])]: true } };
   const { regions, post } = render({ state, tree, file });
   post({ type: 'state', busy: [], gpu: null, timezone: 'UTC', snapshots: {}, errors: [], menus: { rules: {}, refs: {} }, projects: [{
-    name: 'DLSCA_ASCAD', env: 'dev', envSource: 'test', path: dir, configDir: dir, graphJobsDir: dir, session: null, runSession: null,
+    name: 'MY_PROJECT', env: 'dev', envSource: 'test', path: dir, configDir: dir, graphJobsDir: dir, session: null, runSession: null,
     runAttached: 0, modelIds: ['ASCAD_MLPbest', 'ASCAD_CNNbase'], datasets: ['ascad', 'ascad_desync100'], light: { color: 'grey', label: 'idle' },
     run: null, eta: null, tiles: { queued: [], running: [], done: [], failed: [] },
     tests: [], housekeeping: { runs: [], total: 0, error: '', note: '', filters: {} }, figures: [], facets: [], queues: [],
     configs: [{ file: 'experiment_queue.yaml', path: file }], errors: [], graphJobs: [] }] });
   const html = Object.values(regions).map(r => r.innerHTML).join('\n');
-  assert.match(html, /Open in editor<\/button><button data-addqueue="DLSCA_ASCAD" data-file="[^"]*experiment_queue.yaml" data-sha="[^"]+"[^>]*>Add a Queue<\/button>/);
-  assert.match(html, /<summary[^>]*>fig26 <small>3 CMD<\/small><span class="end"><button class="x" data-delentry="queue" data-name="fig26" data-path="\[&quot;fig26&quot;\]" title="delete queue fig26 and its 3 lines \(asks first\)">×<\/button><\/span><\/summary>/);   // the queue's line: key, its commands, × (asks first)
+  assert.match(html, /Open in editor<\/button><button data-addqueue="MY_PROJECT" data-file="[^"]*experiment_queue.yaml" data-sha="[^"]+"[^>]*>Add a Queue<\/button>/);
+  assert.match(html, /<summary[^>]*>peony <small>3 CMD<\/small><span class="end"><button class="x" data-delentry="queue" data-name="peony" data-path="\[&quot;peony&quot;\]" title="delete queue peony and its 3 lines \(asks first\)">×<\/button><\/span><\/summary>/);   // the queue's line: key, its commands, × (asks first)
   const lines = [...html.matchAll(/<div class="field qline[^"]*" data-path="([^"]+)">([^]*?)<\/div>/g)];
   assert.equal(lines.length, 2);                                             // `make test …` is not a queue line: a text box
   assert.match(lines[0][2], /^<span class="qfix">make orchestrate<\/span><span class="qkv">ENV=<select class="val" data-qvar="ENV">[^]*?<option value="dev" selected>dev<\/option>/);
-  assert.match(lines[0][2], /PROJECT=<select class="val" data-qvar="PROJECT">[^]*?<option value="DLSCA_ASCAD" selected>/);
+  assert.match(lines[0][2], /PROJECT=<select class="val" data-qvar="PROJECT">[^]*?<option value="MY_PROJECT" selected>/);
   assert.match(lines[0][2], /MODEL_ID=<select class="val" data-qvar="MODEL_ID">[^]*?<option value="ASCAD_MLPbest" selected>ASCAD_MLPbest<\/option><option value="ASCAD_CNNbase">/);
   assert.match(lines[0][2], /data-op="remove"[^>]*>×<\/button>$/);
   assert.match(lines[1][2], /DATASET=<select class="val bad" data-qvar="DATASET"><option value="">\(none\)<\/option><option value="odd" selected>odd \(not an option\)<\/option>/);
-  assert.match(html, /<input class="val" data-op="set" data-path="\[&quot;fig26&quot;,2\]" value="make test ENV=dev PROJECT=DLSCA_ASCAD"/);
-  assert.match(html, /data-qadd="1" data-path="\[&quot;fig26&quot;\]" data-value="make test ENV=dev PROJECT=DLSCA_ASCAD"[^>]*>\+<\/button>/);
+  assert.match(html, /<input class="val" data-op="set" data-path="\[&quot;peony&quot;,2\]" value="make test ENV=dev PROJECT=MY_PROJECT"/);
+  assert.match(html, /data-qadd="1" data-path="\[&quot;peony&quot;\]" data-value="make test ENV=dev PROJECT=MY_PROJECT"[^>]*>\+<\/button>/);
   // EXPERIMENT SETTINGS: the file's role on its summary line; QUEUES: the reminder on the button line
   assert.match(html, /<summary[^>]*>experiment_queue.yaml<small class="cfg-role">multiple one-off runs run collectively under a common ID<\/small><\/summary>/);
   assert.match(html, /<div class="buttons">[^]*?<small class="run-hint">Configure parameters correctly before starting the Run<\/small><\/div>/);
@@ -259,25 +259,25 @@ test('the run card: under its progress, its latest metrics, a line per metric wi
   const file = path.join(dir, 'graph_config.yaml');
   fs.writeFileSync(file, CONFIG);
   const tree = lastJson(execFileSync(E.python(), ['-m', 'services.visualization.vscode_monitor.yamledit', 'tree', file], PY)).tree;
-  const { regions, post } = render({ state: { open: { 'p:DLSCA_ASCAD': true }, group: { DLSCA_ASCAD: 'running' } }, tree, file });
+  const { regions, post } = render({ state: { open: { 'p:MY_PROJECT': true }, group: { MY_PROJECT: 'running' } }, tree, file });
   const value = (process, label, v, previous, direction, improved) => ({ process, label, value: v, previous, direction, improved });
-  const live = { run: 'kite_pierce', source: 'fold 3', epoch: 47, metrics: [
+  const live = { run: 'amber_falcon', source: 'fold 3', epoch: 47, metrics: [
     { name: 'mean_accuracy', values: [value('train', 'train', 0.0061, 0.0058, 'max', true),
       value('validation', 'validation (CV)', 0.0044, 0.0049, 'max', false)] },
     { name: 'mean_attack_rank_curve', values: [value('validation', 'validation (CV)', 12.3, 15, 'min', true)] },
     { name: 'CrossEntropyLoss', values: [value('train', 'train', 5.51, 5.53, 'min', true),
       value('validation', 'validation (CV)', 5.58, null, 'min', null)] }] };
   post({ type: 'state', busy: [], gpu: null, timezone: 'UTC', snapshots: {}, errors: [], menus: { rules: {}, refs: {} }, projects: [{
-    name: 'DLSCA_ASCAD', env: 'dev', envSource: 'test', path: dir, configDir: dir, graphJobsDir: dir, session: null, runSession: null,
-    runAttached: 0, modelIds: [], datasets: [], light: { color: 'green', label: 'running' }, run: { name: 'kite_pierce', hash: 'h1', model: 'ASCAD_CNNbest', dataset: 'ascad', phase: 'fold 3/10 · epoch 47/100', percent: 40, batches: [], alive: { alive: true, label: '' }, live }, eta: null,
-    tiles: { queued: [], running: [{ hash: 'h1', name: 'kite_pierce', model: 'ASCAD_CNNbest', env: 'dev', status: 'in_progress',
-      batches: ['fig14'], spark: '', last: 12.3, epochs: 47, alive: true }], done: [], failed: [] },
+    name: 'MY_PROJECT', env: 'dev', envSource: 'test', path: dir, configDir: dir, graphJobsDir: dir, session: null, runSession: null,
+    runAttached: 0, modelIds: [], datasets: [], light: { color: 'green', label: 'running' }, run: { name: 'amber_falcon', hash: 'h1', model: 'ASCAD_CNNbest', dataset: 'ascad', phase: 'fold 3/10 · epoch 47/100', percent: 40, batches: [], alive: { alive: true, label: '' }, live }, eta: null,
+    tiles: { queued: [], running: [{ hash: 'h1', name: 'amber_falcon', model: 'ASCAD_CNNbest', env: 'dev', status: 'in_progress',
+      batches: ['kalmia'], spark: '', last: 12.3, epochs: 47, alive: true }], done: [], failed: [] },
     tests: [], housekeeping: { runs: [], total: 0, error: '', note: '', filters: {} }, figures: [], facets: [], queues: [],
     configs: [], errors: [], graphJobs: [] }] });
   const html = Object.values(regions).map(r => r.innerHTML).join('\n');
   const block = html.match(/<div class="run">[^]*?(<div class="live">[^]*?<div class="live-legend">[^]*?<\/div><\/div>)<\/div>/);
   assert.ok(block, 'the live block sits in the run card, under its progress: visible without opening [Running]');
-  assert.ok(!/<li>[^<]*<span class="dot[^]*?kite_pierce[^]*?<div class="live">/.test(html.split('<div class="run">')[0]),
+  assert.ok(!/<li>[^<]*<span class="dot[^]*?amber_falcon[^]*?<div class="live">/.test(html.split('<div class="run">')[0]),
     'the [Running] list no longer repeats it');
   // the head row: the fold and epoch over the names, each process over its values; the cells hold the values alone
   assert.match(block[1], /^<div class="live"><table class="live-rows"><tr class="live-cols"><th>fold 3 · epoch 47<\/th><th class="live-col">train<\/th><th class="live-col">validation \(CV\)<\/th><\/tr>/);
@@ -295,10 +295,10 @@ test('the run card while the test attacks: the orange attack bar in the epoch\'s
   const file = path.join(dir, 'graph_config.yaml');
   fs.writeFileSync(file, CONFIG);
   const tree = lastJson(execFileSync(E.python(), ['-m', 'services.visualization.vscode_monitor.yamledit', 'tree', file], PY)).tree;
-  const { regions, post } = render({ state: { open: { 'p:DLSCA_ASCAD': true }, group: { DLSCA_ASCAD: 'running' } }, tree, file });
+  const { regions, post } = render({ state: { open: { 'p:MY_PROJECT': true }, group: { MY_PROJECT: 'running' } }, tree, file });
   const value = (process, label, v, previous, direction, improved) => ({ process, label, value: v, previous, direction, improved });
   const now = (v, note) => ({ process: 'test', label: 'test', value: v, previous: null, direction: 'min', improved: null, live: true, note });
-  const live = { run: 'kite_pierce', source: null, epoch: 20, attack: { attack: 37, attacks: 100, running: true },
+  const live = { run: 'amber_falcon', source: null, epoch: 20, attack: { attack: 37, attacks: 100, running: true },
     key_recovery: { source: 'validation, epoch 20', recovered: false, true_key_rank: 107, top_guess: '0xFB', ge: 107, sr1: 0 },
     metrics: [
       { name: 'mean_attack_rank_curve', values: [value('validation', 'validation', 107, 110, 'min', true), now(61.24, null)] },
@@ -306,10 +306,10 @@ test('the run card while the test attacks: the orange attack bar in the epoch\'s
       { name: 'per_attack_traces_to_ge_1', values: [now(342, '30 of 37 reached')] },
       { name: 'mean_accuracy', values: [value('train', 'train', 0.0412, 0.04, 'max', true), value('validation', 'validation', 0.0038, 0.004, 'max', false)] }] };
   post({ type: 'state', busy: [], gpu: null, timezone: 'UTC', snapshots: {}, errors: [], menus: { rules: {}, refs: {} }, projects: [{
-    name: 'DLSCA_ASCAD', env: 'dev', envSource: 'test', path: dir, configDir: dir, graphJobsDir: dir, session: null, runSession: null,
-    runAttached: 0, modelIds: [], datasets: [], light: { color: 'green', label: 'running' }, run: { name: 'kite_pierce', hash: 'h1', model: 'ASCAD_CNNbest', dataset: 'ascad', phase: 'test', percent: 40, batches: [], alive: { alive: true, label: '' }, live, attack: { attack: 37, attacks: 100, running: true } }, eta: null,
-    tiles: { queued: [], running: [{ hash: 'h1', name: 'kite_pierce', model: 'ASCAD_CNNbest', env: 'dev', status: 'in_progress',
-      batches: ['fig14'], spark: '', last: 12.3, epochs: 47, alive: true }], done: [], failed: [] },
+    name: 'MY_PROJECT', env: 'dev', envSource: 'test', path: dir, configDir: dir, graphJobsDir: dir, session: null, runSession: null,
+    runAttached: 0, modelIds: [], datasets: [], light: { color: 'green', label: 'running' }, run: { name: 'amber_falcon', hash: 'h1', model: 'ASCAD_CNNbest', dataset: 'ascad', phase: 'test', percent: 40, batches: [], alive: { alive: true, label: '' }, live, attack: { attack: 37, attacks: 100, running: true } }, eta: null,
+    tiles: { queued: [], running: [{ hash: 'h1', name: 'amber_falcon', model: 'ASCAD_CNNbest', env: 'dev', status: 'in_progress',
+      batches: ['kalmia'], spark: '', last: 12.3, epochs: 47, alive: true }], done: [], failed: [] },
     tests: [], housekeeping: { runs: [], total: 0, error: '', note: '', filters: {} }, figures: [], facets: [], queues: [],
     configs: [], errors: [], graphJobs: [] }] });
   const html = Object.values(regions).map(r => r.innerHTML).join('\n');
@@ -331,25 +331,33 @@ test('the run card is listed under [Running] in the run\'s place, and leaves whe
   fs.writeFileSync(file, CONFIG);
   const tree = lastJson(execFileSync(E.python(), ['-m', 'services.visualization.vscode_monitor.yamledit', 'tree', file], PY)).tree;
   const project = (run, tiles) => ({
-    name: 'ZvW', env: 'dev', envSource: 'test', path: dir, configDir: dir, graphJobsDir: dir, session: null, runSession: null,
+    name: 'MY_PROJECT', env: 'dev', envSource: 'test', path: dir, configDir: dir, graphJobsDir: dir, session: null, runSession: null,
     runAttached: 0, modelIds: [], datasets: [], light: { color: 'green', label: 'running' }, run, eta: null, tiles,
     tests: [], housekeeping: { runs: [], total: 0, error: '', note: '', filters: {} }, figures: [], facets: [], queues: [],
     configs: [], errors: [], graphJobs: [] });
-  const tile = { hash: 'h1', name: 'oatmeal_nanimo', model: 'Zaid_DPAv4', env: 'dev', status: 'DONE', batches: ['z_fig6_dpav4'],
+  const tile = { hash: 'h1', name: 'quill_tapir', model: 'Zaid_DPAv4', env: 'dev', status: 'DONE', batches: ['z_freesia_dpav4'],
                  spark: '', last: 1, epochs: 50, alive: true };
-  const run = { name: 'oatmeal_nanimo', hash: 'h1', model: 'Zaid_DPAv4', dataset: 'dpav4_fs01', phase: 'test', percent: 98,
+  const run = { name: 'quill_tapir', hash: 'h1', model: 'Zaid_DPAv4', dataset: 'dpav4_fs01', phase: 'test', percent: 98,
                 batches: [], alive: { alive: true, label: '' }, attack: { attack: 37, attacks: 100, running: true } };
   const show = (group, p) => {
-    const { regions, post } = render({ state: { open: { 'p:ZvW': true }, group: { ZvW: group } }, tree, file });
+    const { regions, post } = render({ state: { open: { 'p:MY_PROJECT': true }, group: { MY_PROJECT: group } }, tree, file });
     post({ type: 'state', busy: [], gpu: null, timezone: 'UTC', snapshots: {}, errors: [], menus: { rules: {}, refs: {} }, projects: [p] });
     return Object.values(regions).map(r => r.innerHTML).join('\n');
   };
   // running (its test under way): the whole card in the [Running] list, with the run's own buttons
   let html = show('running', project(run, { queued: [], running: [tile], done: [], failed: [] }));
-  assert.match(html, /<ul class="runs"><li class="run-card"><div class="run"><div class="run-head">[^]*?oatmeal_nanimo[^]*?Terminate Run[^]*?Container log/);
+  assert.match(html, /<ul class="runs"><li class="run-card"><div class="run"><div class="run-head">[^]*?quill_tapir[^]*?Terminate Run[^]*?Container log/);
   assert.match(html, /<span class="bar-label">test<\/span><span class="live-attack-bar running">/);
   assert.doesNotMatch(show('', project(run, { queued: [], running: [tile], done: [], failed: [] })), /class="run"/);   // only under [Running]
-  // the run moved to [Done] (its beat ended): no card anywhere
+  // the tmux button: Attach, Detach once attached; with no session, Detach while Attach's container log terminal is open
+  const button = extra => show('running', { ...project(run, { queued: [], running: [tile], done: [], failed: [] }), ...extra });
+  assert.match(button({}), />Attach</);
+  assert.doesNotMatch(button({}), />Detach</);
+  assert.match(button({ runViewing: true }), />Detach</);
+  assert.doesNotMatch(button({ runViewing: true }), />Attach</);
+  assert.match(button({ runSession: 'tf-x', runAttached: 1 }), />Detach</);
+  assert.match(button({ runSession: 'tf-x', runAttached: 0 }), />Attach</);
+  assert.match(button({ runSession: 'tf-x', runAttached: 0, runViewing: true }), />Attach</);   // a session: its tmux state decides
   const after = project(null, { queued: [], running: [], done: [{ ...tile, ranks: null, choices: [] }], failed: [] });
   assert.doesNotMatch(show('running', after), /class="run"|run-card/);
   assert.doesNotMatch(show('done', after), /class="run"|run-card/);
@@ -361,11 +369,11 @@ test('the ETA row is drawn for every running project, with the reason it cannot 
   fs.writeFileSync(file, CONFIG);
   const tree = lastJson(execFileSync(E.python(), ['-m', 'services.visualization.vscode_monitor.yamledit', 'tree', file], PY)).tree;
   const rules = lastJson(execFileSync(E.python(), ['-m', 'services.visualization.vscode_monitor.choices', 'static'], PY)).rules;
-  const { regions, post } = render({ state: { open: { 'p:ZvW': true }, group: { ZvW: 'running' } }, tree, file });   // the card: under [Running]
+  const { regions, post } = render({ state: { open: { 'p:MY_PROJECT': true }, group: { MY_PROJECT: 'running' } }, tree, file });   // the card: under [Running]
   const project = eta => ({
-    name: 'ZvW', env: 'dev', envSource: 'test', path: dir, configDir: dir, graphJobsDir: dir, session: null, runSession: null,
+    name: 'MY_PROJECT', env: 'dev', envSource: 'test', path: dir, configDir: dir, graphJobsDir: dir, session: null, runSession: null,
     runAttached: 0, modelIds: [], datasets: [], light: { color: 'green', label: 'running' },
-    run: { name: 'snooker_scrunchie', model: 'Zaid_ASCAD_N100', dataset: 'ascad_n100_none', hash: '533a1b85', percent: 1, phase: 'train',
+    run: { name: 'rowan_dingo', model: 'Zaid_ASCAD_N100', dataset: 'ascad_n100_none', hash: '533a1b85', percent: 1, phase: 'train',
            batches: ['s3_ascad_n100_zaid'], trial: 1, trials: 3, queue: 's3_ascad_n100_zaid', alive: true },
     eta, tiles: { queued: [], running: [], done: [], failed: [] }, tests: [], housekeeping: { runs: [], total: 0, error: '', note: '', filters: {} },
     queues: [{ key: 's3_ascad_n100_zaid', state: 'running', done: 0, planned: 6, runs: 6, commands: 2, env: 'dev' }], figures: [], facets: [], configs: [], errors: [], graphJobs: [],
@@ -406,39 +414,39 @@ test('[Done] and [Failed] have a filter (a queue or a model) and a sort (ranks, 
   const run = (hash, name, model, queue, started, ranks) => ({ hash, name, model, env: 'dev', status: 'DONE', queue, batches: [queue],
     trial: 1, trials: 10, spark: '', last: 1, ranks, choices: null, started });
   const rk = (val, same, test) => ({ val: { rank: val, traces: 1000 }, same: same == null ? null : { rank: same, traces: 1000 }, test: { rank: test, traces: 9000 } });
-  const done = [run('h1', 'pecan_highlight', 'NoConv1_DPAv4', 'w_fig1_dpav4', '2026-10-25T18:00:00+08:00', rk(1, 1, 1)),
-    run('h2', 'tusks_ointment', 'NoConv1_ASCAD_N50', 'w_fig2_ascad_n50', '2026-10-25T17:00:00+08:00', rk(30, null, 12)),
-    run('h3', 'gumdrop_oboe', 'Zaid_ASCAD_N50', 'w_fig2_ascad_n50', '2026-10-25T19:00:00+08:00', rk(5, 7, 3))];
-  const failed = [{ ...run('f1', 'zebra_one', 'Zaid_AES_HD', 'w_fig1_aes_hd', '2026-10-25T12:00:00+08:00', null), status: 'FAILED' },
-    { ...run('f2', 'apple_two', 'Zaid_AES_RD', 'w_fig2_aes_rd', '2026-10-25T13:00:00+08:00', null), status: 'FAILED' }];
+  const done = [run('h1', 'kelp_finch', 'NoConv1_DPAv4', 'w_aster_dpav4', '2026-10-25T18:00:00+08:00', rk(1, 1, 1)),
+    run('h2', 'thorn_wren', 'NoConv1_ASCAD_N50', 'w_bluet_ascad_n50', '2026-10-25T17:00:00+08:00', rk(30, null, 12)),
+    run('h3', 'gale_stoat', 'Zaid_ASCAD_N50', 'w_bluet_ascad_n50', '2026-10-25T19:00:00+08:00', rk(5, 7, 3))];
+  const failed = [{ ...run('f1', 'zebra_one', 'Zaid_AES_HD', 'w_aster_aes_hd', '2026-10-25T12:00:00+08:00', null), status: 'FAILED' },
+    { ...run('f2', 'apple_two', 'Zaid_AES_RD', 'w_bluet_aes_rd', '2026-10-25T13:00:00+08:00', null), status: 'FAILED' }];
   const project = {
-    name: 'ZvW', env: 'dev', envSource: 'test', path: '/x', configDir: '/x', graphJobsDir: '/x', session: null, runSession: null,
+    name: 'MY_PROJECT', env: 'dev', envSource: 'test', path: '/x', configDir: '/x', graphJobsDir: '/x', session: null, runSession: null,
     runAttached: 0, modelIds: [], datasets: [], light: { color: 'grey', label: 'done' }, run: null, eta: null,
     tiles: { queued: [], running: [], failed, done },
     tests: [], housekeeping: { runs: [], total: 0, error: '', note: '', filters: {} }, figures: [], facets: [], queues: [], configs: [], errors: [], graphJobs: [] };
   const draw = (group, extra) => {
-    const { regions, post } = render({ state: { open: { 'p:ZvW': true }, group: { ZvW: group }, ...extra }, tree: null, file: '' });
+    const { regions, post } = render({ state: { open: { 'p:MY_PROJECT': true }, group: { MY_PROJECT: group }, ...extra }, tree: null, file: '' });
     post({ type: 'state', busy: [], gpu: null, timezone: 'UTC', snapshots: {}, errors: [], menus: { rules: {}, refs: {} }, projects: [project] });
     return Object.values(regions).map(r => r.innerHTML).join('\n');
   };
   const order = html => [...html.matchAll(/data-hash="(\w+)"/g)].map(m => m[1]).filter((h, k, a) => a.indexOf(h) === k);
   let html = draw('done');                                             // every run, oldest first (created, ascending)
-  assert.match(html, /<div class="done-bar"><span class="list-tools"><label class="done-find"[^>]*><svg class="filter-icon"[^]*?<select data-listpick="done" data-project="ZvW"><option value="" selected>all runs \(3\)<\/option>/);
-  assert.match(html, /<optgroup label="queue"><option value="queue:w_fig1_dpav4">w_fig1_dpav4 \(1\)<\/option><option value="queue:w_fig2_ascad_n50">w_fig2_ascad_n50 \(2\)<\/option><\/optgroup>/);
-  assert.match(html, /<select data-listsort="done" data-project="ZvW"><option value="val">validation, all N_val traces<\/option><option value="same">test, first N_val traces<\/option><option value="budget">test, budget N_test traces<\/option><option value="test">test, all N_test traces<\/option><option value="name">alphabet<\/option><option value="created" selected>created<\/option><\/select><select data-listdir="done" data-project="ZvW"><option value="asc" selected>ascending<\/option><option value="desc">descending<\/option><\/select>/);
+  assert.match(html, /<div class="done-bar"><span class="list-tools"><label class="done-find"[^>]*><svg class="filter-icon"[^]*?<select data-listpick="done" data-project="MY_PROJECT"><option value="" selected>all runs \(3\)<\/option>/);
+  assert.match(html, /<optgroup label="queue"><option value="queue:w_aster_dpav4">w_aster_dpav4 \(1\)<\/option><option value="queue:w_bluet_ascad_n50">w_bluet_ascad_n50 \(2\)<\/option><\/optgroup>/);
+  assert.match(html, /<select data-listsort="done" data-project="MY_PROJECT"><option value="val">validation, all N_val traces<\/option><option value="same">test, first N_val traces<\/option><option value="budget">test, budget N_test traces<\/option><option value="test">test, all N_test traces<\/option><option value="name">alphabet<\/option><option value="created" selected>created<\/option><\/select><select data-listdir="done" data-project="MY_PROJECT"><option value="asc" selected>ascending<\/option><option value="desc">descending<\/option><\/select>/);
   assert.deepEqual(order(html), ['h2', 'h1', 'h3']);
-  assert.deepEqual(order(draw('done', { listSort: { 'done:ZvW': { key: 'val', dir: 'asc' } } })), ['h1', 'h3', 'h2']);
-  assert.deepEqual(order(draw('done', { listSort: { 'done:ZvW': { key: 'same', dir: 'desc' } } })), ['h3', 'h1', 'h2']);   // none last
-  assert.deepEqual(order(draw('done', { listSort: { 'done:ZvW': { key: 'name', dir: 'desc' } } })), ['h2', 'h1', 'h3']);
-  html = draw('done', { listPick: { 'done:ZvW': 'queue:w_fig2_ascad_n50' }, listSort: { 'done:ZvW': { key: 'test', dir: 'asc' } } });
+  assert.deepEqual(order(draw('done', { listSort: { 'done:MY_PROJECT': { key: 'val', dir: 'asc' } } })), ['h1', 'h3', 'h2']);
+  assert.deepEqual(order(draw('done', { listSort: { 'done:MY_PROJECT': { key: 'same', dir: 'desc' } } })), ['h3', 'h1', 'h2']);   // none last
+  assert.deepEqual(order(draw('done', { listSort: { 'done:MY_PROJECT': { key: 'name', dir: 'desc' } } })), ['h2', 'h1', 'h3']);
+  html = draw('done', { listPick: { 'done:MY_PROJECT': 'queue:w_bluet_ascad_n50' }, listSort: { 'done:MY_PROJECT': { key: 'test', dir: 'asc' } } });
   assert.match(html, /<small class="done-count">2 of 3<\/small>/);
   assert.deepEqual(order(html), ['h3', 'h2']);
   // [Failed]: the same tools, its sort by alphabet or created only (no test ranks); no ranks' key
-  html = draw('failed', { listSort: { 'failed:ZvW': { key: 'name', dir: 'asc' } } });
-  assert.match(html, /<select data-listsort="failed" data-project="ZvW"><option value="name" selected>alphabet<\/option><option value="created">created<\/option><\/select>/);
+  html = draw('failed', { listSort: { 'failed:MY_PROJECT': { key: 'name', dir: 'asc' } } });
+  assert.match(html, /<select data-listsort="failed" data-project="MY_PROJECT"><option value="name" selected>alphabet<\/option><option value="created">created<\/option><\/select>/);
   assert.doesNotMatch(html, /rank-legend/);
   assert.deepEqual(order(html), ['f2', 'f1']);
-  assert.equal(order(draw('failed', { listPick: { 'failed:ZvW': 'model:Zaid_AES_HD' } })).join(), 'f1');
+  assert.equal(order(draw('failed', { listPick: { 'failed:MY_PROJECT': 'model:Zaid_AES_HD' } })).join(), 'f1');
 });
 
 test('a Done run and a TESTS model carry a Budget box: [Test] and their data entry\'s attack_trace_budget', () => {
@@ -448,12 +456,12 @@ test('a Done run and a TESTS model carry a Budget box: [Test] and their data ent
   const file = path.join(dir, 'params.yaml');
   fs.writeFileSync(file, 'data:\n  - name: ascad\n    attack_trace_budget: 250\n  - name: other\n    type: DPAv4\n');
   const tree = lastJson(execFileSync(E.python(), ['-m', 'services.visualization.vscode_monitor.yamledit', 'tree', file], PY)).tree;
-  const state = { open: { 'p:ZvW': true, 't:ZvW': true }, group: { ZvW: 'done' } };
+  const state = { open: { 'p:MY_PROJECT': true, 't:MY_PROJECT': true }, group: { MY_PROJECT: 'done' } };
   const { regions, post, appListeners } = render({ state, tree, file });
   const run = { hash: 'h1', name: 'kite', model: 'M', env: 'dev', status: 'DONE', batches: [], spark: '', last: null, ranks: null,
                 choices: null, dataset: 'ascad' };
   const stateMsg = { type: 'state', busy: [], gpu: null, timezone: 'UTC', snapshots: {}, errors: [], menus: { rules: {}, refs: {} }, projects: [{
-    name: 'ZvW', env: 'dev', envSource: 'test', path: dir, configDir: dir, graphJobsDir: dir, session: null, runSession: null,
+    name: 'MY_PROJECT', env: 'dev', envSource: 'test', path: dir, configDir: dir, graphJobsDir: dir, session: null, runSession: null,
     runAttached: 0, modelIds: [], datasets: [], light: { color: 'grey', label: 'idle' }, run: null, eta: null,
     tiles: { queued: [], running: [], done: [run], failed: [] },
     tests: [{ hash: 'h2', name: 'pierce', model: 'M', env: 'dev', recorded: 'DONE', tests: [], ranks: null, dataset: 'other' }],
@@ -463,8 +471,8 @@ test('a Done run and a TESTS model carry a Budget box: [Test] and their data ent
   const html = Object.values(regions).map(r => r.innerHTML).join('\n');
   const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   // the Done run: data entry ascad, its budget 250 in the box, a set of data[0].attack_trace_budget
-  assert.match(html, new RegExp(`<span class="budget-form form" data-size="Retest Budget" data-file="${esc(file)}" data-project="ZvW" data-sha="s">` +
-    '<button data-run="test-run" data-project="ZvW" data-key="h1" data-kind="budget" title="[^"]*250 traces[^"]*">Test</button>' +
+  assert.match(html, new RegExp(`<span class="budget-form form" data-size="Retest Budget" data-file="${esc(file)}" data-project="MY_PROJECT" data-sha="s">` +
+    '<button data-run="test-run" data-project="MY_PROJECT" data-key="h1" data-kind="budget" title="[^"]*250 traces[^"]*">Test</button>' +
     '<input class="val budget" data-budget="1" data-op="set" data-path="\\[&quot;data&quot;,0,&quot;attack_trace_budget&quot;\\]" value="250" placeholder="Budget" size="1"'));
   // the TESTS model: data entry other has no attack_trace_budget: an empty box (the placeholder shows), a put of the key
   assert.match(html, new RegExp('<span class="budget-form form" data-size="Test Budget"[^>]*><button data-run="external-test"[^>]*data-key="h2" data-kind="budget"[^>]*>Test</button>' +
@@ -474,7 +482,7 @@ test('a Done run and a TESTS model carry a Budget box: [Test] and their data ent
 
   // typing 400 stages it at once (owner 2026-10-28: no click or Enter needed); the redraw shows the box changed, its
   // Test off until OK, and the bar: OK, Cancel, Reset
-  const form = { dataset: { file, sha: 's', project: 'ZvW' }, querySelector: () => null };
+  const form = { dataset: { file, sha: 's', project: 'MY_PROJECT' }, querySelector: () => null };
   const box = { classList: { toggle: () => {} }, value: '400', closest: () => form,
                 dataset: { budget: '1', op: 'set', path: JSON.stringify(['data', 0, 'attack_trace_budget']) } };
   appListeners.input({ target: box });

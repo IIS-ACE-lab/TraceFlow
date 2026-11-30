@@ -6,7 +6,6 @@ Service-level configuration: `master.yaml` (which projects exist and how their c
 config/
 ├── __init__.py            # package marker (empty)
 ├── master.yaml            # projects, params/env/extra configs, auto_search, visualization, distributed
-├── pipeline_config.yaml   # ci_cd stages (build/test/deploy) and ci_cd log dir
 ├── architectures/         # reference model YAMLs (copy into params.yaml model:)
 ├── blueprint/             # templates for projects/<P>/config/*.yaml
 └── README.md              # this file
@@ -31,8 +30,6 @@ default_project            # Makefile default for PROJECT
 Annotated reference of every `params.yaml` key: `blueprint/params.yaml`.
 
 ## Used by
-- `master.yaml`: `utils/config_loader.py`, root `Makefile` (`default_project`, auto_mlops flag, graph_manager), `scripts/orchestrator_auto_mlops.sh`, `scripts/orchestrator.sh`, `scripts/orchestrator_rerun.sh`, `src/core/{cli,orchestrator,graph_manager,monitor}.py`, `src/sca/{train,test}.py`, `utils/{cli_helpers,logger}.py`, `services/mlops`, `services/graph_manager/graph_manager.py`, `services/visualization/utils/*`, `deployment/docker/docker-compose.yaml` (`SCC_MASTER_YAML`).
-- `pipeline_config.yaml`: `ci_cd/pipeline_utils.py`, `scripts/run_cicd.sh`.
+- `master.yaml`: `utils/config_loader.py`, root `Makefile` (`default_project`, auto_mlops flag, graph_manager), `scripts/orchestrator_auto_mlops.sh`, `scripts/orchestrator.sh`, `scripts/orchestrator_rerun.sh`, `src/core/{cli,orchestrator,graph_manager,monitor}.py`, `src/sca/{train,test}.py`, `utils/{cli_helpers,logger}.py`, `services/mlops`, `services/graph_manager/graph_manager.py`, `services/visualization/utils/*`, the root `Makefile` `run-stack` (`SCC_MASTER_YAML` in the container).
 
 ## TODOs
-- `pipeline_config.yaml:27` — `trigger_mode` options ui/cli.

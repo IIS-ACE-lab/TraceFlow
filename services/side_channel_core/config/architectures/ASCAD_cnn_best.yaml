@@ -1,0 +1,80 @@
+# services/side_channel_core/config/architectures/cnn_best.yaml
+
+model:
+  # VGG-style 1D CNN on traces of length 700,
+  # 5 conv blocks, then FC: 4096 → 4096 → 256
+  layers:
+    # Block 1: 1→64 channels, kernel 11, pad=5, then avg‐pool×2
+    - Conv1d:
+        in_channels: 1
+        out_channels: 64
+        kernel_size: 11
+        padding: 5
+        activation: relu
+    - Pooling:
+        type: avg
+        dim: 1
+        kernel_size: 2
+
+    # Block 2: 64→128
+    - Conv1d:
+        in_channels: 64
+        out_channels: 128
+        kernel_size: 11
+        padding: 5
+        activation: relu
+    - Pooling:
+        type: avg
+        dim: 1
+        kernel_size: 2
+
+    # Block 3: 128→256
+    - Conv1d:
+        in_channels: 128
+        out_channels: 256
+        kernel_size: 11
+        padding: 5
+        activation: relu
+    - Pooling:
+        type: avg
+        dim: 1
+        kernel_size: 2
+
+    # Block 4: 256→512
+    - Conv1d:
+        in_channels: 256
+        out_channels: 512
+        kernel_size: 11
+        padding: 5
+        activation: relu
+    - Pooling:
+        type: avg
+        dim: 1
+        kernel_size: 2
+
+    # Block 5: 512→512
+    - Conv1d:
+        in_channels: 512
+        out_channels: 512
+        kernel_size: 11
+        padding: 5
+        activation: relu
+    - Pooling:
+        type: avg
+        dim: 1
+        kernel_size: 2
+
+    # Flatten and fully-connected
+    - Flatten: {}
+    - Linear:
+        in_features: 512 *  (700 // 32)   # 700-length trace, /2^5 pools = 700//32
+        out_features: 4096
+        activation: relu
+    - Linear:
+        in_features: 4096
+        out_features: 4096
+        activation: relu
+    - Linear:
+        in_features: 4096
+        out_features: 256
+        activation: softmax

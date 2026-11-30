@@ -1,5 +1,5 @@
 # services/side_channel_core/infra
-Host environment installer, Python dependency lists and machine-local secrets. `environment/setup_sca_env.sh` creates the host `sca` conda environment (Python 3.12, PyTorch 2.9.1 from the CUDA 12.8 index, the pins of `environment/requirements.txt`) used by the Makefile, orchestration helpers, graph manager and model judge; training itself runs in containers, whose image installs the same `requirements.txt` on Ubuntu 24.04's Python 3.12. `scripts/setup.sh` is the entry point that calls it.
+Host environment installer, Python dependency lists and machine-local secrets. `environment/setup_sca_env.sh` creates the host `sca` conda environment (Python 3.12, PyTorch 2.9.1 from the CUDA 12.8 index, the pins of `environment/requirements.txt`, then TraceFlow itself with `pip install .`: the `traceflow` command) used by the Makefile, orchestration helpers, graph manager and model judge; training itself runs in containers, whose image installs the same `requirements.txt` on Ubuntu 24.04's Python 3.12. `scripts/setup.sh` is the entry point that calls it.
 
 ## Contents
 ```text
@@ -11,16 +11,12 @@ infra/
 │   ├── system_conda.txt      # conda package names of the old Python 3.10 env; not used by scripts
 │   ├── environment_dev.yaml  # output of setup_sca_env.sh (conda env export), when it has run
 │   └── pip_freeze_dev.txt    # output of setup_sca_env.sh (pip freeze), when it has run
-├── secrets_this_machine/     # WireGuard key pair of this host (names only, see its README)
-├── secrets_other_machine/    # peer-host secrets (currently empty)
-├── .empty/                   # empty placeholder directory
 └── README.md                 # this file
 ```
 
 ## Used by
 - `scripts/setup.sh` (`exec bash infra/environment/setup_sca_env.sh "$@"`; also `chmod +x infra/environment/*.sh`).
 - `environment/requirements.txt`: `deployment/docker/Dockerfile`, `environment/setup_sca_env.sh`, `environment/requirements.yaml`.
-- `secrets_*`: no code references them; WireGuard setup is described in `deployment/docker/README.md`.
 
 ## TODOs
 None.
@@ -32,8 +28,9 @@ None.
 bash services/side_channel_core/scripts/setup.sh [--sys-deps]
 # or the installer itself
 bash services/side_channel_core/infra/environment/setup_sca_env.sh [--sys-deps]
-# or the conda file
+# or the conda file, then TraceFlow itself (the traceflow command) in the clone
 conda env create -f services/side_channel_core/infra/environment/requirements.yaml
+conda activate sca && pip install . --no-deps
 ```
 
 PyTorch is not in `requirements.txt`: its CUDA 12.8 wheels

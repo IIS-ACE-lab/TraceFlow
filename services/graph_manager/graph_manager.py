@@ -7,7 +7,7 @@ Reads graph jobs from:
     cfg["graph"]["jobs"]
 
 Make:
-    make ENV=dev PROJECT=DLSCA_ASCAD GRAPH_ID=1 graph
+    make ENV=dev PROJECT=<PROJECT> GRAPH_ID=1 graph
 
 Design:
 - No separate cli.py
@@ -57,6 +57,7 @@ from services.graph_manager.faceting import PANEL_SUFFIXES, _stem, get_facet_by_
 from services.graph_manager.sources import facet_sources, job_sources, write_sources
 from services.side_channel_core.utils.seal import recording
 from services.graph_manager.graph_job_validator import (
+    array_epoch_of,
     get_graph_job_by_id,
     normalize_process_name,
     resolve_model_refs,
@@ -299,8 +300,13 @@ class GraphManager:
     def env(self) -> str:
         return str(os.environ.get("ENV", self.cfg.get("env", "dev")))
 
+    def _cfg_of(self, model: str) -> Mapping[str, Any]:
+        """The project config of a run: its job's models_from project (bind_models), else this project's."""
+        return getattr(self, "_run_cfg", {}).get(str(model), self.cfg)
+
     def model_root(self, model: str) -> Path:
-        return self.project_root() / "artifacts" / self.env() / "generated_models" / str(model)
+        root = Path(self._cfg_of(model)["project"]["root"]).resolve()
+        return root / "artifacts" / self.env() / "generated_models" / str(model)
 
     def available_models(self) -> list[str]:
         root = self.project_root() / "artifacts" / self.env() / "generated_models"
@@ -313,7 +319,7 @@ class GraphManager:
         GraphManager must not crash if a model has no metrics directory;
         missing metrics are reported by metric_loader.py.
         """
-        cfg = {**self.cfg, "model_name": model}
+        cfg = {**self._cfg_of(model), "model_name": model}
 
         try:
             return Path(get_metrics_dir(cfg))
@@ -427,15 +433,30 @@ class GraphManager:
 
         The returned job lists the model names, so series, legends and output
         paths use names; a legend label written for a hash moves to its name.
+        A run under models_from binds through its own project's registries and
+        is read from there (self._run_cfg).
         """
-        root = self.project_root()
-        bound = resolve_model_refs(
-            list(job.get("models") or []),
-            registry=load_registry(root, heal=False),
-            name_map=_load_mapping(root),
-            env=self.env(),
-            job_id=job.get("id"),
-        )
+        refs = list(job.get("models") or [])
+        project_of = {ref: project for project, runs in (job.get("models_from") or {}).items() for ref in runs}
+        self._run_cfg = {}
+        by_ref: dict[str, dict[str, str]] = {}
+        for project in [None, *dict.fromkeys(project_of.values())]:
+            cfg = self.cfg if project is None else get_project_config(project, validate_data=False)
+            root = Path(cfg["project"]["root"]).resolve()
+            for run in resolve_model_refs(
+                [ref for ref in refs if project_of.get(ref) == project],
+                registry=load_registry(root, heal=False),
+                name_map=_load_mapping(root),
+                env=self.env(),
+                job_id=job.get("id"),
+            ):
+                by_ref[run["ref"]] = {**run, **({"project": project} if project else {})}
+                if project:
+                    self._run_cfg[run["model_name"]] = cfg
+        bound = [by_ref[ref] for ref in refs if ref in by_ref]
+        names = [run["model_name"] for run in bound]
+        if len(set(names)) != len(names):
+            raise RuntimeError(f"graph job id={job.get('id')}: two projects' runs share a name: {sorted(names)}")
 
         for run in bound:
             print(
@@ -572,7 +593,7 @@ class GraphManager:
                 process=process_name,
                 metric=stored,
                 mode=mode,
-                array_epoch=job.get("array_epoch", {"mode": "latest"}),
+                array_epoch=array_epoch_of(job, model) or {"mode": "latest"},
                 with_std=get_std_band(job)["enabled"],
             )
             if job.get("trace_budget") is not None and loaded.ok:
@@ -697,7 +718,7 @@ class GraphManager:
         the last epoch of each model (its final value, e.g. the fit time of
         the whole training, whatever its number of epochs).
         """
-        array_epoch = job.get("array_epoch") or {}
+        array_epoch = array_epoch_of(job, loaded.model)
         mode = str(array_epoch.get("mode", "latest"))
         if not loaded.ok or not isinstance(loaded.data, pd.DataFrame):
             return loaded
@@ -1139,7 +1160,7 @@ class GraphManager:
 
     def run_fold_heatmap(self, job: Mapping[str, Any]) -> tuple[list[Path], list[dict[str, Any]]]:
         """
-        plot_type heatmap (graph_job_validator.check_heatmap_job; owner 2026-10-27, Fig. 20 c): a model per row, a
+        plot_type heatmap (graph_job_validator.check_heatmap_job; owner 2026-10-27): a model per row, a
         cross-validation fold per column, each cell the job's metric in that fold's key-recovery report
         (cross_validation/fold_NN/key_recovery/validation_history.jsonl) at the job's epoch (array_epoch latest:
         the final one; selected: its epoch). A fold whose value is empty (stable_rank1_trace: the key never stays at
@@ -1151,9 +1172,6 @@ class GraphManager:
         from services.graph_manager.missing_plotter import report_missing_metric
 
         metric, process = str(job["metric"]), "validation"
-        policy = job.get("array_epoch") or {}
-        selected = policy.get("epoch") if policy.get("mode") == "selected" else None
-        selected = int(re.sub(r"\D", "", str(selected))) if selected not in (None, "") else None
         labels = (job.get("legend") or {}).get("labels") or {}
         models = [str(m).strip() for m in job.get("models", []) if str(m).strip()]
         rows: list[str] = []
@@ -1162,6 +1180,9 @@ class GraphManager:
         missing: list[dict[str, Any]] = []
         folds_of: list[int] = []
         for model in models:
+            policy = array_epoch_of(job, model)
+            selected = policy.get("epoch") if policy.get("mode") == "selected" else None
+            selected = int(re.sub(r"\D", "", str(selected))) if selected not in (None, "") else None
             folds = sorted((self.metrics_dir(model).parent / "cross_validation").glob("fold_*"))
             line, line_notes, checked = [], [], []
             for fold in folds:

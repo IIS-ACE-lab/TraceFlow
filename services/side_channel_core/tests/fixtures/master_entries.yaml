@@ -1,0 +1,65 @@
+# A test fixture: the master.yaml entry of each fixture project (tests/fixtures/projects/<name>), by name.
+ASCAD_FIXTURE:
+  name: ASCAD_FIXTURE
+  description: a test fixture project
+  root: ASCAD_FIXTURE/
+  auto_search:
+    enabled: false
+    config: config/auto_search.yaml
+    hard_replace_params: true
+  params: config/params.yaml
+  exp_rerun:
+    path: artifacts/{{env}}/generated_models/{{model_name}}/rerun/{{timestamp}}_trial_{{trial}}
+    repeat: 1
+  print_config: false
+  use_core_src: true
+  code_dir: src
+  logs: artifacts/logs/
+  models: artifacts/models/
+  metrics: artifacts/metrics/
+  scripts:
+    train: src/sca/train.py
+    model: src/core/model.py
+    test: src/sca/test.py
+    data_loader: src/sca/ascad_data_loader.py
+  env_configs:
+    dev: config/dev.yaml
+    staging: config/staging.yaml
+    prod: config/prod.yaml
+  distributed_override:
+    use: false
+    num_gpus: 1
+  extra_configs:
+    graph: config/graph_config.yaml
+    test: config/test_config.yaml
+  visualization:
+    clearml:
+      enabled: false
+      scope: global
+      fail_fast_on_unreachable_api: true
+      profiles:
+        global:
+          web_url: https://app.clear.ml
+          api_url: https://api.clear.ml
+          files_url: https://files.clear.ml
+          verify_certificate: true
+          access_key_name: CLEARML_GLOBAL_API_ACCESS_KEY
+          secret_key_name: CLEARML_GLOBAL_API_SECRET_KEY
+          clearml_env_file: secrets/clearml_global.env
+          healthcheck_enabled: true
+          healthcheck_path: /debug.ping
+          healthcheck_timeout_sec: 5.0
+        local:
+          web_url: http://127.0.0.1:8080
+          api_url: http://127.0.0.1:8008
+          files_url: http://127.0.0.1:8081
+          verify_certificate: true
+          access_key_name: CLEARML_LOCAL_API_ACCESS_KEY
+          secret_key_name: CLEARML_LOCAL_API_SECRET_KEY
+          clearml_env_file: secrets/clearml_local.env
+          healthcheck_enabled: true
+          healthcheck_path: /debug.ping
+          healthcheck_timeout_sec: 5.0
+    graph_manager:
+      enabled: true
+      config: config/graph_config.yaml

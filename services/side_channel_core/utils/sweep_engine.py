@@ -38,6 +38,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, Iterator, List, Optional, Tuple
 from services.side_channel_core.utils.timestamps import now_iso
 from services.side_channel_core.utils.atomic_io import atomic_write_text
+from services.side_channel_core.utils.path_utils import portable_paths
 from services.side_channel_core.utils.run_lifecycle_logger import (
     start_run_map_entry,
     sync_run_map_before_planning,
@@ -53,6 +54,7 @@ from services.side_channel_core.utils.sca_sweep import (
 from utils.config_loader import get_project_config
 from utils.logger import get_logger, pretty_print
 from services.side_channel_core.utils.model_naming import _load_mapping, _save_mapping, generate_unique_model_name, make_experiment_hash
+from services.side_channel_core.utils.hash_identity import resolve_run_hash
 from utils.type_coerce import coerce_types
 from utils.batch import add_batch, current_batch, held_by_another_batch, stamp_registry
 from services.side_channel_core.utils.run_map import load_run_map, sample_key
@@ -187,8 +189,8 @@ def _is_ignored_sweep_path(
 def _env_from_path(p: str) -> str:
     """
     Infer env from paths like:
-      - "DLSCA_ASCAD/artifacts/dev/generated_models/..."
-      - "/app/projects/DLSCA_ASCAD/artifacts/dev/generated_models/..."
+      - "<PROJECT>/artifacts/dev/generated_models/..."
+      - "/app/projects/<PROJECT>/artifacts/dev/generated_models/..."
       - "artifacts/dev/generated_models/..."
     """
     if not isinstance(p, str):
@@ -475,7 +477,8 @@ def save_registry(registry: Dict[str, Any], project_root: Path) -> None:
     reg_path = _registry_path(project_root)
 
     try:
-        atomic_write_text(reg_path, json.dumps(cleaned, indent=2))  # DO NOT sort_keys; we want order
+        # DO NOT sort_keys; we want order. A path in a message is relative to the repository root.
+        atomic_write_text(reg_path, json.dumps(portable_paths(cleaned), indent=2))
     except Exception as e:
         logger.error(f"Failed to save registry: {reg_path} ({e})")
         raise
@@ -966,7 +969,7 @@ def planned_hashes(cfg: Dict[str, Any], project_root: Path) -> set[str]:
     project's sweep lists, as get_pending_runs resolves them), without writing
     anything. FORCE retrains only these: the registered runs of the same
     ENV + MODEL_ID that another queue trained under other settings are not
-    this pass's (fig20's FORCE retrained fig24's haberdashery_flock, 2026-10-20).
+    this pass's (2026-10-20: a queue's FORCE retrained a DONE run of another queue).
     """
     base_cfg = _base_cfg_for(cfg)
     selected_model_id = str(cfg.get("model_id") or os.environ.get("MODEL_ID") or "").strip()
@@ -1177,8 +1180,8 @@ def get_pending_runs(
         else:
             prev_status = "NEW"
 
-        # FORCE never retrains a finished run another batch holds (another figure's curve: fig20's FORCE rewrote
-        # fig24's haberdashery_flock); it joins this batch as a skipped DONE run. MODELS=<name> retrains it.
+        # FORCE never retrains a finished run another batch holds (another queue's curve: a FORCE once rewrote
+        # a DONE run of another queue); it joins this batch as a skipped DONE run. MODELS=<name> retrains it.
         if (force and prev_status == "DONE" and held_by_another_batch(entry, active_batch)
                 and not {str(model_name), str(model_hash)} & requested_names):
             logger.info(
@@ -1500,10 +1503,12 @@ def determine_run_identity(
     elif cfg.get("rerun") and cfg.get("model_hash"):
         h = str(cfg["model_hash"])
     else:
-        h = make_experiment_hash(cfg)
+        h = None
 
     project_root = Path(cfg["project"]["root"])
     mapping = _load_mapping(project_root)
+    if h is None:                                   # rule 2 for a new run; an earlier run keeps its hash (utils/hash_identity.py)
+        h = resolve_run_hash(cfg, project_root, load_registry(project_root, heal=False), mapping, make_experiment_hash)
 
     # Existing hash always wins unless explicit override/rerun-pinned name is supplied.
     if not name and h in mapping:

@@ -6,15 +6,19 @@ from pathlib import Path
 import pytest
 import yaml
 
+from services.side_channel_core.tests.fixtures import project as fixture_project
 from services.side_channel_core.utils import config_freeze as cf
 from services.side_channel_core.utils.config_loader import get_project_config
 from services.side_channel_core.utils.model_naming import make_experiment_hash
 
-PROJECT = "DLSCA_ASCAD"
+PROJECT = "ASCAD_FIXTURE"
 
 
 @pytest.fixture
-def frozen(monkeypatch):
+def frozen(monkeypatch, tmp_path):
+    """The fixture project (tests/fixtures/project.py) with a DONE run planned from its live files, then frozen."""
+    fixture_project.install(monkeypatch, tmp_path)
+    fixture_project.done_run(monkeypatch, project=PROJECT)
     root = cf.project_root_of(PROJECT)
     rel = cf.freeze(root, f"pytest-{os.getpid()}")
     monkeypatch.setenv(cf.ENV_DIR, rel)
@@ -95,8 +99,7 @@ def test_registered_hashes_are_unchanged_under_a_copy(frozen):
                                                   if k in ("extra_configs", "distributed_override")}}
         assert make_experiment_hash(saved) == model_hash, name
         checked += 1
-    if not checked:
-        pytest.skip("no DONE run with a snapshot in this checkout")
+    assert checked == 1, "the fixture's DONE run"
 
 
 def test_make_test_reads_test_config_from_the_copy(frozen):

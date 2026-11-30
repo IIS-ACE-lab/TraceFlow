@@ -141,8 +141,8 @@
    */
   const ASKS = {
     project: { label: 'project name', hint: 'also its folder projects/<name>/', re: /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/, what: 'a project' },
-    queue: { label: 'queue key', hint: 'its runs\' BATCH label, e.g. fig27 or fig27_vgg16', re: /^[A-Za-z0-9][A-Za-z0-9_.-]*$/, what: 'a queue' },
-    job: { label: 'job name', hint: 'its folder is job_<id>_<name>, e.g. fig27_mean_accuracy', re: /^[A-Za-z0-9_.{}-]+$/, what: 'a job',
+    queue: { label: 'queue key', hint: 'its runs\' BATCH label, e.g. mlpbest_d0 or arch_vgg16', re: /^[A-Za-z0-9][A-Za-z0-9_.-]*$/, what: 'a queue' },
+    job: { label: 'job name', hint: 'its folder is job_<id>_<name>, e.g. mlpbest_d0_mean_accuracy', re: /^[A-Za-z0-9_.{}-]+$/, what: 'a job',
       form: 'letters, digits, _ . - and {{metric}}-style placeholders, no spaces' },
     facet: { label: 'facet name', hint: 'its folder is graphs/facets/facet_<id>_<name>, e.g. fig26_id_and_hw', re: /^[A-Za-z0-9_.-]+$/, what: 'a facet' },
     model: { label: 'model_id', hint: 'MODEL_ID= of make orchestrate, e.g. MY_CNN', re: /^[A-Za-z0-9_.-]+$/, what: 'a model' },

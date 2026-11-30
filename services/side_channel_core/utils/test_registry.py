@@ -7,7 +7,7 @@ Loads/saves a test registry JSON under:
 
 CONTRACT:
 - Every entry must have a stable "env" field.
-- If env is missing, infer it from path like "DLSCA_ASCAD/artifacts/<env>/..."
+- If env is missing, infer it from path like "<PROJECT>/artifacts/<env>/..."
 - Every entry carries the run's "model_name" and "path" (as in
   run_registry.json), filled in from the run when missing.
 - Every entry carries the test's key-recovery outcome: key_recovered,
@@ -36,6 +36,7 @@ from pathlib import Path
 from re import sub as re_sub
 from typing import Any, Dict, Optional
 from services.side_channel_core.utils.atomic_io import atomic_write_text
+from services.side_channel_core.utils.path_utils import portable_paths
 from services.side_channel_core.utils.run_map import load_run_map
 from utils.batch import merge_batches
 from utils.lifecycle_outcome import begin_attempt
@@ -115,8 +116,8 @@ def _reorder_registry_for_write(registry: Dict[str, Dict[str, Any]]) -> Dict[str
 def _env_from_path(p: str) -> str:
     """
     Infer env from paths like:
-      - "DLSCA_ASCAD/artifacts/dev/generated_models/..."
-      - "/app/projects/DLSCA_ASCAD/artifacts/dev/generated_models/..."
+      - "<PROJECT>/artifacts/dev/generated_models/..."
+      - "/app/projects/<PROJECT>/artifacts/dev/generated_models/..."
       - "artifacts/dev/generated_models/..."
     """
     if not isinstance(p, str):
@@ -320,7 +321,8 @@ def save_test_registry(registry: Dict[str, Dict[str, Any]], project_root: Path) 
     cleaned = _reorder_registry_for_write(cleaned)
 
     try:
-        atomic_write_text(p, json.dumps(cleaned, indent=2))  # keep insertion order; do NOT sort_keys
+        # keep insertion order; do NOT sort_keys. A path in a message (status_reason) is relative to the repository root.
+        atomic_write_text(p, json.dumps(portable_paths(cleaned), indent=2))
     except Exception as e:
         logger.error(f"Failed to save {p}: {e}")
         raise

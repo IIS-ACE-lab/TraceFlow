@@ -71,10 +71,10 @@ def test_module_calls_are_no_ops_without_a_run():
 def test_begin_reads_the_run_config(tmp_path):
     cfg = {"project": {"name": "P"}, "model_name": "m", "model_hash": "abcd1234", "model_id": "MLP",
            "data": {"name": "ascad"}, "cross_validation": {"enabled": True, "n_folds": 10}}
-    beat = hb.begin(cfg, tmp_path, "dev", batches=["fig26"])
+    beat = hb.begin(cfg, tmp_path, "dev", batches=["peony"])
     try:
         data = json.loads((tmp_path / "artifacts" / "dev" / "heartbeat.json").read_text())
-        assert (data["project"], data["dataset"], data["n_folds"], data["batches"]) == ("P", "ascad", 10, ["fig26"])
+        assert (data["project"], data["dataset"], data["n_folds"], data["batches"]) == ("P", "ascad", 10, ["peony"])
     finally:
         hb.finish("done")
     assert json.loads((tmp_path / "artifacts" / "dev" / "heartbeat.json").read_text())["status"] == "done"

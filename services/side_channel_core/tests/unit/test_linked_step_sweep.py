@@ -56,7 +56,7 @@ def test_the_planner_sweeps_the_file_with_the_runs_resolved_attack_byte(monkeypa
     """The planner re-reads params.yaml (get_pending_runs, planned_hashes); its empty sca.attack_byte would be refused
     by the sweep, so the byte the run resolved from its data entry (dataset_types.resolve_attack_byte) is carried
     into the file's config before the sweep (owner 2026-10-23: the byte follows the entry; a 2026-10-23 review found
-    no ZvW run could be planned without this)."""
+    no MY_PROJECT run could be planned without this)."""
     from utils import sweep_engine
 
     file_cfg = {**_cfg([1], [1]), "sca": {"attack_byte": [], "leakage_model": ["ID"], "candidate_ranking": {"mode": ["none"]}}}

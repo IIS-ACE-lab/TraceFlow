@@ -2,7 +2,7 @@
 """
 Model filter: find the trained models of a project that have given parameters.
 
-    make find_model ENV=dev PROJECT=DLSCA_ASCAD [FILTER=config/other.yaml]
+    make find_model ENV=dev PROJECT=<PROJECT> [FILTER=config/other.yaml]
 
 Reads projects/<P>/config/model_filter.yaml, walks every run in
 projects/<P>/artifacts/run_map.jsonl and keeps the runs whose parameters
@@ -25,7 +25,7 @@ leaves its keys unmatched.
 
 `equals: "a|b"` means any of a, b (an `in:` list in that order); `not_equals:
 "a|b"` means none of them (`not_in:`). `contains: "a|b"` (or `[a, b]`) means the
-value contains a or b, e.g. `path: batches, contains: "fig6|fig7"`. An
+value contains a or b, e.g. `path: batches, contains: "queue_a|queue_b"`. An
 alternative that no run has is named in a warning.
 
 Order of the output: the matches follow the `in:` lists of `where`, in the

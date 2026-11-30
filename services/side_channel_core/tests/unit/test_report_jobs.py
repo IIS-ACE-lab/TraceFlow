@@ -32,13 +32,13 @@ def test_a_w_configuration_pools_its_trainings_and_draws_the_overlays():
     loss, ge, confidence = report_jobs.jobs_for(_configuration(runs), 7)
     assert confidence["groups"] == [{"label": "VI.h W · NoConv1 · hstd", "models": runs, "band": "std"}]
     assert ge["groups"] == [{**confidence["groups"][0], "members": False, "color": "#4A148C", "band_color": "#7E57C2"}]
-    assert ge["overlays"]["colors"] == {"geometric": "#00C853", "median": "#FF00FF", "ntge": "#222222"}   # Fig. 8's
+    assert ge["overlays"]["colors"] == {"geometric": "#00C853", "median": "#FF00FF", "ntge": "#222222"}   # the report's
     assert {k: v for k, v in ge["overlays"].items() if k != "colors"} == {
         "ge_averages": ["geometric", "median"], "ntge": True, "trace_lines": ["n_val", "budget"]}
     assert confidence["plot_type"] == "strip" and confidence["source"] == "key_recovery"
     assert loss["metric_process"] == {"training_objective": "train"}
     assert loss["groups"] == [{**confidence["groups"][0], "members": False}]   # the loss: mean and band, no curve each
-    assert loss["style"]["std_band"] == {"alpha": .22} and ge["style"]["std_band"] == {"alpha": .32}   # Fig. 8's bands
+    assert loss["style"]["std_band"] == {"alpha": .22} and ge["style"]["std_band"] == {"alpha": .32}   # the report's bands
     assert [e["label"] for e in loss["legend"]["entries"]] == ["training, mean of 10 ± 1 SD", "validation, mean of 10 ± 1 SD"]
     assert all(j.get("groups") is None for j in report_jobs.jobs_for(_configuration(["run_a"]), 1))   # one training
 

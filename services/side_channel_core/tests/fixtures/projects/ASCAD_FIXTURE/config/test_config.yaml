@@ -1,0 +1,13 @@
+# A test fixture.
+test_request:
+  model:
+    []
+  perform_attack:
+    test:
+      attack_times: 100
+      shuffle: true
+      attack_distribution: full_population
+    attack_step: 1
+    ge_thresholds: 1
+  models: {}
+  device:

@@ -120,6 +120,27 @@ def test_the_gate_compares_every_test_trace(tmp_path):
     assert not gate["passed"]
 
 
+def test_an_mlp_on_the_bare_trace_imports_and_passes_the_gate(tmp_path):
+    from core.framework_switch import keras_module
+
+    keras = keras_module()
+    keras.utils.set_random_seed(4)
+    released = keras.Sequential([keras.Input(shape=(32,)), keras.layers.Dense(7, activation="relu", name="fc1"),
+                                 keras.layers.Dense(9, activation="softmax", name="predictions")])
+    path = tmp_path / "mlp.h5"
+    released.save(str(path))
+    conversion = mi.convert_keras_layers(mi.inspect_keras_h5(path), name=path.name)
+    assert conversion["input"] == [1, 32] and conversion["data_format"] == "flat"
+    assert [next(iter(layer)) for layer in conversion["layers"]] == ["Flatten", "Linear", "Linear"]
+    assert conversion["weighted"][0]["flatten"] is None
+    released = miw.load_released_keras(path)
+    model = _traceflow_model(conversion)
+    assert miw.copy_keras_weights(released, model, conversion["weighted"]) == 4
+    gate = miw.keras_gate(released, model, [(torch.randn(16, 1, 32), torch.zeros(16))], output_activation="softmax",
+                          data_format="flat", device=torch.device("cpu"))
+    assert gate["passed"] and gate["traces"] == 16
+
+
 def test_an_extensionless_keras_file_is_read_as_keras(tmp_path):
     path = _released(tmp_path)
     bare = tmp_path / "ASCAD_desync0"                                          # as Zaid et al. released theirs
@@ -412,6 +433,36 @@ def test_register_writes_the_run_and_never_params_yaml(tmp_path, monkeypatch):
     save_registry(registry, root)
     assert mi.register("P", env="dev") == []                                        # DONE: skipped
     assert mi.register("P", env="dev", force=True) == ["z"]                         # FORCE=1: again
+
+
+def test_register_sets_a_run_sealed_by_another_key_aside_before_rewriting_its_snapshot(tmp_path, monkeypatch):
+    """FORCE=1 on a shipped import: its snapshot was rewritten with this machine's key before the run folder was
+    moved aside (new-user test, 2026-11-27); the folder is now moved first, so it stays as shipped."""
+    import yaml
+    from utils import seal
+
+    root = tmp_path / "P"
+    (root / "config").mkdir(parents=True)
+    monkeypatch.setattr(mi, "project_block", lambda project: ({"name": "P"}, root))
+    cfg = {"project": {"name": "P", "root": str(root), "scripts": {}}, "data": {"name": "e"}, "model": [{"model_id": "imported"}],
+           "model_id": "imported", "trainer": dict(mi.IMPORT_TRAINER), "seed": 0, "sca": {"leakage_model": "ID"},
+           "paths": {"params_out": "artifacts/{{env}}/generated_models/{{model_name}}/config/{{model_name}}_params.yaml"},
+           "env": "dev", mi.IMPORT_KEY: {"file": "released/a.h5", "sha256": "d" * 64, "format": "keras_h5", "source": "S"}}
+    item = {"run": {"where": "models[0]", "name": "z"}, "cfg": cfg, "model_name": "z", "model_hash": "abcd1234",
+            "record": cfg[mi.IMPORT_KEY]}
+    monkeypatch.setattr(mi, "prepare", lambda project, env, names=(), config=None: [copy.deepcopy(item)])
+    assert mi.register("P", env="dev") == ["z"]
+
+    run = root / "artifacts/dev/generated_models/z"                                  # as another machine shipped it
+    (run / "device.yaml").write_text(yaml.safe_dump({"run_device": {"artifact_seal": {"version": 1, "key": "a" * 16}}}))
+    shipped = (run / "config" / "z_params.yaml").read_bytes()
+    monkeypatch.setattr(seal, "own_key_id", lambda: "b" * 16)
+
+    assert mi.register("P", env="dev", force=True) == ["z"]
+    aside = root / "artifacts/dev/set_aside" / ("a" * 16) / "generated_models/z"
+    assert (aside / "config" / "z_params.yaml").read_bytes() == shipped              # moved as shipped
+    assert (aside / "device.yaml").is_file() and not (run / "device.yaml").exists()
+    assert (run / "config" / "z_params.yaml").is_file()                              # the new run's snapshot
 
 
 # ── a PyTorch state dict: tensors in order, shapes checked ──────────────────────────────────────────────

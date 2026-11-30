@@ -15,7 +15,16 @@ import torch
 from services.visualization.vscode_monitor import trace_view as TV
 from services.visualization.vscode_monitor.model_check import walk
 
-PROJECT = "DLSCA_ASCAD"
+PROJECT = "ASCAD_FIXTURE"
+
+
+@pytest.fixture(autouse=True)
+def fixture_root(monkeypatch, tmp_path):
+    """The fixture project (tests/fixtures/project.py): a project of the public ASCAD architectures; its databases where
+    this checkout has them (a design test skips without)."""
+    from services.side_channel_core.tests.fixtures import project as fixture_project
+
+    return fixture_project.install(monkeypatch, tmp_path / "root")
 MLP = [{"Flatten": {}}, {"Linear": {"in_features": 700, "out_features": 16, "activation": "relu"}},
        {"Dropout": {"p": 0.5}}, {"Linear": {"in_features": 16, "out_features": "auto"}}]
 
@@ -37,9 +46,25 @@ def test_a_line_is_at_most_POINTS_bin_means():
 
 
 @pytest.mark.parametrize("framework", ["pytorch", "keras"])
-def test_the_walk_ends_at_the_models_own_output(framework):
+def test_the_walk_ends_at_the_models_own_output(framework, monkeypatch):
+    import contextlib
+
     from core.model import build_model
 
+    keras_on_cpu = contextlib.nullcontext()
+    if framework == "keras":
+        # Keras's torch backend puts its tensors on a visible GPU (DEFAULT_DEVICE); the trace below is on the
+        # CPU, so the Keras model is too, with or without a GPU (CI has none).
+        import keras
+        from keras.src.backend.torch import core as keras_torch_core
+
+        monkeypatch.setattr(keras_torch_core, "DEFAULT_DEVICE", "cpu")
+        keras_on_cpu = keras.device("cpu")
+    with keras_on_cpu:
+        _walk_ends_at_the_models_own_output(framework, build_model)
+
+
+def _walk_ends_at_the_models_own_output(framework, build_model):
     cfg = TV._project_cfg(PROJECT)
     cfg["data"] = TV._entries_of(cfg)[0]
     cfg["sca"] = {k: TV._first(v) for k, v in (cfg.get("sca") or {}).items()}
@@ -120,9 +145,14 @@ def test_a_trace_outside_the_attack_set_is_refused_with_its_range():
     assert out["error"] == f"trace {hi - lo}: the attack set of ascad has traces 0 to {hi - lo - 1}"
 
 
-def _a_done_run():
+@pytest.fixture
+def done_run(monkeypatch, tmp_path, fixture_root):
+    """A finished run with its weights and test.h5: the fixture's synthetic run (tests/fixtures/project.py
+    trained_run, on a synthetic ASCAD-format database), found as the planner finds a DONE run."""
+    from services.side_channel_core.tests.fixtures import project as fixture_project
     from utils.run_map import load_run_map
 
+    fixture_project.trained_run(monkeypatch, fixture_project.ascad_database(tmp_path / "ascad_fixture.h5"))
     root = Path(TV._project_cfg(PROJECT)["project"]["root"])
     for rec in load_run_map(root).values():
         folder = root / str(rec.get("path") or "")
@@ -130,11 +160,11 @@ def _a_done_run():
         if str(rec.get("status")).upper() == "DONE" and name and (folder / "model" / f"{name}_trained.pt").is_file() \
                 and (folder / "data" / "test.h5").is_file():
             return str(name)
-    pytest.skip("no finished run with its weights and test.h5 on this machine")
+    raise AssertionError("the fixture's finished run has its weights and test.h5")
 
 
-def test_a_trained_trace_uses_the_checkpoint_its_manifest_names_and_ranks_the_true_class():
-    name = _a_done_run()
+def test_a_trained_trace_uses_the_checkpoint_its_manifest_names_and_ranks_the_true_class(done_run):
+    name = done_run
     out = TV.run(PROJECT, name, 0)
     assert out["error"] is None, out["error"]
     assert out["checkpoint"]["path"].endswith(f"/{name}/model/{name}_trained.pt") or out["checkpoint"]["policy"] == "best_validation"
@@ -150,13 +180,13 @@ def test_a_trained_trace_uses_the_checkpoint_its_manifest_names_and_ranks_the_tr
     assert many["ranks"]["best"] <= out["label_rank"] <= many["ranks"]["worst"]      # trace 0 is one of them
 
 
-def test_a_manifest_naming_another_runs_checkpoint_is_refused(monkeypatch):
+def test_a_manifest_naming_another_runs_checkpoint_is_refused(monkeypatch, done_run):
     from sca.test_request import load_snapshot, resolve_models
     from utils import checkpoint_policy
     from utils.checkpoint_policy import CheckpointPolicyError
     from utils.path_utils import resolve_paths_dict
 
-    name = _a_done_run()
+    name = done_run
     cfg = load_snapshot(PROJECT, resolve_models(PROJECT, [name])[0])
     cfg["paths_abs"] = resolve_paths_dict(cfg["paths"], cfg, inject=True, mkdir=False)
     real = checkpoint_policy.load_checkpoint_manifest(cfg, model_name=name)
@@ -169,10 +199,10 @@ def test_a_manifest_naming_another_runs_checkpoint_is_refused(monkeypatch):
         TV._checkpoint(cfg, name)
 
 
-def test_key_recovery_is_what_the_registries_recorded_for_the_run():
+def test_key_recovery_is_what_the_registries_recorded_for_the_run(done_run):
     from utils.seal import load_json
 
-    name = _a_done_run()
+    name = done_run
     out = TV.recovery(PROJECT, name)
     root = Path(TV._project_cfg(PROJECT)["project"]["root"])
     entry = load_json(root / "artifacts" / "run_registry.json")[out["model_hash"]]

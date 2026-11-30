@@ -27,7 +27,7 @@ def _write(tmp_path, block):
 @pytest.mark.parametrize(
     "path",
     [
-        REPO / "projects/DLSCA_ASCAD/config/test_config.yaml",
+        REPO / "services/side_channel_core/tests/fixtures/projects/ASCAD_FIXTURE/config/test_config.yaml",
         REPO / "services/side_channel_core/config/blueprint/test_config.yaml",
     ],
 )
@@ -126,7 +126,7 @@ def test_unusable_models_stop_everything(project, names, message):
 # -----------------------------------------------------------------------------
 RECORDED = {  # a recorded test, as the training lifecycle wrote it
     "model_name": "model_a", "status": "SKIPPED", "path": "artifacts/dev/generated_models/model_a", "env": "dev",
-    "batches": ["fig24"], "batch_ids": ["fig24-20261013T221049Z"], "model_id": "M",
+    "batches": ["oxlip"], "batch_ids": ["oxlip-20261013T221049Z"], "model_id": "M",
     "key_recovered": "not available: perform_attack.test.attack_times is 0", "true_key": "224 (0xE0)",
     "recovered_key": "not available: perform_attack.test.attack_times is 0",
     "recovered_key_rank": "not available: perform_attack.test.attack_times is 0",
@@ -269,7 +269,7 @@ def test_a_recorded_retest_keeps_the_batches_and_the_external_tests(project, mon
     with pytest.raises(RuntimeError, match="Test failed"):
         stw.run_test_sweep(lambda *a, **k: None, {"env": "dev"}, "test", project, ["model_a"], False, False, force=True)
     entry = saved["h1"]
-    assert entry["batches"] == ["fig24"] and entry["batch_ids"] == RECORDED["batch_ids"]
+    assert entry["batches"] == ["oxlip"] and entry["batch_ids"] == RECORDED["batch_ids"]
     assert entry["external_tests"] == {"abcd1234": {"index": 1, "status": "DONE"}}
     assert entry["status"] == "FAILED"
 
