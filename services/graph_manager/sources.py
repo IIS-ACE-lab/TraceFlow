@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
@@ -53,7 +54,7 @@ def _relative(path: Path, root: Path) -> str:
     try:
         return str(path.resolve().relative_to(root.resolve()))
     except ValueError:
-        return str(path)
+        return os.path.relpath(path.resolve(), root.resolve())   # a run of a job's models_from: ../<project>/...
 
 
 def _file_entry(path: Path, status: SealStatus, root: Path) -> dict[str, Any]:
@@ -94,6 +95,7 @@ def job_sources(
         runs[str(run["model_name"])] = {
             "model_name": str(run["model_name"]),
             "model_hash": str(run["model_hash"]),
+            **({"project": str(run["project"])} if run.get("project") else {}),   # a job's models_from
             "env": env,
             "status": str(run.get("status")),
             "folder": None,
@@ -106,7 +108,7 @@ def job_sources(
         path = Path(raw)
         run_folder = run_folder_of(path)
         run = runs.get(run_folder.name) if run_folder is not None else None
-        if run is None:
+        if run_folder is None or run is None:
             other.append(_file_entry(path, status, project_root))
             continue
         run["folder"] = run["folder"] or _relative(run_folder, project_root)

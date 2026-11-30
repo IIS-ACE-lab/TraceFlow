@@ -29,10 +29,12 @@ Author: Shraddha Mishra
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import re
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -67,6 +69,55 @@ def _without_empty(node: Any) -> Any:
     return node
 
 
+# A run's hash_identity, kept in its config and its params_out snapshot (owner 2026-11-03):
+#   {rule: 2, distributed_override: {...}}
+#                              the project's name, scripts and extra_configs never join the hash; its
+#                              distributed_override does (the GPU count can change what training produces),
+#                              kept here as it was when the run was planned (absent: the project has none)
+#   {rule: 1, project: {...}}  every run made before rule 2: the project block's name, scripts,
+#                              distributed_override and extra_configs join, as they were when it ran
+#   absent                     rule 1 over the config's own project block (a snapshot written before rule 2)
+# A run keeps its rule and its hash for good, so a project renamed or moved in master.yaml keeps its runs.
+HASH_IDENTITY = "hash_identity"
+IDENTITY_PROJECT_KEYS = ("name", "scripts", "distributed_override", "extra_configs")
+
+
+def project_identity(project: Dict[str, Any]) -> Dict[str, Any]:
+    """The keys of a project block that join a rule-1 hash, as they are."""
+    return {key: copy.deepcopy(project[key]) for key in IDENTITY_PROJECT_KEYS if key in project}
+
+
+def hash_rule(cfg: Dict[str, Any]) -> int:
+    """The rule that makes this config's hash: its hash_identity's, else 1."""
+    identity = cfg.get(HASH_IDENTITY)
+    if identity is None:
+        return 1
+    rule = identity.get("rule") if isinstance(identity, dict) else None
+    if rule not in (1, 2):
+        raise ValueError(f"{HASH_IDENTITY} must be {{rule: 1 | 2}}, got {identity!r}")
+    return rule
+
+
+def _hashed_project(cfg: Dict[str, Any]) -> Dict[str, Any]:
+    """The project part of the hash: rule 2 the distributed_override of hash_identity (a planned config not yet
+    given one: of its project block) alone; rule 1 the name, scripts, distributed_override and extra_configs of
+    hash_identity.project, else of the config's own project block."""
+    identity = cfg.get(HASH_IDENTITY) or {}
+    if hash_rule(cfg) == 2:
+        source = identity if "distributed_override" in identity else cfg["project"]
+        return {"distributed_override": source["distributed_override"]} if "distributed_override" in source else {}
+    project = identity.get("project") if isinstance(identity.get("project"), dict) else cfg["project"]
+    out = {"name": project["name"], "scripts": project["scripts"]}
+    if "distributed_override" in project:
+        out["distributed_override"] = project["distributed_override"]
+    # extra_configs.import (the model-import list, utils/model_import.py) never joins:
+    # adding it to a project must not change the hash of a run it already has.
+    if "extra_configs" in project:
+        extra = project["extra_configs"]
+        out["extra_configs"] = {k: v for k, v in extra.items() if k != "import"} if isinstance(extra, dict) else extra
+    return out
+
+
 def make_experiment_hash(cfg: Dict[str, Any]) -> str:
     """
     Build deterministic 8-char SHA1 hash from fields that define experiment identity.
@@ -97,9 +148,14 @@ def make_experiment_hash(cfg: Dict[str, Any]) -> str:
     CPU). Display-only reporting and enumeration configuration stays excluded.
     The code version is not hashed (TODO.md).
 
+    The project block (hash_identity above): under rule 2, every run planned
+    since 2026-11-03, only its distributed_override joins, so renaming or
+    moving a project in master.yaml changes no hash; under rule 1, every
+    earlier run, its name, scripts, distributed_override and extra_configs
+    join as they were when the run was made.
+
     Layout independence (2026-09-29, SYS-05): no absolute path is hashed.
-    The project joins by name (master.yaml maps it to its root); script,
-    distributed-script and data.database paths are hashed relative to the
+    Script, distributed-script and data.database paths are hashed relative to the
     project root or the detected workspace root (path_utils.to_portable_path),
     so a host checkout anywhere, the container's /app and a reloaded
     params_out snapshot all give the same hash. A path no relative form maps
@@ -157,40 +213,7 @@ def make_experiment_hash(cfg: Dict[str, Any]) -> str:
 
         "seed": cfg["seed"],
 
-        "project": {
-            "name": cfg["project"]["name"],
-            "scripts": cfg["project"]["scripts"],
-
-            **(
-                {
-                    "distributed_override": (
-                        cfg["project"][
-                            "distributed_override"
-                        ]
-                    )
-                }
-                if "distributed_override"
-                in cfg["project"]
-                else {}
-            ),
-
-            # extra_configs.import (the model-import list, utils/model_import.py) never joins:
-            # adding it to a project must not change the hash of a run it already has.
-            **(
-                {
-                    "extra_configs": {
-                        key: value
-                        for key, value in cfg["project"]["extra_configs"].items()
-                        if key != "import"
-                    }
-                    if isinstance(cfg["project"]["extra_configs"], dict)
-                    else cfg["project"]["extra_configs"]
-                }
-                if "extra_configs"
-                in cfg["project"]
-                else {}
-            ),
-        },
+        "project": _hashed_project(cfg),
 
         "distributed": cfg.get(
             "distributed",
@@ -255,6 +278,11 @@ def make_experiment_hash(cfg: Dict[str, Any]) -> str:
 
     if _get_dataloader_cfg(cfg)[0]["drop_last_train"] is False:
         relevant["dataloader"] = {"drop_last_train": False}
+
+    # Rule 2 (hash_rule): the project's name and file paths never join, so editing master.yaml
+    # changes no run's hash; the marker keeps its hashes apart from every rule-1 hash.
+    if hash_rule(cfg) == 2:
+        relevant["hash_rule"] = 2
 
     # Machine-independent paths only (see docstring).
     relevant = normalize_paths_for_dump(
@@ -365,11 +393,14 @@ def _save_mapping(project_root: Path, mapping: Dict[str, str]) -> None:
     atomic_write_text(path, json.dumps(clean, indent=2, ensure_ascii=False))
 
 
-FUNNY_WORDS_CMD = ["funny-words", "-n", "1", "-w", "2", "-d", "_"]
+# The funny-words package's own command, run by the Python that runs TraceFlow (python -m funny_words), so it is
+# found in this environment whether or not the environment's bin/ is on PATH. A separate process keeps its own
+# random generator: drawing a name never touches the seeded random state of the run.
+FUNNY_WORDS_CMD = [sys.executable, "-m", "funny_words", "-n", "1", "-w", "2", "-d", "_"]
 
 
 def _generate_funny_name(fallback_hash: str | None = None) -> str:
-    """One two-word model_name from the funny-words CLI (pip package funny-words).
+    """One two-word model_name from the funny-words package (pip package funny-words), run as a module.
 
     The model_name is the run directory, so there is no substitute name: a
     missing or failing funny-words raises instead of inventing run_<hash>.
@@ -384,7 +415,10 @@ def _generate_funny_name(fallback_hash: str | None = None) -> str:
             "in the sca environment and the training image."
         ) from exc
     except subprocess.CalledProcessError as exc:
-        raise RuntimeError(f"funny-words failed (exit {exc.returncode}); no model_name generated") from exc
+        raise RuntimeError(
+            f"funny-words failed (exit {exc.returncode}); no model_name generated. Is the funny-words package "
+            f"installed in this environment ({sys.executable}; requirements.txt: funny-words==1.7)?"
+        ) from exc
     name = out.decode().strip()
     if not name or "None" in name:
         raise RuntimeError(f"funny-words returned no usable name: {name!r}")
@@ -411,14 +445,17 @@ def choose_run_name(cfg: Dict[str, Any], alias: Optional[str] = None) -> str:
         - cfg["dataset_alias"]
         - cfg["model_hash"]
         - cfg["model_name"]
+        - cfg["hash_identity"] (utils/hash_identity.resolve_run_hash)
 
     Returns:
         model_name
     """
-    h = make_experiment_hash(cfg)
+    from services.side_channel_core.utils.hash_identity import resolve_run_hash
+    from services.side_channel_core.utils.sweep_engine import load_registry
 
     project_root = Path(cfg["project"]["root"])
     mapping = _load_mapping(project_root)
+    h = resolve_run_hash(cfg, project_root, load_registry(project_root, heal=False), mapping, make_experiment_hash)
     # A name belongs to one hash: it is the run directory.
     used_names = {str(v) for k, v in mapping.items() if k != h}
 

@@ -13,42 +13,42 @@ const run = args => JSON.parse(execFileSync(E.python(), ['-m', 'services.visuali
   cwd: ROOT, env: { ...process.env, CUDA_VISIBLE_DEVICES: '', PYTHONPATH: [ROOT, path.join(ROOT, 'services/side_channel_core'), path.join(ROOT, 'services/side_channel_core/src')].join(':') },
   encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim().split('\n').pop());
 const menus = { rules: run(['static']).rules, refs: run(['refs', '--root', ROOT]) };
-const G = '/x/projects/DLSCA_ASCAD/config/graph_config.yaml';
-const P = '/x/projects/DLSCA_ASCAD/config/params.yaml';
+const G = '/x/projects/MY_PROJECT/config/graph_config.yaml';
+const P = '/x/projects/MY_PROJECT/config/params.yaml';
 
 test('choices.py reads every option list from the code, without errors', () => {
   assert.deepEqual(run(['static']).errors, []);
 });
 
 test('a graph job\'s type and plot_type are the validator\'s own sets', () => {
-  assert.deepEqual(M.options(menus, G, 'DLSCA_ASCAD', null, ['jobs', 3, 'type']).opts.sort(),
+  assert.deepEqual(M.options(menus, G, 'MY_PROJECT', null, ['jobs', 3, 'type']).opts.sort(),
     ['model_explanation', 'model_overlay', 'process_overlay', 'solo']);
-  assert.ok(M.options(menus, G, 'DLSCA_ASCAD', null, ['jobs', 0, 'plot_type']).opts.includes('barh'));
-  assert.equal(M.options(menus, G, 'DLSCA_ASCAD', null, ['jobs', 0, 'name']), null);          // free text: no menu
+  assert.ok(M.options(menus, G, 'MY_PROJECT', null, ['jobs', 0, 'plot_type']).opts.includes('barh'));
+  assert.equal(M.options(menus, G, 'MY_PROJECT', null, ['jobs', 0, 'name']), null);          // free text: no menu
 });
 
 test('processes follow the job\'s source', () => {
   const tree = { k: 'map', entries: [{ key: 'jobs', node: { k: 'list', items: [
     { k: 'map', entries: [{ key: 'source', node: { k: 'scalar', text: '"cross_validation"' } }] }] } }] };
-  assert.deepEqual(M.options(menus, G, 'DLSCA_ASCAD', tree, ['jobs', 0, 'processes', 0]).opts, ['train', 'validation']);
+  assert.deepEqual(M.options(menus, G, 'MY_PROJECT', tree, ['jobs', 0, 'processes', 0]).opts, ['train', 'validation']);
 });
 
 test('a dataset type, a sweep list item and a library-backed key', () => {
-  assert.deepEqual(M.options(menus, P, 'DLSCA_ASCAD', null, ['data', 2, 'type']).opts,
+  assert.deepEqual(M.options(menus, P, 'MY_PROJECT', null, ['data', 2, 'type']).opts,
     ['ASCADf', 'ASCADr', 'CHES_CTF_2018', 'AES_RD', 'DPAv4', 'AES_HD']);
-  assert.deepEqual(M.options(menus, P, 'DLSCA_ASCAD', null, ['sca', 'leakage_model', 0]).opts, ['HW', 'ID', 'MSB']);
+  assert.deepEqual(M.options(menus, P, 'MY_PROJECT', null, ['sca', 'leakage_model', 0]).opts, ['HW', 'ID', 'MSB']);
   // the optimizers of the run's framework (pytorch by default; keras: keras.optimizers, e.g. Lion)
-  const opt = M.options(menus, P, 'DLSCA_ASCAD', null, ['trainer', 'optimizer', 'type']);
+  const opt = M.options(menus, P, 'MY_PROJECT', null, ['trainer', 'optimizer', 'type']);
   assert.ok(!opt.free && opt.opts.includes('Adam') && opt.opts.includes('RMSprop') && opt.opts.includes('ASGD'));
   const keras = { k: 'map', entries: [{ key: 'deep_learning', node: { k: 'map', entries: [{ key: 'framework', node: { k: 'scalar', text: 'keras' } }] } }] };
-  const kopt = M.options(menus, P, 'DLSCA_ASCAD', keras, ['trainer', 'optimizer', 0, 'type']).opts;
+  const kopt = M.options(menus, P, 'MY_PROJECT', keras, ['trainer', 'optimizer', 0, 'type']).opts;
   assert.ok(kopt.includes('Lion') && !kopt.includes('ASGD'));
 });
 
 test('graph job models are the project\'s finished runs, typing still allowed', () => {
-  const withRuns = { ...menus, refs: { DLSCA_ASCAD: { runs: ['kite_pierce', 'angle_ox'] } } };
-  assert.deepEqual(M.options(withRuns, G, 'DLSCA_ASCAD', null, ['jobs', 1, 'models', 0]), { opts: ['kite_pierce', 'angle_ox'], free: true });
-  assert.deepEqual(M.options(withRuns, '/x/services/side_channel_core/config/master.yaml', '', null, ['default_project']).opts, ['DLSCA_ASCAD']);
+  const withRuns = { ...menus, refs: { MY_PROJECT: { runs: ['amber_falcon', 'birch_otter'] } } };
+  assert.deepEqual(M.options(withRuns, G, 'MY_PROJECT', null, ['jobs', 1, 'models', 0]), { opts: ['amber_falcon', 'birch_otter'], free: true });
+  assert.deepEqual(M.options(withRuns, '/x/services/side_channel_core/config/master.yaml', '', null, ['default_project']).opts, ['MY_PROJECT']);
 });
 
 test('a facet table of boxes becomes its arrangement', () => {
@@ -86,10 +86,10 @@ test('askError: the name an Add button asks for: typed, of its form, not taken',
 
 test('a framework menu keeps the other framework\'s options, marked where they are; other keyed menus do not', () => {
   const fw = name => ({ k: 'map', entries: [{ key: 'deep_learning', node: { k: 'map', entries: [{ key: 'framework', node: { k: 'scalar', text: name } }] } }] });
-  const keras = M.options(menus, P, 'DLSCA_ASCAD', fw('keras'), ['trainer', 'optimizer', 0, 'scheduler', 'type']);
+  const keras = M.options(menus, P, 'MY_PROJECT', fw('keras'), ['trainer', 'optimizer', 0, 'scheduler', 'type']);
   assert.ok(!keras.opts.includes('OneCycleLR') && keras.others.OneCycleLR === 'available in pytorch' && keras.others.CyclicLR === 'available in pytorch');
   assert.ok(Object.keys(keras.others).every(o => !keras.opts.includes(o)));          // never both choosable and marked
-  const torch = M.options(menus, P, 'DLSCA_ASCAD', fw('pytorch'), ['trainer', 'optimizer', 0, 'scheduler', 'type']);
+  const torch = M.options(menus, P, 'MY_PROJECT', fw('pytorch'), ['trainer', 'optimizer', 0, 'scheduler', 'type']);
   assert.ok(torch.opts.includes('OneCycleLR') && torch.others.CosineDecay === 'available in keras' && !('none' in torch.others));
   const country = { k: 'map', entries: [{ key: 'timezone', node: { k: 'map', entries: [{ key: 'current_country', node: { k: 'scalar', text: 'Taiwan' } }] } }] };
   const rule = (menus.rules['master.yaml'] || []).find(r => r.by && r.by.key !== 'deep_learning.framework');

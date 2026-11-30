@@ -9,8 +9,8 @@ const { execFileSync, spawnSync } = require('child_process');
 const C = require('../commands');
 
 test('make lines quote values and drop empty ones', () => {
-  assert.equal(C.makeLine('experiment', { ENV: 'dev', PROJECT: 'DLSCA_ASCAD', QUEUE: 'fig26', FORCE: '' }),
-    'make experiment ENV=dev PROJECT=DLSCA_ASCAD QUEUE=fig26');
+  assert.equal(C.makeLine('experiment', { ENV: 'dev', PROJECT: 'MY_PROJECT', QUEUE: 'peony', FORCE: '' }),
+    'make experiment ENV=dev PROJECT=MY_PROJECT QUEUE=peony');
   assert.equal(C.makeLine('orchestrate', { MODEL_ID: "a b'c" }), `make orchestrate MODEL_ID='a b'\\''c'`);
   assert.equal(C.makeLine('graph', { GRAPH_ID: 64 }), 'make graph GRAPH_ID=64');
   assert.throws(() => C.makeLine('x; rm -rf /', {}), /bad make target/);
@@ -18,46 +18,49 @@ test('make lines quote values and drop empty ones', () => {
 });
 
 test('sessions, logs and the env', () => {
-  assert.equal(C.session('DLSCA_ASCAD'), 'tf-DLSCA_ASCAD');
+  assert.equal(C.session('MY_PROJECT'), 'tf-MY_PROJECT');
   assert.equal(C.session('a b/c'), 'tf-a_b_c');
-  assert.equal(C.logFile('queue', { QUEUE: 'fig26', ENV: 'dev' }, 'DLSCA_ASCAD'), 'projects/DLSCA_ASCAD/artifacts/dev/tmux_logs/fig26.txt');
-  assert.equal(C.logFile('orchestrate', { MODEL_ID: 'ASCAD_MLPbest', DATASET: 'ascad', ENV: 'prod' }, 'DLSCA_ASCAD'),
-    'projects/DLSCA_ASCAD/artifacts/prod/tmux_logs/orchestrate_ASCAD_MLPbest_ascad.txt');
+  assert.equal(C.logFile('queue', { QUEUE: 'peony', ENV: 'dev' }, 'MY_PROJECT'), 'projects/MY_PROJECT/artifacts/dev/tmux_logs/peony.txt');
+  assert.equal(C.logFile('orchestrate', { MODEL_ID: 'ASCAD_MLPbest', DATASET: 'ascad', ENV: 'prod' }, 'MY_PROJECT'),
+    'projects/MY_PROJECT/artifacts/prod/tmux_logs/orchestrate_ASCAD_MLPbest_ascad.txt');
   assert.equal(C.logFile('queue', { QUEUE: '../x', ENV: 'dev' }, 'P'), 'projects/P/artifacts/dev/tmux_logs/.._x.txt');
   assert.throws(() => C.logFile('test', { ENV: 'dev' }, ''), /no project folder/);
   assert.throws(() => C.logFile('test', {}, 'P'), /no ENV/);
   assert.match(C.envLine('make judge'), /conda activate sca && make judge$/);
   assert.equal(C.quote("it's"), `'it'\\''s'`);
-  assert.equal(C.ownLine(), '{ [ ! -d projects ] || [ -z "$(find projects -not -user "$(id -u)" -print -quit 2>/dev/null)" ] || ' +
-    'sudo chown -R "$(id -u):$(id -g)" projects; }');
-  assert.match(C.ownLine(true), /sudo -n chown/);
-  assert.match(C.shortLine('make judge'), /^\{ \[ ! -d projects \] \|\| \[ -z .*find projects -not -user.* \] \|\| sudo chown -R .* projects; \} && source .*conda activate sca && make judge$/);
-  assert.equal(C.logFile('orchestrate', { MODEL_ID: 'M', DATASET: 'd', ENV: 'dev', BATCH: 'fig26' }, 'P'), 'projects/P/artifacts/dev/tmux_logs/fig26.txt');
-  assert.match(C.shortLine('make graph GRAPH_ID=83', '/repo root'), /^cd '\/repo root' && \{ \[ ! -d projects \]/);   // the Makefile is at the root
+  // no sudo: a file of someone else under projects/ is named, never taken over, and the line never fails
+  assert.equal(C.ownLine(), '{ f="$(find projects -not -user "$(id -u)" -print -quit 2>/dev/null)"; [ -z "$f" ] || ' +
+    'echo "projects/ holds files not owned by $(id -un) (first: $f): TraceFlow cannot write or remove them"; }');
+  assert.doesNotMatch(C.ownLine(), /sudo|chown/);
+  assert.match(C.shortLine('make judge'), /^\{ f="\$\(find projects -not -user.*cannot write or remove them"; \} && source .*conda activate sca && make judge$/);
+  assert.equal(C.logFile('orchestrate', { MODEL_ID: 'M', DATASET: 'd', ENV: 'dev', BATCH: 'peony' }, 'P'), 'projects/P/artifacts/dev/tmux_logs/peony.txt');
+  assert.match(C.shortLine('make graph GRAPH_ID=83', '/repo root'), /^cd '\/repo root' && \{ f="\$\(find projects/);   // the Makefile is at the root
 });
 
 test('the busy pattern matches a running make orchestrate/experiment/test only', () => {
   const re = new RegExp(C.BUSY_PATTERN);
-  assert.ok(re.test('make experiment ENV=dev PROJECT=DLSCA_ASCAD QUEUE=fig26'));
+  assert.ok(re.test('make experiment ENV=dev PROJECT=MY_PROJECT QUEUE=peony'));
   assert.ok(re.test('make orchestrate ENV=dev PROJECT=P'));
   assert.ok(re.test('/usr/bin/make ENV=dev PROJECT=P test'));
   assert.ok(!re.test('make graph GRAPH_ID=1'));
   assert.ok(!re.test('bash -lc set -o pipefail; source x && make experiment ENV=dev'));   // the wrapper, not make
   assert.ok(!re.test('python -m pytest tests/'));
   assert.ok(!re.test("node -e assert.match(x, /make experiment ENV=dev/)"));                   // mentions it only
-  assert.ok(re.test('make -C /repo experiment QUEUE=fig2'));
-  assert.ok(re.test('python -m core.cli orchestrate-cmd --project DLSCA_ASCAD --dataset ascad --model-id M --env dev'));
+  assert.ok(re.test('make -C /repo experiment QUEUE=bluet'));
+  assert.ok(re.test('python -m core.cli orchestrate-cmd --project MY_PROJECT --dataset ascad --model-id M --env dev'));
   assert.ok(re.test('/usr/bin/python3.10 -m core.cli test-cmd --project P'));
-  assert.ok(re.test('make reproduce ENV=dev PROJECT=DLSCA_ASCAD BATCH=fig26'));
-  assert.ok(re.test('make import ENV=dev PROJECT=ZvW MODEL=zaid_ascad_n0'));                // make import starts the stack too
-  assert.ok(re.test('/venv/bin/python -m core.cli train-cmd --project DLSCA_ASCAD --env dev -n a,b'));
+  assert.ok(re.test('make reproduce ENV=dev PROJECT=MY_PROJECT BATCH=peony'));
+  assert.ok(re.test('make import ENV=dev PROJECT=EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released MODEL=mlp_best_desync0_released'));                // make import starts the stack too
+  assert.ok(re.test('/venv/bin/python -m core.cli train-cmd --project MY_PROJECT --env dev -n a,b'));
   assert.ok(!re.test('python -m core.cli list-cmd'));
 });
 
 const tmux = spawnSync('tmux', ['-V']).status === 0;
-const conda = spawnSync('bash', ['-lc', 'conda info --base']).status === 0;
+// The tmux test runs a line in the sca env: only where activating it works (a CI runner may have conda without it).
+const conda = spawnSync('bash', ['-lc', 'source "$(conda info --base)/etc/profile.d/conda.sh" && conda activate sca && '
+  + 'python -c "import sys; sys.exit(0 if sys.prefix.rstrip(\'/\').endswith(\'/sca\') else 1)"']).status === 0;
 
-test('tmuxStart runs the line in the env, logs it, keeps the session open', { skip: !(tmux && conda) && 'tmux or conda missing', timeout: 60000 }, async () => {
+test('tmuxStart runs the line in the env, logs it, keeps the session open', { skip: !(tmux && conda) && 'tmux, or a working sca conda env, missing', timeout: 60000 }, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-'));
   const name = `tf-test-${process.pid}`;
   try {
@@ -77,7 +80,8 @@ test('tmuxStart runs the line in the env, logs it, keeps the session open', { sk
 });
 
 test('the container log names the container on every line, in colour, as make orchestrate does', () => {
-  assert.match(C.containerLogLine(), /nerdctl logs -f --tail 100 "\$c" 2>&1 \| sed -u "s\/\^\/\\x1b\[1;36m\$c \|\\x1b\[0m\/"$/);
+  assert.match(C.containerLogLine(), /^c="\$\(podman ps --format/);                                       // rootless: no sudo
+  assert.match(C.containerLogLine(), /podman logs -f --tail 100 "\$c" 2>&1 \| sed -u "s\/\^\/\\x1b\[1;36m\$c \|\\x1b\[0m\/"$/);
 });
 
 test('the log file gets plain text: colour codes and redrawn progress bars removed, the terminal keeps them', () => {

@@ -2,7 +2,7 @@
 """
 Experiment queue: run the commands lined up under one key, one after another.
 
-    make experiment ENV=dev PROJECT=DLSCA_ASCAD QUEUE=fig6 [FORCE=1]
+    make experiment ENV=dev PROJECT=EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow QUEUE=mlpbest_d0 [FORCE=1]
 
 Reads projects/<P>/config/experiment_queue.yaml, a mapping of queue name to a
 list of `make ...` commands, and runs the commands of QUEUE in the order they
@@ -24,7 +24,7 @@ the queue ends.
 Every command also gets BATCH=<queue> and one BATCH_ID=<queue>-<UTC start> for
 this execution, so the runs of the queue can be found together later
 (run_registry.json "batches" / "batch_ids"; make find_model with
-`path: batches, contains: fig6`). See services/side_channel_core/utils/batch.py.
+`path: batches, contains: mlpbest_d0`). See services/side_channel_core/utils/batch.py.
 
 Author: Shraddha Mishra
 """
@@ -53,7 +53,7 @@ logger = logging.getLogger("experiment_queue")
 _MAKE_ENV = ("MAKEFLAGS", "MFLAGS", "MAKELEVEL", "MAKEOVERRIDES", "IMAGE_TAG")
 # The run selectors the Makefile exports (its `export` lines) and declares with
 # ?=: an exported value reaches a child make as its default, so `make experiment
-# QUEUE=fig3 MODELS=x` (or REPEAT=3, or a MODEL_ID left in the shell) would
+# QUEUE=<QUEUE> MODELS=x` (or REPEAT=3, or a MODEL_ID left in the shell) would
 # narrow or repeat every queued line. None reaches a queued command; the queue
 # passes the ones it owns on the line itself (ENV, PROJECT, BATCH, BATCH_ID, FORCE).
 _RUN_VARIABLES = (
@@ -115,7 +115,7 @@ def build_argv(command: str, *, project: str, env: Optional[str], force: bool) -
 
 
 def batch_id_for(queue: str) -> str:
-    """One execution of a queue: <queue>-<UTC start time>, e.g. fig6-20261006T083000Z."""
+    """One execution of a queue: <queue>-<UTC start time>, e.g. mlpbest_d0-20261006T083000Z."""
     return f"{queue}-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"
 
 
@@ -257,7 +257,7 @@ def main() -> None:
 
     parser = argparse.ArgumentParser(description="Run the experiments lined up under one queue.")
     parser.add_argument("--project", "-p", required=True)
-    parser.add_argument("--queue", "-q", required=True, help="top-level key of the queue file, e.g. fig6")
+    parser.add_argument("--queue", "-q", required=True, help="top-level key of the queue file, e.g. mlpbest_d0")
     parser.add_argument("--env", "-e", default=None)
     parser.add_argument("--force", action="store_true", help="add FORCE=1 to every command")
     parser.add_argument("--config", default=None, help="default: projects/<project>/config/experiment_queue.yaml")

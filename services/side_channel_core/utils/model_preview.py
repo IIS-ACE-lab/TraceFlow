@@ -47,6 +47,7 @@ from typing import Any, Dict, List, Mapping, Optional, Tuple
 import yaml
 
 from services.side_channel_core.src.core.model_contract_resolver import is_named_architecture
+from services.side_channel_core.utils.path_utils import portable_paths
 from services.side_channel_core.utils.seal import seal_text
 
 
@@ -485,7 +486,8 @@ def save_resolved_model_preview(
     Must be called after resolve_model_contract(...) and before build_model(...).
     """
     output_dir = get_resolved_model_output_dir(cfg, env=env, model_name=model_name)
-    payload = extract_resolved_model_payload(cfg, env=env, model_name=model_name)
+    # Paths (e.g. data.database) relative to the repository root
+    payload = portable_paths(extract_resolved_model_payload(cfg, env=env, model_name=model_name))
 
     yaml_path = output_dir / "resolved_model.yaml"
     json_path: Optional[Path] = output_dir / "resolved_model.json" if save_json else None

@@ -29,6 +29,7 @@ utils/
 ├── graph_config_sync.py              # artifacts/done_model_names.yaml, graph_config top models
 ├── h5_metadata_utils.py              # batch/metadata unpacking, metric gating
 ├── h5_utils.py                       # HDF5 inspection and sample counting
+├── hash_identity.py                  # a planned run's hash: rule 2 for a new run, an earlier run keeps its own
 ├── key_enumeration_helper.py         # completed-cycle key enumeration integration
 ├── key_recovery_helper.py            # final combined key-recovery summary
 ├── label_checks.py                   # verify stored labels match leakage model
@@ -50,22 +51,20 @@ utils/
 ├── sca_sweep.py                      # conditional sca: search-space compiler
 ├── secrets.py                        # read secrets from .env files / env vars
 ├── seed.py                           # seed Python/NumPy/PyTorch
-├── status_store.py                   # CI pipeline status dict
+├── split_record.py                   # the rows and folds a run trained on, beside its snapshot (use-and-warn)
 ├── sweep_engine.py                   # grid expansion, run identity, run_registry.json
 ├── sweep_runner.py                   # train sweep with retry/resume/filters
 ├── sweep_test_runner.py              # test sweep over trained runs
 ├── test_registry.py                  # artifacts/test_registry.json store
 ├── timestamps.py                     # every written timestamp, in master.yaml's timezone (city -> IANA zone)
 ├── tree_view.py                      # print directory tree (standalone script)
-├── type_coerce.py                    # strict config type coercion
-└── README.pdf                        # old rendered README
+└── type_coerce.py                    # strict config type coercion
 ```
 
 ## Used by
 - `src/sca/train.py`, `src/sca/test.py`, `src/core/{cli,orchestrator,monitor,graph_manager,model}.py`, `src/sca/{ascad_data_loader,metrics,key_recovery}.py`.
 - `services/mlops` (`core/optuna_lite.py`, `core/trial_compiler.py`, `core/optuna_runner*.py`, `utils/scc_bridge*.py`, `utils/registry_repair.py`).
 - `services/graph_manager/{graph_manager,metric_catalog}.py`, `services/model_judge/model_judge.py`, `services/visualization/clearml/clearml_tracker.py`.
-- `ci_cd/pipeline_utils.py` (`status_store`).
 - `tests/unit/test_key_enumeration.py`, `tests/unit/test_graph_manager.py`.
 - Standalone scripts, not imported: `flat_size.py`, `tree_view.py`.
 

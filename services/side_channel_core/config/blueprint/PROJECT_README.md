@@ -11,7 +11,7 @@ dataset file, and the source is written next to it.
 
 | Source | Where | Used for |
 |---|---|---|
-| <authors, title, venue> | `paper/.../<file>.pdf` | the claims (sections, tables, figures) |
+| <authors, title, venue> | <where the paper is: a DOI or a file> | the claims (sections, tables, figures) |
 | <their code and released models> | <repository, commit> | architectures, settings, dataset files |
 
 ## The claims under test
@@ -101,8 +101,9 @@ A run two queues share (the same hash) is trained once.
 |---|---|---|---|
 | `<queue>` | S1 | <n> | |
 
-Run order: <the smallest first, as the pilot>. `sca.attack_byte` changes between dataset families: never
-mix them in one queue.
+Run order: <the smallest first, as the pilot>. With `sca.attack_byte` left empty each run takes its data
+entry's byte, so datasets of different families can share a queue; `sca.leakage_model` and the `trainer:`
+lists are shared by every command of a queue.
 
 ## Open decisions (owner)
 

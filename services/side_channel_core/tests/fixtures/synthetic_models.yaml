@@ -1,0 +1,97 @@
+# A test fixture: small synthetic layer-list models written for the tests (600-sample traces).
+model:
+  # a CNN of one block, no pooling first
+  - model_id: "SYN_CNN_1block"
+    architecture: "CNN"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Conv1d: {in_channels: 1, out_channels: 8, kernel_size: 1, stride: 1, padding: 0, activation: "selu"}
+        - BatchNorm1d: {num_features: 8, momentum: 0.01, eps: 1.0e-3}
+        - Pooling: {dim: 1, type: "avg", kernel_size: 2, stride: 2}
+        - Flatten: {}
+        - Linear: {in_features: 2400, out_features: 12, activation: "selu"}
+        - Linear: {in_features: 12, out_features: 12, activation: "selu"}
+        - Linear: {in_features: 12, out_features: "auto", weight_init: xavier_uniform}   # the output layer's own initialiser
+
+  # a CNN of three blocks, no pooling first: 600 -> 300 -> 20 -> 4 samples
+  - model_id: "SYN_CNN_3blocks"
+    architecture: "CNN"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Conv1d: {in_channels: 1, out_channels: 8, kernel_size: 1, stride: 1, padding: 0, activation: "selu"}
+        - BatchNorm1d: {num_features: 8, momentum: 0.01, eps: 1.0e-3}
+        - Pooling: {dim: 1, type: "avg", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 8, out_channels: 16, kernel_size: 15, stride: 1, padding: "same", activation: "selu"}
+        - BatchNorm1d: {num_features: 16, momentum: 0.01, eps: 1.0e-3}
+        - Pooling: {dim: 1, type: "avg", kernel_size: 15, stride: 15}
+        - Conv1d: {in_channels: 16, out_channels: 32, kernel_size: 3, stride: 1, padding: 1, activation: "selu"}
+        - BatchNorm1d: {num_features: 32, momentum: 0.01, eps: 1.0e-3}
+        - Pooling: {dim: 1, type: "avg", kernel_size: 5, stride: 5}
+        - Flatten: {}
+        - Linear: {in_features: 128, out_features: 16, activation: "selu"}
+        - Linear: {in_features: 16, out_features: 16, activation: "selu"}
+        - Linear: {in_features: 16, out_features: 16, activation: "selu"}
+        - Linear: {in_features: 16, out_features: "auto", weight_init: xavier_uniform}
+
+  # the same with no activation on the first convolution
+  - model_id: "SYN_CNN_3blocks_linear_first"
+    architecture: "CNN"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Conv1d: {in_channels: 1, out_channels: 8, kernel_size: 1, stride: 1, padding: 0}
+        - BatchNorm1d: {num_features: 8, momentum: 0.01, eps: 1.0e-3}
+        - Pooling: {dim: 1, type: "avg", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 8, out_channels: 16, kernel_size: 15, stride: 1, padding: "same", activation: "selu"}
+        - BatchNorm1d: {num_features: 16, momentum: 0.01, eps: 1.0e-3}
+        - Pooling: {dim: 1, type: "avg", kernel_size: 15, stride: 15}
+        - Conv1d: {in_channels: 16, out_channels: 32, kernel_size: 3, stride: 1, padding: 1, activation: "selu"}
+        - BatchNorm1d: {num_features: 32, momentum: 0.01, eps: 1.0e-3}
+        - Pooling: {dim: 1, type: "avg", kernel_size: 5, stride: 5}
+        - Flatten: {}
+        - Linear: {in_features: 128, out_features: 16, activation: "selu"}
+        - Linear: {in_features: 16, out_features: 16, activation: "selu"}
+        - Linear: {in_features: 16, out_features: "auto", weight_init: xavier_uniform}
+
+  # Pooling first, then two blocks: 600 -> 300 -> 20 -> 4 samples
+  - model_id: "SYN_PREPOOL_CNN_2blocks"
+    architecture: "CNN"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Pooling: {dim: 1, type: "avg", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 1, out_channels: 16, kernel_size: 15, stride: 1, padding: "same", activation: "selu"}
+        - BatchNorm1d: {num_features: 16, momentum: 0.01, eps: 1.0e-3}
+        - Pooling: {dim: 1, type: "avg", kernel_size: 15, stride: 15}
+        - Conv1d: {in_channels: 16, out_channels: 32, kernel_size: 3, stride: 1, padding: 1, activation: "selu"}
+        - BatchNorm1d: {num_features: 32, momentum: 0.01, eps: 1.0e-3}
+        - Pooling: {dim: 1, type: "avg", kernel_size: 5, stride: 5}
+        - Flatten: {}
+        - Linear: {in_features: 128, out_features: 16, activation: "selu"}
+        - Linear: {in_features: 16, out_features: 16, activation: "selu"}
+        - Linear: {in_features: 16, out_features: "auto", weight_init: xavier_uniform}   # the output layer's own initialiser
+
+  # Pooling first, then the Flatten of an MLP of two hidden layers of 12
+  - model_id: "SYN_PREPOOL_MLP_2x12"
+    architecture: "MLP"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Pooling: {dim: 1, type: "avg", kernel_size: 2, stride: 2}
+        - Flatten: {}
+        - Linear: {in_features: 300, out_features: 12, activation: "selu", weight_init: xavier_uniform}
+        - Linear: {in_features: 12, out_features: 12, activation: "selu", weight_init: xavier_uniform}
+        - Linear: {in_features: 12, out_features: "auto", weight_init: xavier_uniform}
+
+  # Pooling first, then an MLP of one hidden layer of 4
+  - model_id: "SYN_PREPOOL_MLP_1x4"
+    architecture: "MLP"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Pooling: {dim: 1, type: "avg", kernel_size: 3, stride: 3}
+        - Flatten: {}
+        - Linear: {in_features: 200, out_features: 4, activation: "selu"}
+        - Linear: {in_features: 4, out_features: "auto", weight_init: xavier_uniform}

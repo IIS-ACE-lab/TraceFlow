@@ -1,0 +1,50 @@
+2026-11-30 16:12:22 [INFO] Training: ClearML tracker enabled=False failure_reason=clearml disabled under visualization.clearml.enabled for project EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released
+2026-11-30 16:12:23 [INFO] Training: Device NVIDIA GeForce RTX 5090 (cuda); probe v1: 0.002572 s/step -> projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/device.yaml
+2026-11-30 16:12:23 [INFO] Training: Model contract already resolved upstream by scc; skipping second resolve_model_contract().
+2026-11-30 16:12:23 [INFO] Training: 
+========================================================================================
+RESOLVED DYNAMIC MODEL BEFORE TRAINING
+========================================================================================
+model_id        : imported
+architecture    : MLP
+resolver_mode   : scc
+layers          : 7
+framework       : keras (Keras 3, torch backend)
+seed            : 42
+epochs          : 1
+batch_size      : 256
+optimizer       : Adam args={}
+learning_rate   : 0.001
+weight_decay    : None
+scheduler       : none
+loss            : CrossEntropyLoss reduction=mean label_smoothing=0.0
+cross_entropy   : metric computed as keras.losses.categorical_crossentropy of the logits, like the loss
+grad_clip_norm  : None
+early_stopping  : False
+monitor_metric  : None
+output_transform: Softmax
+initialisation  : deep_learning.keras: glorot_uniform  / bias zeros 
+checkpointing   : validation=False test.load_model=final_epoch
+leakage_model   : ID  attack_byte=2  variant=None
+cross_validation: enabled=False n_folds=None strategy=None shuffle=None
+perform_attack  : validation={'attack_times': 0, 'shuffle': False, 'attack_distribution': 'full_population'} test={'attack_times': 1, 'shuffle': False, 'attack_distribution': 'full_population'} step=1 ge_thresholds=1
+source          : resolved architecture_args.layers
+----------------------------------------------------------------------------------------
+[00] Flatten
+[01] Linear           in_features=700 out_features=200 activation=relu bias=True
+[02] Linear           in_features=200 out_features=200 activation=relu bias=True
+[03] Linear           in_features=200 out_features=200 activation=relu bias=True
+[04] Linear           in_features=200 out_features=200 activation=relu bias=True
+[05] Linear           in_features=200 out_features=200 activation=relu bias=True
+[06] Linear           in_features=200 out_features=256 bias=True
+========================================================================================
+
+2026-11-30 16:12:23 [INFO] Training: Resolved model YAML saved at: projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/model/resolved_model.yaml
+2026-11-30 16:12:23 [INFO] Training: Resolved model JSON saved at: projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/model/resolved_model.json
+2026-11-30 16:12:23 [INFO] Training: Using device: cuda
+2026-11-30 16:34:42 [INFO] Training: Model import gate: passed on 1000 test traces (max |dp| 0, max rel 0; same top class 1000)
+2026-11-30 16:34:42 [INFO] Training: Model import: released/files/mlp_best_ascad_desync0_node200_layernb6_epochs200_classes256_batchsize100.h5 (d97a6e0f7427) published as mlp_best_desync0_released, report projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/model/mlp_best_desync0_released_import.json
+2026-11-30 16:34:42 [INFO] Training: Training completed for model: mlp_best_desync0_released
+2026-11-30 16:34:42 [INFO] Training: 
+================================================================================
+# tfseal1:GccAI2lpxHNkjy9BdSNTRcio9A3GgouOySROnvGTuCs=:cD+1RLm3uqOEzTigoz59Rubo3+rWXb6nqXbyP2k5tr/YO8s5KjKxOA+R64sWNAoeHg1QFUUqW8Gl11Htim9cDA==

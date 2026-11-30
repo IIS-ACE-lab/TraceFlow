@@ -110,7 +110,7 @@ from itertools import combinations
 from pathlib import Path
 from typing import Any, Dict, Mapping, Optional, Sequence, TextIO, Union
 
-from utils.path_utils import resolve_path
+from utils.path_utils import portable_paths, resolve_path
 from utils.seal import check as check_seal, seal_text, strip as strip_seal
 from sca.dataset_types import resolved_variant
 
@@ -4555,9 +4555,7 @@ def _atomic_write_json(
     )
 
     serialized = json.dumps(
-        _to_builtin(
-            payload
-        ),
+        portable_paths(_to_builtin(payload)),  # paths relative to the repository root
         indent=2,
         sort_keys=True,
         allow_nan=False,
@@ -4652,9 +4650,7 @@ def _append_jsonl(
     )
 
     line = json.dumps(
-        _to_builtin(
-            payload
-        ),
+        portable_paths(_to_builtin(payload)),  # paths relative to the repository root
         separators=(",", ":"),
         sort_keys=True,
         allow_nan=False,

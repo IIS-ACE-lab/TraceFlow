@@ -77,7 +77,7 @@ class DatasetType:
         return self.required | self.optional | {"name", "type", "alias", *TEST_TIME_KEYS}
 
 
-# The keys of every ASCAD v1 entry of DLSCA_ASCAD (ASCAD.h5, its desync files and the raw
+# The keys of every ASCAD v1 data entry (ASCAD.h5, its desync files and the raw
 # ATMega8515 traces) and of the blueprint params.yaml.
 _ASCAD_V1_REQUIRED = frozenset({"database", "profiling_range", "attack_range", "test_range", "target_range"})
 _ASCAD_V1_OPTIONAL = frozenset({

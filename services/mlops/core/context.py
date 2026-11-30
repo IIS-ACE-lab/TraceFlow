@@ -133,8 +133,8 @@ def find_project_block(auto_mlops_cfg: Json, *, project_name: str) -> Dict[str, 
     auto_mlops.yaml project block is a LIST in your current YAML.
     Example:
       project:
-        - name: DLSCA_ASCAD
-          root: "DLSCA_ASCAD/"
+        - name: <PROJECT>
+          root: "<PROJECT>/"
           overrides: {...}
           hypotheses: [...]
     """

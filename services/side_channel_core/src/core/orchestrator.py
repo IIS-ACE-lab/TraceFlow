@@ -170,9 +170,9 @@ def _force_queue(
     this pass plans (`planned`: sweep_engine.planned_hashes, the current sweep
     lists) before the planner generates a new hash. A run planned under other
     settings is not retrained, nor a DONE run another batch holds (`batch`:
-    (BATCH, BATCH_ID); another figure's curve, batch.held_by_another_batch):
-    on 2026-10-20 fig20's FORCE retrained five runs of an earlier fig20 sweep
-    and fig24's haberdashery_flock. MODELS=<name> retrains any run by name.
+    (BATCH, BATCH_ID); another queue's curve, batch.held_by_another_batch):
+    on 2026-10-20 a queue's FORCE retrained five runs of its earlier sweep
+    and a DONE run of another queue. MODELS=<name> retrains any run by name.
 
     On the first FORCE pass of a session, every scoped run of run_registry.json
     not yet trained in this session is marked queued in run_registry.json and
@@ -268,7 +268,7 @@ def _unqueue_forced(project_root: Path, model_hash: str) -> bool:
     the trial number, sweep size and session of the training its folder holds
     (its params_out snapshot's runtime block): nothing of it was trained again.
     Marked INTERRUPTED, a DONE run whose folder is intact read as broken, and
-    a resume would train it again (fig20's FORCE restart stopped on
+    a resume would train it again (a FORCE restart stopped on
     2026-10-20). True when the run was one.
     """
     registry = load_registry(project_root)

@@ -14,7 +14,7 @@ LAYERS = [{"name": "Flatten", "group": "shape", "args": {}, "out": [700]},
 
 
 def request(**extra):
-    return {"title": "ASCAD_MLPbase", "subtitle": "DLSCA_ASCAD · MLP · keras", "facts": [["Input", "1 × 700"], ["Weights", ""]],
+    return {"title": "ASCAD_MLPbase", "subtitle": "ASCAD_FIXTURE · MLP · keras", "facts": [["Input", "1 × 700"], ["Weights", ""]],
             "layers": LAYERS, "max": 700, "model_id": "ASCAD_MLPbase", "env": "dev",
             "export": {"formats": ["png", "pdf", "svg"], "png": {"dpi": 100}, "margin": 0.05}, **extra}
 
@@ -50,7 +50,7 @@ def test_it_is_saved_as_graph_manager_saves_and_copied_into_the_runs_with_these_
     try:
         if os.access(locked, os.W_OK):
             pytest.skip("running as root: every folder is writable")
-        out = MD.download("DLSCA_ASCAD", request())
+        out = MD.download("ASCAD_FIXTURE", request())
     finally:
         os.chmod(locked, stat.S_IRWXU)
     assert [os.path.basename(p) for p in out["written"]] == ["ASCAD_MLPbase.png", "ASCAD_MLPbase.pdf", "ASCAD_MLPbase.svg"]
@@ -65,15 +65,18 @@ def test_it_is_saved_as_graph_manager_saves_and_copied_into_the_runs_with_these_
 
 def test_only_the_formats_ticked_and_graph_manager_refuses_what_it_refuses(tmp_path, monkeypatch):
     monkeypatch.setattr(MD, "_preview_dir", lambda project, env: tmp_path)
-    out = MD.download("DLSCA_ASCAD", request(model_id="", export={"formats": ["svg"]}))
+    out = MD.download("ASCAD_FIXTURE", request(model_id="", export={"formats": ["svg"]}))
     assert [os.path.basename(p) for p in out["written"]] == ["ASCAD_MLPbase.svg"] and out["copied"] == []
     with pytest.raises(Exception, match="jpg|jpeg|JPG"):
-        MD.download("DLSCA_ASCAD", request(model_id="", export={"formats": ["jpg"]}))
+        MD.download("ASCAD_FIXTURE", request(model_id="", export={"formats": ["jpg"]}))
 
 
-def test_the_preview_folder_is_params_yamls_paths_model_preview():
-    path = MD._preview_dir("DLSCA_ASCAD", "staging")
-    assert path.parts[-3:] == ("artifacts", "staging", "model_preview")
+def test_the_preview_folder_is_params_yamls_paths_model_preview(tmp_path, monkeypatch):
+    from services.side_channel_core.tests.fixtures import project as fixture_project
+
+    fixture_project.install(monkeypatch, tmp_path)
+    path = MD._preview_dir("ASCAD_FIXTURE", "staging")
+    assert path == fixture_project.project_root(tmp_path) / "artifacts" / "staging" / "model_preview"
 
 
 TRACE = {"values": [0.1, 0.5, -0.2, 0.3], "band": [[0.0, 0.4, -0.3, 0.2], [0.2, 0.6, -0.1, 0.4]], "lo": -0.3, "hi": 0.6}
@@ -148,12 +151,12 @@ def test_the_file_names_the_model_the_run_and_the_trace_and_trace_lines_of_a_run
     monkeypatch.setattr(MD, "_preview_dir", lambda project, env: preview)
     monkeypatch.setattr(MD, "_runs_drawn", lambda project, model_id, layers: ([("r1", r1), ("r2", r2)], []))
     layers = [{**layer, "trace": TRACE} for layer in LAYERS]
-    out = MD.download("DLSCA_ASCAD", request(layers=layers, traces=True, run="r1", tag="trace_ascad_t0-9",
+    out = MD.download("ASCAD_FIXTURE", request(layers=layers, traces=True, run="r1", tag="trace_ascad_t0-9",
                                              name="ASCAD_MLPbase__r1__trace_ascad_t0-9", export={"formats": ["png"]}))
     assert [os.path.basename(p) for p in out["written"]] == ["ASCAD_MLPbase__r1__trace_ascad_t0-9.png"]
     assert [os.path.relpath(p, tmp_path) for p in out["copied"]] == [os.path.join("r1", "model", "r1_diagram__trace_ascad_t0-9.png")]
     assert out["skipped"] == ["r2"], "r2's folder does not get lines drawn through r1's weights"
-    out = MD.download("DLSCA_ASCAD", request(run="r1", name="ASCAD_MLPbase__r1", export={"formats": ["png"]}))
+    out = MD.download("ASCAD_FIXTURE", request(run="r1", name="ASCAD_MLPbase__r1", export={"formats": ["png"]}))
     assert sorted(os.path.relpath(p, tmp_path) for p in out["copied"]) == [os.path.join("r1", "model", "r1_diagram.png"),
                                                                             os.path.join("r2", "model", "r2_diagram.png")]
 
@@ -180,18 +183,6 @@ def test_traceflow_is_the_default_and_keeps_the_planner_s_colours():
     assert (MD.C["convolution"], MD.C["pooling"], MD.C["dense"], MD.C["page"]) == ("#1A85FF", "#D18616", "#652D90", "#FFFFFF")
     with pytest.raises(ValueError, match="diagram theme 'vaporwave'"):
         MD.figure(request(theme="vaporwave"))
-
-
-def test_the_paper_figures_take_their_themes_from_services_visualization_utils():
-    from pathlib import Path
-
-    root = Path(__file__).resolve().parents[4]
-    system = root / "paper" / "draft_4" / "figures" / "system"
-    assert not (system / "fig_theme.py").exists()
-    for script in sorted(system.glob("*.py")):
-        text = script.read_text(encoding="utf-8")
-        if "fig_theme" in text:
-            assert "from services.visualization.utils import fig_theme" in text, script.name
 
 
 def test_every_layer_s_arguments_wrap_at_the_one_measure_the_longest_sets():

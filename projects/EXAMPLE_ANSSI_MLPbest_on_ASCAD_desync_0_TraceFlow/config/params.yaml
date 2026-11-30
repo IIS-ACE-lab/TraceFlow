@@ -1,0 +1,268 @@
+# projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow/config/params.yaml
+#
+# ANSSI's MLPbest architecture (Benadjila et al., JCEN 2020) trained by TraceFlow on ASCAD (fixed key, desync 0):
+# Keras 3 on torch with Keras 2.1.1's optimizer arguments, Glorot uniform weights, zero biases, no trace scaling,
+# RMSprop 1e-5, 200 epochs, batch 100, 10-fold cross-validation (fold k seeded 42 + k), then a refit on all 50,000
+# profiling traces (seed 42), tested as ANSSI's ASCAD_test_models.py tests a model: one attack, in file order, on
+# the first 1,000 attack traces (a rank at every trace: ANSSI's every 10th is a subset); the _released example tests ANSSI's model the same way.
+# data[]: test 0-999 of the attack traces (ANSSI's num_traces 1000), validation 9,000-10,000; budget 1,000.
+
+deep_learning:
+  framework: keras
+  pytorch:
+    grad_clip_norm: null
+    weight_init: xavier_uniform
+    weight_init_args:
+      gain: 1.0
+    bias_init: zeros
+    bias_init_args: {}
+    optimizer_args:
+      RMSprop:
+        alpha: 0.99
+        eps: 1.0e-08
+        momentum: 0.0
+        centered: false
+      Adam:
+        betas:
+        - 0.9
+        - 0.999
+        eps: 1.0e-08
+      Adagrad:
+        eps: 1.0e-10
+        initial_accumulator_value: 0.0
+      Adadelta:
+        rho: 0.9
+        eps: 1.0e-06
+      SGD:
+        momentum: 0.0
+  keras:
+    grad_clip_norm: null
+    weight_init: glorot_uniform
+    weight_init_args: {}
+    bias_init: zeros
+    bias_init_args: {}
+    optimizer_args:
+      RMSprop:
+        rho: 0.9
+        epsilon: 1.0e-16
+        momentum: 0.0
+        centered: false
+      Adam:
+        beta_1: 0.9
+        beta_2: 0.999
+        epsilon: 1.0e-08
+      Adagrad:
+        initial_accumulator_value: 0.0
+        epsilon: 1.0e-16
+      Adadelta:
+        rho: 0.95
+        epsilon: 1.0e-08
+      SGD:
+        momentum: 0.0
+seed: 42
+device: cuda
+num_workers:
+  train: 4
+  val: 1
+monitor_interval: 1
+dataloader:
+  pin_memory: true
+  persistent_workers: true
+  prefetch_factor: 4
+  drop_last_train: false
+sca:
+  attack_byte: []
+  leakage_model:
+  - ID
+  candidate_ranking:
+    mode:
+    - none
+    top_k:
+    - 5
+  key_enumeration:
+    enabled: false
+    stop_on_success: null
+    mode: null
+    modes:
+      local_hamming:
+        top_k: []
+        hamming_radius: []
+        local_budget: []
+      neighbour_sweep:
+        hamming_radius: []
+      support_weighted:
+        top_k: []
+        hamming_radius: []
+        local_budget: []
+evaluation:
+  validation:
+    checkpointing: false
+    judge_log: true
+  test:
+    load_model: final_epoch
+cross_validation:
+  enabled: true
+  n_folds: 10
+  strategy: k_fold
+  shuffle: true
+  report_aggregate: true
+  partition_seed: null
+  refit:
+    enabled: true
+perform_attack:
+  enabled: true
+  validation:
+    attack_times: 1
+    shuffle: false
+    attack_distribution: full_population
+  test:
+    attack_times: 1
+    shuffle: false
+    attack_distribution: full_population
+  attack_step:
+  - 1
+  ge_thresholds: 1
+validation:
+  rank_eval_interval: 1
+  rank_step:
+  - 1
+key_recovery_reporting:
+  enabled: true
+  log_validation: true
+  log_test: true
+  save_validation_reports: true
+  save_test_report: true
+  recovery_rank: 1
+  require_stable_recovery: true
+  top_k_candidates: 5
+  include_score_margin: true
+  key_display: full
+data:
+- name: ascad
+  type: ASCADf
+  generate_data_out: true
+  debug_h5_inspect: true
+  show_contract: true
+  require_contract: true
+  database: services/side_channel_core/data/ASCAD/ATMEGA_AES_v1/ATM_AES_v1_fixed_key/ASCAD_data/ASCAD_databases/ASCAD.h5
+  profiling_desync: 0
+  attack_desync: 0
+  profiling_range:
+  - 0
+  - 50000
+  profiling_split:
+    enabled: false
+  attack_range:
+  - 0
+  - 10000
+  test_range:
+  - 0
+  - 1000
+  validation_range:
+  - 9000
+  - 10000
+  target_range:
+  - 0
+  - 700
+  trace_normalization:
+    mode: none
+    eps: 1.0e-08
+  attack_trace_budget: 1000
+metrics_cfg:
+  ce_eps: 1.0e-12
+  rank_log_eps: 1.0e-40
+  preds_are_probs: false
+  lm_enabled: false
+  strict_prob_check: true
+  prob_atol: 0.001
+  prob_rtol: 0.001
+model:
+- model_id: ASCAD_MLPbest
+  architecture: MLP
+  architecture_args:
+    strict_graph_args: true
+    layers:
+    - Flatten: {}
+    - Linear:
+        in_features: 700
+        out_features: 200
+        activation: relu
+    - Linear:
+        in_features: 200
+        out_features: 200
+        activation: relu
+    - Linear:
+        in_features: 200
+        out_features: 200
+        activation: relu
+    - Linear:
+        in_features: 200
+        out_features: 200
+        activation: relu
+    - Linear:
+        in_features: 200
+        out_features: 200
+        activation: relu
+    - Linear:
+        in_features: 200
+        out_features: 256
+trainer:
+  early_stopping:
+    enabled: false
+    monitor_metric: guessing_entropy
+    patience: 7
+    min_delta: 0.0
+  epochs:
+  - 200
+  batch_size:
+  - 100
+  precision: default
+  loss:
+    type: CrossEntropyLoss
+    args:
+      reduction: mean
+      from_logits: false
+      label_smoothing: null
+  optimizer:
+  - type: RMSprop
+    learning_rate:
+    - 1.0e-05
+    scheduler:
+      type: none
+    weight_decay: 0.0
+  evaluation:
+    output_transformation:
+      type: Softmax
+      args:
+        dim: null
+metrics_to_log:
+- mean_attack_rank_curve
+- per_attack_curves
+- final_ranks
+- traces_to_ge_1
+- per_attack_traces_to_ge_1
+- mean_accuracy
+- mean_fit_time_{s}
+- trainable_parameters
+- training_objective
+- validation_objective
+paths:
+  artifacts_root: artifacts/{{env}}/generated_models/{{model_name}}
+  data_out: artifacts/{{env}}/generated_models/{{model_name}}/data/{{dataset_alias}}.h5
+  test_data: artifacts/{{env}}/generated_models/{{model_name}}/data/test.h5
+  model_out: artifacts/{{env}}/generated_models/{{model_name}}/model
+  logs: artifacts/{{env}}/generated_models/{{model_name}}/logs
+  model_graphs: artifacts/{{env}}/generated_models/{{model_name}}/graphs
+  checkpoints: artifacts/{{env}}/generated_models/{{model_name}}/checkpoints
+  params_out: artifacts/{{env}}/generated_models/{{model_name}}/config/{{model_name}}_params.yaml
+  device: artifacts/{{env}}/generated_models/{{model_name}}
+  data: artifacts/{{env}}/generated_models/{{model_name}}/data
+  metrics: artifacts/{{env}}/generated_models/{{model_name}}/metrics/attack_metrics
+  cross_validation: artifacts/{{env}}/generated_models/{{model_name}}/cross_validation
+  key_recovery: artifacts/{{env}}/generated_models/{{model_name}}/metrics/key_recovery
+  test: artifacts/{{env}}/generated_models/{{model_name}}/test
+  generated_models: artifacts/{{env}}/generated_models
+  tmux_logs: artifacts/{{env}}/tmux_logs
+  model_preview: artifacts/{{env}}/model_preview
+  params: config/params.yaml
+  graphs: graphs

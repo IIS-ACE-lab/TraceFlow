@@ -1,0 +1,30 @@
+# services/side_channel_core/config/architectures/mlp_best.yaml
+
+model:
+  # 6‐layer MLP with 200 hidden units, final 256‐way softmax
+  layers:
+    - Flatten: {}
+    - Linear:
+        in_features: 1400       # your trace length
+        out_features: 200
+        activation: relu
+    - Linear:
+        in_features: 200
+        out_features: 200
+        activation: relu
+    - Linear:
+        in_features: 200
+        out_features: 200
+        activation: relu
+    - Linear:
+        in_features: 200
+        out_features: 200
+        activation: relu
+    - Linear:
+        in_features: 200
+        out_features: 200
+        activation: relu
+    - Linear:
+        in_features: 200
+        out_features: 256
+        activation: softmax

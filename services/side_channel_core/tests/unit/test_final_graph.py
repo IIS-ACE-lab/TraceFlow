@@ -324,8 +324,8 @@ def test_project_graph_config_styles_validate():
     from pathlib import Path
     from services.graph_manager.graph_job_validator import normalize_style_config
 
-    root = Path(__file__).resolve().parents[4]
-    jobs = yaml.safe_load((root / "projects/DLSCA_ASCAD/config/graph_config.yaml").read_text())["jobs"]
+    fixtures = Path(__file__).resolve().parents[1] / "fixtures"
+    jobs = yaml.safe_load((fixtures / "projects/ASCAD_FIXTURE/config/graph_config.yaml").read_text())["jobs"]
     styles = {job["id"]: normalize_style_config(job)["axes"] for job in jobs}     # every project job's style validates
     assert all("x_grid_first" in job["style"]["axes"] for job in jobs)
     assert all(isinstance(axes["x_grid_first"], bool) for axes in styles.values())
@@ -344,7 +344,7 @@ def test_x_grid_is_validated_like_x_step():
 
 
 def test_metric_process_reads_each_metric_from_its_own_process_in_one_figure(tmp_path, monkeypatch):
-    """Owner 2026-10-27 (Fig. 10 side panel): the validation accuracy beside the training fit time, relative to one
+    """Owner 2026-10-27 (a side panel): the validation accuracy beside the training fit time, relative to one
     run, one bar per model and metric; a model keeps its colour, a metric its hatch."""
     import services.graph_manager.graph_manager as gm
     import services.graph_manager.plotters as plotters
@@ -405,7 +405,7 @@ def test_metric_process_refusals(change, message):
 
 
 def test_style_series_sets_a_runs_colour_and_hatch_and_legend_entries_replace_the_series(tmp_path, monkeypatch):
-    """Owner 2026-10-27 (Fig. 10 c): both desynchronizations in one bar panel, each run its activation's colour
+    """Owner 2026-10-27: both desynchronizations in one bar panel, each run its activation's colour
     and a hatch per N_max, the legend naming the hatches only."""
     import services.graph_manager.plotters as plotters
 
@@ -454,7 +454,7 @@ def _kr_folds(tmp_path, name, folds):
 
 
 def test_a_heatmap_draws_a_model_per_row_and_a_fold_per_column_at_the_final_epoch(tmp_path, monkeypatch):
-    """Owner 2026-10-27 (Fig. 20 c): each fold's stable rank-1 trace; a fold never recovered shows its final rank."""
+    """Owner 2026-10-27: each fold's stable rank-1 trace; a fold never recovered shows its final rank."""
     import services.graph_manager.graph_manager as gm
 
     _project(tmp_path)
@@ -494,7 +494,7 @@ def test_heatmap_refusals(change, message):
 
 
 def test_a_heatmap_takes_a_matplotlib_colormap():
-    """Owner 2026-10-27: Fig. 20 c on turbo (the RGB spectrum); a fold never recovered stays light grey."""
+    """Owner 2026-10-27: the fold heat map on turbo (the RGB spectrum); a fold never recovered stays light grey."""
     from services.graph_manager.graph_job_validator import validate_graph_job
     from services.graph_manager.plotters import NEVER_COLOUR
 
@@ -507,7 +507,7 @@ def test_a_heatmap_takes_a_matplotlib_colormap():
 
 
 def test_bar_values_print_each_bars_value_at_its_end(tmp_path, monkeypatch):
-    """Owner 2026-10-27 (Fig. 20 b): the mean accuracy of each optimizer written at its bar."""
+    """Owner 2026-10-27: the mean accuracy of each optimizer written at its bar."""
     import matplotlib.pyplot as plt
 
     from services.graph_manager.graph_job_validator import validate_graph_job
@@ -525,7 +525,7 @@ def test_bar_values_print_each_bars_value_at_its_end(tmp_path, monkeypatch):
 
 
 def test_a_legend_below_sits_under_the_axes():
-    """Owner 2026-10-27 (Figs. 10 c, 14 c): the N_max legend under the x label, where it covers no bar or value."""
+    """Owner 2026-10-27: the N_max legend under the x label, where it covers no bar or value."""
     import matplotlib.pyplot as plt
 
     from services.graph_manager.graph_job_validator import validate_graph_job
@@ -544,7 +544,7 @@ def test_a_legend_below_sits_under_the_axes():
 
 
 def test_legend_columns_lay_the_entries_out_in_rows():
-    """Owner 2026-10-27 (Fig. 24 a): eight activations, four per row, below the axes."""
+    """Owner 2026-10-27: eight activations, four per row, below the axes."""
     import matplotlib.pyplot as plt
 
     from services.graph_manager.graph_job_validator import validate_graph_job
@@ -561,7 +561,7 @@ def test_legend_columns_lay_the_entries_out_in_rows():
 
 
 def test_legend_entries_draw_lines_and_curves_take_their_series_colour_and_style(tmp_path, monkeypatch):
-    """Owner 2026-10-27 (Fig. 26 a, b): a colour per epoch count, HW dashed and ID solid, named by legend lines."""
+    """Owner 2026-10-27: a colour per epoch count, HW dashed and ID solid, named by legend lines."""
     import matplotlib.pyplot as plt
     import numpy as np
 
@@ -589,7 +589,7 @@ def test_legend_entries_draw_lines_and_curves_take_their_series_colour_and_style
 
 
 def test_heatmap_rows_take_their_style_series_colour(tmp_path, monkeypatch):
-    """Owner 2026-10-27 (Fig. 26 c): a row label in its run's epoch colour from panel a."""
+    """Owner 2026-10-27: a row label in its run's epoch colour from panel a."""
     import services.graph_manager.graph_manager as gm
 
     _project(tmp_path)
@@ -604,7 +604,7 @@ def test_heatmap_rows_take_their_style_series_colour(tmp_path, monkeypatch):
 
 
 def test_style_series_sets_a_lines_width_and_dashes():
-    """Owner 2026-10-27 (Fig. 26): HW curves in longer, thicker dashes, ID solid and thin; the legend lines alike."""
+    """Owner 2026-10-27: HW curves in longer, thicker dashes, ID solid and thin; the legend lines alike."""
     import matplotlib.pyplot as plt
     import numpy as np
 
@@ -679,7 +679,7 @@ def test_a_heatmap_without_its_legend_when_the_row_shares_another_panels(tmp_pat
 
 
 def test_a_legend_wider_than_its_box_is_made_again_at_a_size_that_fits():
-    """Owner 2026-10-27 (Fig. 24 a): eight activations in four columns at the top of the box, inside it; 2026-10-28:
+    """Owner 2026-10-27: eight activations in four columns at the top of the box, inside it; 2026-10-28:
     shorter marks and narrower gaps first, the text as large as fits."""
     import matplotlib.pyplot as plt
 
@@ -704,7 +704,7 @@ def test_a_legend_wider_than_its_box_is_made_again_at_a_size_that_fits():
 
 
 def test_heatmap_grey_cells_print_the_rank_alone_and_no_coloured_cell_means_no_colour_bar(tmp_path, monkeypatch):
-    """Owner 2026-10-27 (Fig. 5.ii): one look in all six heat maps; Fig. 10's heat map, where no fold recovers the
+    """Owner 2026-10-27: one look in all six heat maps; a heat map where no fold recovers the
     key, has no colour bar."""
     import services.graph_manager.plotters as plotters
 
@@ -729,7 +729,7 @@ def test_heatmap_grey_cells_print_the_rank_alone_and_no_coloured_cell_means_no_c
 
 
 def test_a_colorbar_label_text_rule_sets_or_removes_the_label(tmp_path, monkeypatch):
-    """Owner 2026-10-27 (Fig. 5.ii): text_rules target colorbar_label; "" leaves the label out, the title naming it."""
+    """Owner 2026-10-27: text_rules target colorbar_label; "" leaves the label out, the title naming it."""
     from services.graph_manager.graph_job_validator import validate_graph_job
     import services.graph_manager.plotters as plotters
 
@@ -746,7 +746,7 @@ def test_a_colorbar_label_text_rule_sets_or_removes_the_label(tmp_path, monkeypa
 
 
 def test_an_x_step_keeps_its_ticks_on_an_epoch_axis():
-    """Owner 2026-10-27 (Fig. 26 b): a tick every 200 epochs, not Matplotlib's integer epoch ticks."""
+    """Owner 2026-10-27: a tick every 200 epochs, not Matplotlib's integer epoch ticks."""
     import matplotlib.pyplot as plt
 
     from services.graph_manager.plotters import _integer_epoch_ticks
@@ -762,7 +762,7 @@ def test_an_x_step_keeps_its_ticks_on_an_epoch_axis():
 
 
 def test_a_heatmaps_legend_sits_just_under_its_x_axis_and_a_long_colour_bar_label_breaks_in_two(tmp_path, monkeypatch):
-    """Owner 2026-10-27 (Fig. 26 c): no space wasted between stacked rows; the colour-bar label no longer runs past
+    """Owner 2026-10-27: no space wasted between stacked rows; the colour-bar label no longer runs past
     the title."""
     import services.graph_manager.plotters as plotters
 
@@ -790,7 +790,7 @@ def test_a_heatmaps_legend_sits_just_under_its_x_axis_and_a_long_colour_bar_labe
 
 
 def test_style_heatmap_shares_a_scale_drops_the_colour_bar_formats_cells_and_groups_rows(tmp_path, monkeypatch):
-    """Owner 2026-10-28 (Fig. 5.ii): one scale for six heat maps, no colour bar of their own, 4999 not 4,999, VI's rows
+    """Owner 2026-10-28: one scale for six heat maps, no colour bar of their own, 4999 not 4,999, VI's rows
     HW and ID over the epochs, the row names bold."""
     from services.graph_manager.graph_job_validator import validate_graph_job
     import services.graph_manager.plotters as plotters
@@ -801,9 +801,10 @@ def test_style_heatmap_shares_a_scale_drops_the_colour_bar_formats_cells_and_gro
                               "style": {"heatmap": {"limits": [0, 5000], "colorbar": False, "cell_values": ".0f",
                                                     "row_groups": True},
                                         "text_rules": [{"target": "y_label", "text": "", "bold": True}]}})
-    assert job["style"]["heatmap"] == {"limits": [0.0, 5000.0], "colorbar": False, "cell_values": ".0f", "row_groups": True}
+    assert job["style"]["heatmap"] == {"limits": [0.0, 5000.0], "colorbar": False, "cell_values": ".0f", "row_groups": True,
+                                       "group_size": 0.0}
     assert validate_graph_job(base)["style"]["heatmap"] == {"limits": None, "colorbar": True, "cell_values": ",.0f",
-                                                            "row_groups": False}
+                                                            "row_groups": False, "group_size": 0.0}
     for bad, message in (({"limits": [5, 1]}, "low < high"), ({"cell_values": "x"}, "number format"), ({"size": 1}, "limits")):
         with pytest.raises(GraphJobValidationError, match=message):
             validate_graph_job({**base, "style": {"heatmap": bad}})
@@ -824,7 +825,7 @@ def test_style_heatmap_shares_a_scale_drops_the_colour_bar_formats_cells_and_gro
 
 
 def test_a_legend_bottom_sits_inside_the_box_at_its_bottom():
-    """Owner 2026-10-28 (Fig. 4 II): under the curves, which run high."""
+    """Owner 2026-10-28: under the curves, which run high."""
     import matplotlib.pyplot as plt
 
     from services.graph_manager.graph_job_validator import validate_graph_job
@@ -840,7 +841,7 @@ def test_a_legend_bottom_sits_inside_the_box_at_its_bottom():
 
 
 def test_a_row_groups_name_takes_its_rows_colour_when_they_share_one(tmp_path, monkeypatch):
-    """Owner 2026-10-28 (Fig. 5.ii): I to III's model names in the model's colour; VI's HW and ID black (a colour per
+    """Owner 2026-10-28: I to III's model names in the model's colour; VI's HW and ID black (a colour per
     epoch)."""
     import matplotlib.colors as mcolors
 

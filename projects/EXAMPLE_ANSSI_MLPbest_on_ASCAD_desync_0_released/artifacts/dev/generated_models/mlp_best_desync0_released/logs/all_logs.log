@@ -1,0 +1,750 @@
+2026-11-30 16:12:22 [INFO] Training: ClearML tracker enabled=False failure_reason=clearml disabled under visualization.clearml.enabled for project EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released
+2026-11-30 16:12:22 [INFO] root: ---------- CONFIG START ----------
+2026-11-30 16:12:22 [INFO] root: {
+2026-11-30 16:12:22 [INFO] root:   "deep_learning": {
+2026-11-30 16:12:22 [INFO] root:     "framework": "keras"
+2026-11-30 16:12:22 [INFO] root:   },
+2026-11-30 16:12:22 [INFO] root:   "seed": 42,
+2026-11-30 16:12:22 [INFO] root:   "device": "cuda",
+2026-11-30 16:12:22 [INFO] root:   "num_workers": {
+2026-11-30 16:12:22 [INFO] root:     "train": 4,
+2026-11-30 16:12:22 [INFO] root:     "val": 1
+2026-11-30 16:12:22 [INFO] root:   },
+2026-11-30 16:12:22 [INFO] root:   "monitor_interval": 1,
+2026-11-30 16:12:22 [INFO] root:   "dataloader": {
+2026-11-30 16:12:22 [INFO] root:     "pin_memory": true,
+2026-11-30 16:12:22 [INFO] root:     "persistent_workers": true,
+2026-11-30 16:12:22 [INFO] root:     "prefetch_factor": 4,
+2026-11-30 16:12:22 [INFO] root:     "drop_last_train": false
+2026-11-30 16:12:22 [INFO] root:   },
+2026-11-30 16:12:22 [INFO] root:   "sca": {
+2026-11-30 16:12:22 [INFO] root:     "attack_byte": 2,
+2026-11-30 16:12:22 [INFO] root:     "leakage_model": "ID",
+2026-11-30 16:12:22 [INFO] root:     "candidate_ranking": {
+2026-11-30 16:12:22 [INFO] root:       "mode": "none"
+2026-11-30 16:12:22 [INFO] root:     },
+2026-11-30 16:12:22 [INFO] root:     "key_enumeration": {
+2026-11-30 16:12:22 [INFO] root:       "enabled": false,
+2026-11-30 16:12:22 [INFO] root:       "stop_on_success": true
+2026-11-30 16:12:22 [INFO] root:     }
+2026-11-30 16:12:22 [INFO] root:   },
+2026-11-30 16:12:22 [INFO] root:   "evaluation": {
+2026-11-30 16:12:22 [INFO] root:     "validation": {
+2026-11-30 16:12:22 [INFO] root:       "checkpointing": false,
+2026-11-30 16:12:22 [INFO] root:       "judge_log": true
+2026-11-30 16:12:22 [INFO] root:     },
+2026-11-30 16:12:22 [INFO] root:     "test": {
+2026-11-30 16:12:22 [INFO] root:       "load_model": "final_epoch"
+2026-11-30 16:12:22 [INFO] root:     }
+2026-11-30 16:12:22 [INFO] root:   },
+2026-11-30 16:12:22 [INFO] root:   "cross_validation": {
+2026-11-30 16:12:22 [INFO] root:     "enabled": false
+2026-11-30 16:12:22 [INFO] root:   },
+2026-11-30 16:12:22 [INFO] root:   "perform_attack": {
+2026-11-30 16:12:22 [INFO] root:     "enabled": true,
+2026-11-30 16:12:22 [INFO] root:     "validation": {
+2026-11-30 16:12:22 [INFO] root:       "attack_times": 0,
+2026-11-30 16:12:22 [INFO] root:       "shuffle": false,
+2026-11-30 16:12:22 [INFO] root:       "attack_distribution": "full_population"
+2026-11-30 16:12:22 [INFO] root:     },
+2026-11-30 16:12:22 [INFO] root:     "test": {
+2026-11-30 16:12:22 [INFO] root:       "attack_times": 1,
+2026-11-30 16:12:22 [INFO] root:       "shuffle": false,
+2026-11-30 16:12:22 [INFO] root:       "attack_distribution": "full_population"
+2026-11-30 16:12:22 [INFO] root:     },
+2026-11-30 16:12:22 [INFO] root:     "attack_step": 1,
+2026-11-30 16:12:22 [INFO] root:     "ge_thresholds": 1
+2026-11-30 16:12:22 [INFO] root:   },
+2026-11-30 16:12:22 [INFO] root:   "validation": {
+2026-11-30 16:12:22 [INFO] root:     "rank_eval_interval": 1,
+2026-11-30 16:12:22 [INFO] root:     "rank_step": 1
+2026-11-30 16:12:22 [INFO] root:   },
+2026-11-30 16:12:22 [INFO] root:   "key_recovery_reporting": {
+2026-11-30 16:12:22 [INFO] root:     "enabled": true,
+2026-11-30 16:12:22 [INFO] root:     "log_validation": true,
+2026-11-30 16:12:22 [INFO] root:     "log_test": true,
+2026-11-30 16:12:22 [INFO] root:     "save_validation_reports": true,
+2026-11-30 16:12:22 [INFO] root:     "save_test_report": true,
+2026-11-30 16:12:22 [INFO] root:     "recovery_rank": 1,
+2026-11-30 16:12:22 [INFO] root:     "require_stable_recovery": true,
+2026-11-30 16:12:22 [INFO] root:     "top_k_candidates": 5,
+2026-11-30 16:12:22 [INFO] root:     "include_score_margin": true,
+2026-11-30 16:12:22 [INFO] root:     "key_display": "full"
+2026-11-30 16:12:22 [INFO] root:   },
+2026-11-30 16:12:22 [INFO] root:   "data": {
+2026-11-30 16:12:22 [INFO] root:     "name": "ascad",
+2026-11-30 16:12:22 [INFO] root:     "type": "ASCADf",
+2026-11-30 16:12:22 [INFO] root:     "generate_data_out": true,
+2026-11-30 16:12:22 [INFO] root:     "debug_h5_inspect": true,
+2026-11-30 16:12:22 [INFO] root:     "show_contract": true,
+2026-11-30 16:12:22 [INFO] root:     "require_contract": true,
+2026-11-30 16:12:22 [INFO] root:     "database": "services/side_channel_core/data/ASCAD/ATMEGA_AES_v1/ATM_AES_v1_fixed_key/ASCAD_data/ASCAD_databases/ASCAD.h5",
+2026-11-30 16:12:22 [INFO] root:     "profiling_desync": 0,
+2026-11-30 16:12:22 [INFO] root:     "attack_desync": 0,
+2026-11-30 16:12:22 [INFO] root:     "profiling_range": [
+2026-11-30 16:12:22 [INFO] root:       0,
+2026-11-30 16:12:22 [INFO] root:       50000
+2026-11-30 16:12:22 [INFO] root:     ],
+2026-11-30 16:12:22 [INFO] root:     "attack_range": [
+2026-11-30 16:12:22 [INFO] root:       0,
+2026-11-30 16:12:22 [INFO] root:       10000
+2026-11-30 16:12:22 [INFO] root:     ],
+2026-11-30 16:12:22 [INFO] root:     "test_range": [
+2026-11-30 16:12:22 [INFO] root:       0,
+2026-11-30 16:12:22 [INFO] root:       1000
+2026-11-30 16:12:22 [INFO] root:     ],
+2026-11-30 16:12:22 [INFO] root:     "validation_range": [
+2026-11-30 16:12:22 [INFO] root:       9000,
+2026-11-30 16:12:22 [INFO] root:       10000
+2026-11-30 16:12:22 [INFO] root:     ],
+2026-11-30 16:12:22 [INFO] root:     "target_range": [
+2026-11-30 16:12:22 [INFO] root:       0,
+2026-11-30 16:12:22 [INFO] root:       700
+2026-11-30 16:12:22 [INFO] root:     ],
+2026-11-30 16:12:22 [INFO] root:     "trace_normalization": {
+2026-11-30 16:12:22 [INFO] root:       "mode": "none",
+2026-11-30 16:12:22 [INFO] root:       "eps": 1e-08
+2026-11-30 16:12:22 [INFO] root:     },
+2026-11-30 16:12:22 [INFO] root:     "attack_trace_budget": 1000
+2026-11-30 16:12:22 [INFO] root:   },
+2026-11-30 16:12:22 [INFO] root:   "metrics_cfg": {
+2026-11-30 16:12:22 [INFO] root:     "ce_eps": 1e-12,
+2026-11-30 16:12:22 [INFO] root:     "rank_log_eps": 1e-40,
+2026-11-30 16:12:22 [INFO] root:     "preds_are_probs": false,
+2026-11-30 16:12:22 [INFO] root:     "lm_enabled": false,
+2026-11-30 16:12:22 [INFO] root:     "strict_prob_check": true,
+2026-11-30 16:12:22 [INFO] root:     "prob_atol": 0.001,
+2026-11-30 16:12:22 [INFO] root:     "prob_rtol": 0.001
+2026-11-30 16:12:22 [INFO] root:   },
+2026-11-30 16:12:22 [INFO] root:   "model": [
+2026-11-30 16:12:22 [INFO] root:     {
+2026-11-30 16:12:22 [INFO] root:       "model_id": "imported",
+2026-11-30 16:12:22 [INFO] root:       "architecture": "MLP",
+2026-11-30 16:12:22 [INFO] root:       "architecture_args": {
+2026-11-30 16:12:22 [INFO] root:         "strict_graph_args": true,
+2026-11-30 16:12:22 [INFO] root:         "layers": [
+2026-11-30 16:12:22 [INFO] root:           {
+2026-11-30 16:12:22 [INFO] root:             "Flatten": {}
+2026-11-30 16:12:22 [INFO] root:           },
+2026-11-30 16:12:22 [INFO] root:           {
+2026-11-30 16:12:22 [INFO] root:             "Linear": {
+2026-11-30 16:12:22 [INFO] root:               "in_features": 700,
+2026-11-30 16:12:22 [INFO] root:               "out_features": 200,
+2026-11-30 16:12:22 [INFO] root:               "bias": true,
+2026-11-30 16:12:22 [INFO] root:               "activation": "relu"
+2026-11-30 16:12:22 [INFO] root:             }
+2026-11-30 16:12:22 [INFO] root:           },
+2026-11-30 16:12:22 [INFO] root:           {
+2026-11-30 16:12:22 [INFO] root:             "Linear": {
+2026-11-30 16:12:22 [INFO] root:               "in_features": 200,
+2026-11-30 16:12:22 [INFO] root:               "out_features": 200,
+2026-11-30 16:12:22 [INFO] root:               "bias": true,
+2026-11-30 16:12:22 [INFO] root:               "activation": "relu"
+2026-11-30 16:12:22 [INFO] root:             }
+2026-11-30 16:12:22 [INFO] root:           },
+2026-11-30 16:12:22 [INFO] root:           {
+2026-11-30 16:12:22 [INFO] root:             "Linear": {
+2026-11-30 16:12:22 [INFO] root:               "in_features": 200,
+2026-11-30 16:12:22 [INFO] root:               "out_features": 200,
+2026-11-30 16:12:22 [INFO] root:               "bias": true,
+2026-11-30 16:12:22 [INFO] root:               "activation": "relu"
+2026-11-30 16:12:22 [INFO] root:             }
+2026-11-30 16:12:22 [INFO] root:           },
+2026-11-30 16:12:22 [INFO] root:           {
+2026-11-30 16:12:22 [INFO] root:             "Linear": {
+2026-11-30 16:12:22 [INFO] root:               "in_features": 200,
+2026-11-30 16:12:22 [INFO] root:               "out_features": 200,
+2026-11-30 16:12:22 [INFO] root:               "bias": true,
+2026-11-30 16:12:22 [INFO] root:               "activation": "relu"
+2026-11-30 16:12:22 [INFO] root:             }
+2026-11-30 16:12:22 [INFO] root:           },
+2026-11-30 16:12:22 [INFO] root:           {
+2026-11-30 16:12:22 [INFO] root:             "Linear": {
+2026-11-30 16:12:22 [INFO] root:               "in_features": 200,
+2026-11-30 16:12:22 [INFO] root:               "out_features": 200,
+2026-11-30 16:12:22 [INFO] root:               "bias": true,
+2026-11-30 16:12:22 [INFO] root:               "activation": "relu"
+2026-11-30 16:12:22 [INFO] root:             }
+2026-11-30 16:12:22 [INFO] root:           },
+2026-11-30 16:12:22 [INFO] root:           {
+2026-11-30 16:12:22 [INFO] root:             "Linear": {
+2026-11-30 16:12:22 [INFO] root:               "in_features": 200,
+2026-11-30 16:12:22 [INFO] root:               "out_features": 256,
+2026-11-30 16:12:22 [INFO] root:               "bias": true
+2026-11-30 16:12:22 [INFO] root:             }
+2026-11-30 16:12:22 [INFO] root:           }
+2026-11-30 16:12:22 [INFO] root:         ]
+2026-11-30 16:12:22 [INFO] root:       }
+2026-11-30 16:12:22 [INFO] root:     }
+2026-11-30 16:12:22 [INFO] root:   ],
+2026-11-30 16:12:22 [INFO] root:   "trainer": {
+2026-11-30 16:12:22 [INFO] root:     "epochs": 1,
+2026-11-30 16:12:22 [INFO] root:     "batch_size": 256,
+2026-11-30 16:12:22 [INFO] root:     "early_stopping": false,
+2026-11-30 16:12:22 [INFO] root:     "precision": "fp32",
+2026-11-30 16:12:22 [INFO] root:     "loss": {
+2026-11-30 16:12:22 [INFO] root:       "type": "CrossEntropyLoss",
+2026-11-30 16:12:22 [INFO] root:       "args": {
+2026-11-30 16:12:22 [INFO] root:         "reduction": "mean",
+2026-11-30 16:12:22 [INFO] root:         "from_logits": true
+2026-11-30 16:12:22 [INFO] root:       }
+2026-11-30 16:12:22 [INFO] root:     },
+2026-11-30 16:12:22 [INFO] root:     "optimizer": {
+2026-11-30 16:12:22 [INFO] root:       "type": "Adam",
+2026-11-30 16:12:22 [INFO] root:       "learning_rate": 0.001
+2026-11-30 16:12:22 [INFO] root:     },
+2026-11-30 16:12:22 [INFO] root:     "evaluation": {
+2026-11-30 16:12:22 [INFO] root:       "output_transformation": {
+2026-11-30 16:12:22 [INFO] root:         "type": "Softmax",
+2026-11-30 16:12:22 [INFO] root:         "args": {
+2026-11-30 16:12:22 [INFO] root:           "dim": 1
+2026-11-30 16:12:22 [INFO] root:         }
+2026-11-30 16:12:22 [INFO] root:       }
+2026-11-30 16:12:22 [INFO] root:     }
+2026-11-30 16:12:22 [INFO] root:   },
+2026-11-30 16:12:22 [INFO] root:   "metrics_to_log": [
+2026-11-30 16:12:22 [INFO] root:     "mean_attack_rank_curve",
+2026-11-30 16:12:22 [INFO] root:     "per_attack_curves",
+2026-11-30 16:12:22 [INFO] root:     "final_ranks",
+2026-11-30 16:12:22 [INFO] root:     "traces_to_ge_1",
+2026-11-30 16:12:22 [INFO] root:     "per_attack_traces_to_ge_1",
+2026-11-30 16:12:22 [INFO] root:     "mean_accuracy",
+2026-11-30 16:12:22 [INFO] root:     "mean_fit_time_{s}",
+2026-11-30 16:12:22 [INFO] root:     "trainable_parameters",
+2026-11-30 16:12:22 [INFO] root:     "training_objective",
+2026-11-30 16:12:22 [INFO] root:     "validation_objective"
+2026-11-30 16:12:22 [INFO] root:   ],
+2026-11-30 16:12:22 [INFO] root:   "paths": {
+2026-11-30 16:12:22 [INFO] root:     "artifacts_root": "artifacts/{{env}}/generated_models/{{model_name}}",
+2026-11-30 16:12:22 [INFO] root:     "data_out": "artifacts/{{env}}/generated_models/{{model_name}}/data/{{dataset_alias}}.h5",
+2026-11-30 16:12:22 [INFO] root:     "test_data": "artifacts/{{env}}/generated_models/{{model_name}}<outside repository>/test.h5",
+2026-11-30 16:12:22 [INFO] root:     "model_out": "artifacts/{{env}}/generated_models/{{model_name}}/model",
+2026-11-30 16:12:22 [INFO] root:     "logs": "artifacts/{{env}}/generated_models/{{model_name}}/logs",
+2026-11-30 16:12:22 [INFO] root:     "model_graphs": "artifacts/{{env}}/generated_models/{{model_name}}/graphs",
+2026-11-30 16:12:22 [INFO] root:     "checkpoints": "artifacts/{{env}}/generated_models/{{model_name}}/checkpoints",
+2026-11-30 16:12:22 [INFO] root:     "params_out": "artifacts/{{env}}/generated_models/{{model_name}}/config/{{model_name}}_params.yaml",
+2026-11-30 16:12:22 [INFO] root:     "device": "artifacts/{{env}}/generated_models/{{model_name}}",
+2026-11-30 16:12:22 [INFO] root:     "data": "artifacts/{{env}}/generated_models/{{model_name}}/data",
+2026-11-30 16:12:22 [INFO] root:     "metrics": "artifacts/{{env}}/generated_models/{{model_name}}<outside repository>/attack_metrics",
+2026-11-30 16:12:22 [INFO] root:     "cross_validation": "artifacts/{{env}}/generated_models/{{model_name}}/cross_validation",
+2026-11-30 16:12:22 [INFO] root:     "key_recovery": "artifacts/{{env}}/generated_models/{{model_name}}<outside repository>/key_recovery",
+2026-11-30 16:12:22 [INFO] root:     "test": "artifacts/{{env}}/generated_models/{{model_name}}/test",
+2026-11-30 16:12:22 [INFO] root:     "generated_models": "artifacts/{{env}}/generated_models",
+2026-11-30 16:12:22 [INFO] root:     "tmux_logs": "artifacts/{{env}}/tmux_logs",
+2026-11-30 16:12:22 [INFO] root:     "model_preview": "artifacts/{{env}}/model_preview",
+2026-11-30 16:12:22 [INFO] root:     "params": "config/params.yaml",
+2026-11-30 16:12:22 [INFO] root:     "graphs": "graphs"
+2026-11-30 16:12:22 [INFO] root:   },
+2026-11-30 16:12:22 [INFO] root:   "env": "dev",
+2026-11-30 16:12:22 [INFO] root:   "auto_mlops": {
+2026-11-30 16:12:22 [INFO] root:     "enabled": false,
+2026-11-30 16:12:22 [INFO] root:     "config": "services/mlops/config/auto_mlops.yaml",
+2026-11-30 16:12:22 [INFO] root:     "hard_replace_params": true,
+2026-11-30 16:12:22 [INFO] root:     "config_abs": "projects/services/mlops/config/auto_mlops.yaml"
+2026-11-30 16:12:22 [INFO] root:   },
+2026-11-30 16:12:22 [INFO] root:   "auto_search": {
+2026-11-30 16:12:22 [INFO] root:     "enabled": false,
+2026-11-30 16:12:22 [INFO] root:     "config": "config/auto_search.yaml",
+2026-11-30 16:12:22 [INFO] root:     "hard_replace_params": true,
+2026-11-30 16:12:22 [INFO] root:     "config_abs": "config/auto_search.yaml"
+2026-11-30 16:12:22 [INFO] root:   },
+2026-11-30 16:12:22 [INFO] root:   "project": {
+2026-11-30 16:12:22 [INFO] root:     "name": "EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released",
+2026-11-30 16:12:22 [INFO] root:     "root": "projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released",
+2026-11-30 16:12:22 [INFO] root:     "config_root": "projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released",
+2026-11-30 16:12:22 [INFO] root:     "params": "config/params.yaml",
+2026-11-30 16:12:22 [INFO] root:     "code_dir": "src",
+2026-11-30 16:12:22 [INFO] root:     "logs": "artifacts/logs/",
+2026-11-30 16:12:22 [INFO] root:     "models": "artifacts/models/",
+2026-11-30 16:12:22 [INFO] root:     "metrics": "artifacts/metrics/",
+2026-11-30 16:12:22 [INFO] root:     "use_core_src": true,
+2026-11-30 16:12:22 [INFO] root:     "scripts": {
+2026-11-30 16:12:22 [INFO] root:       "train": "services/side_channel_core/src/sca/train.py",
+2026-11-30 16:12:22 [INFO] root:       "model": "services/side_channel_core/src/core/model.py",
+2026-11-30 16:12:22 [INFO] root:       "test": "services/side_channel_core/src/sca/test.py",
+2026-11-30 16:12:22 [INFO] root:       "data_loader": "services/side_channel_core/src/sca/ascad_data_loader.py"
+2026-11-30 16:12:22 [INFO] root:     },
+2026-11-30 16:12:22 [INFO] root:     "env_configs": {
+2026-11-30 16:12:22 [INFO] root:       "dev": "config/dev.yaml",
+2026-11-30 16:12:22 [INFO] root:       "staging": "config/staging.yaml",
+2026-11-30 16:12:22 [INFO] root:       "prod": "config/prod.yaml"
+2026-11-30 16:12:22 [INFO] root:     },
+2026-11-30 16:12:22 [INFO] root:     "print_config": false,
+2026-11-30 16:12:22 [INFO] root:     "core_src_dir": "services/side_channel_core/src",
+2026-11-30 16:12:22 [INFO] root:     "project_src_dir": "projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/src"
+2026-11-30 16:12:22 [INFO] root:   },
+2026-11-30 16:12:22 [INFO] root:   "visualization": {
+2026-11-30 16:12:22 [INFO] root:     "clearml": {
+2026-11-30 16:12:22 [INFO] root:       "enabled": false,
+2026-11-30 16:12:22 [INFO] root:       "scope": "global",
+2026-11-30 16:12:22 [INFO] root:       "fail_fast_on_unreachable_api": true,
+2026-11-30 16:12:22 [INFO] root:       "profiles": {
+2026-11-30 16:12:22 [INFO] root:         "global": {
+2026-11-30 16:12:22 [INFO] root:           "web_url": "https://app.clear.ml",
+2026-11-30 16:12:22 [INFO] root:           "api_url": "https://api.clear.ml",
+2026-11-30 16:12:22 [INFO] root:           "files_url": "https://files.clear.ml",
+2026-11-30 16:12:22 [INFO] root:           "verify_certificate": true,
+2026-11-30 16:12:22 [INFO] root:           "access_key_name": "CLEARML_GLOBAL_API_ACCESS_KEY",
+2026-11-30 16:12:22 [INFO] root:           "secret_key_name": "CLEARML_GLOBAL_API_SECRET_KEY",
+2026-11-30 16:12:22 [INFO] root:           "clearml_env_file": "secrets/clearml_global.env",
+2026-11-30 16:12:22 [INFO] root:           "healthcheck_enabled": true,
+2026-11-30 16:12:22 [INFO] root:           "healthcheck_path": "/debug.ping",
+2026-11-30 16:12:22 [INFO] root:           "healthcheck_timeout_sec": 5.0
+2026-11-30 16:12:22 [INFO] root:         },
+2026-11-30 16:12:22 [INFO] root:         "local": {
+2026-11-30 16:12:22 [INFO] root:           "web_url": "http://127.0.0.1:8080",
+2026-11-30 16:12:22 [INFO] root:           "api_url": "http://127.0.0.1:8008",
+2026-11-30 16:12:22 [INFO] root:           "files_url": "http://127.0.0.1:8081",
+2026-11-30 16:12:22 [INFO] root:           "verify_certificate": true,
+2026-11-30 16:12:22 [INFO] root:           "access_key_name": "CLEARML_LOCAL_API_ACCESS_KEY",
+2026-11-30 16:12:22 [INFO] root:           "secret_key_name": "CLEARML_LOCAL_API_SECRET_KEY",
+2026-11-30 16:12:22 [INFO] root:           "clearml_env_file": "secrets/clearml_local.env",
+2026-11-30 16:12:22 [INFO] root:           "healthcheck_enabled": true,
+2026-11-30 16:12:22 [INFO] root:           "healthcheck_path": "/debug.ping",
+2026-11-30 16:12:22 [INFO] root:           "healthcheck_timeout_sec": 5.0
+2026-11-30 16:12:22 [INFO] root:         }
+2026-11-30 16:12:22 [INFO] root:       }
+2026-11-30 16:12:22 [INFO] root:     },
+2026-11-30 16:12:22 [INFO] root:     "graph_manager": {
+2026-11-30 16:12:22 [INFO] root:       "enabled": true,
+2026-11-30 16:12:22 [INFO] root:       "config": "config/graph_config.yaml",
+2026-11-30 16:12:22 [INFO] root:       "config_abs": "config/graph_config.yaml"
+2026-11-30 16:12:22 [INFO] root:     }
+2026-11-30 16:12:22 [INFO] root:   },
+2026-11-30 16:12:22 [INFO] root:   "distributed": {
+2026-11-30 16:12:22 [INFO] root:     "enabled": false,
+2026-11-30 16:12:22 [INFO] root:     "backend": "nccl",
+2026-11-30 16:12:22 [INFO] root:     "ddp_script": "services/side_channel_core/src/distributed/pytorch_distributed/ddp_training.py"
+2026-11-30 16:12:22 [INFO] root:   },
+2026-11-30 16:12:22 [INFO] root:   "model_id": "imported",
+2026-11-30 16:12:22 [INFO] root:   "model_import": {
+2026-11-30 16:12:22 [INFO] root:     "file": "released/files/mlp_best_ascad_desync0_node200_layernb6_epochs200_classes256_batchsize100.h5",
+2026-11-30 16:12:22 [INFO] root:     "sha256": "d97a6e0f742744d0854752fce506b4a0612e0b86d0ec81a1144aada4b6fb35a3",
+2026-11-30 16:12:22 [INFO] root:     "format": "keras_h5",
+2026-11-30 16:12:22 [INFO] root:     "source": "Benadjila et al. JCEN 2020, ASCAD data package, ASCAD_trained_models/mlp_best_ascad_desync0_node200_layernb6_epochs200_classes256_batchsize100.h5",
+2026-11-30 16:12:22 [INFO] root:     "keras_version": "2.1.1",
+2026-11-30 16:12:22 [INFO] root:     "backend": "tensorflow",
+2026-11-30 16:12:22 [INFO] root:     "output_activation": "softmax",
+2026-11-30 16:12:22 [INFO] root:     "data_format": "flat",
+2026-11-30 16:12:22 [INFO] root:     "weighted": [
+2026-11-30 16:12:22 [INFO] root:       {
+2026-11-30 16:12:22 [INFO] root:         "keras": "dense_1",
+2026-11-30 16:12:22 [INFO] root:         "index": 1,
+2026-11-30 16:12:22 [INFO] root:         "kind": "dense",
+2026-11-30 16:12:22 [INFO] root:         "flatten": null
+2026-11-30 16:12:22 [INFO] root:       },
+2026-11-30 16:12:22 [INFO] root:       {
+2026-11-30 16:12:22 [INFO] root:         "keras": "dense_2",
+2026-11-30 16:12:22 [INFO] root:         "index": 2,
+2026-11-30 16:12:22 [INFO] root:         "kind": "dense",
+2026-11-30 16:12:22 [INFO] root:         "flatten": null
+2026-11-30 16:12:22 [INFO] root:       },
+2026-11-30 16:12:22 [INFO] root:       {
+2026-11-30 16:12:22 [INFO] root:         "keras": "dense_3",
+2026-11-30 16:12:22 [INFO] root:         "index": 3,
+2026-11-30 16:12:22 [INFO] root:         "kind": "dense",
+2026-11-30 16:12:22 [INFO] root:         "flatten": null
+2026-11-30 16:12:22 [INFO] root:       },
+2026-11-30 16:12:22 [INFO] root:       {
+2026-11-30 16:12:22 [INFO] root:         "keras": "dense_4",
+2026-11-30 16:12:22 [INFO] root:         "index": 4,
+2026-11-30 16:12:22 [INFO] root:         "kind": "dense",
+2026-11-30 16:12:22 [INFO] root:         "flatten": null
+2026-11-30 16:12:22 [INFO] root:       },
+2026-11-30 16:12:22 [INFO] root:       {
+2026-11-30 16:12:22 [INFO] root:         "keras": "dense_5",
+2026-11-30 16:12:22 [INFO] root:         "index": 5,
+2026-11-30 16:12:22 [INFO] root:         "kind": "dense",
+2026-11-30 16:12:22 [INFO] root:         "flatten": null
+2026-11-30 16:12:22 [INFO] root:       },
+2026-11-30 16:12:22 [INFO] root:       {
+2026-11-30 16:12:22 [INFO] root:         "keras": "dense_6",
+2026-11-30 16:12:22 [INFO] root:         "index": 6,
+2026-11-30 16:12:22 [INFO] root:         "kind": "dense",
+2026-11-30 16:12:22 [INFO] root:         "flatten": null
+2026-11-30 16:12:22 [INFO] root:       }
+2026-11-30 16:12:22 [INFO] root:     ]
+2026-11-30 16:12:22 [INFO] root:   },
+2026-11-30 16:12:22 [INFO] root:   "runtime": {
+2026-11-30 16:12:22 [INFO] root:     "leakage_model": "ID",
+2026-11-30 16:12:22 [INFO] root:     "sampled_key": "{\"mode\":\"scc\",\"model\":[{\"architecture\":\"MLP\",\"architecture_args\":{\"layers\":[{\"Flatten\":{}},{\"Linear\":{\"activation\":\"relu\",\"bias\":true,\"in_features\":700,\"out_features\":200}},{\"Linear\":{\"activation\":\"relu\",\"bias\":true,\"in_features\":200,\"out_features\":200}},{\"Linear\":{\"activation\":\"relu\",\"bias\":true,\"in_features\":200,\"out_features\":200}},{\"Linear\":{\"activation\":\"relu\",\"bias\":true,\"in_features\":200,\"out_features\":200}},{\"Linear\":{\"activation\":\"relu\",\"bias\":true,\"in_features\":200,\"out_features\":200}},{\"Linear\":{\"bias\":true,\"in_features\":200,\"out_features\":256}}],\"strict_graph_args\":true},\"model_id\":\"imported\"}],\"model_id\":\"imported\",\"sca\":{\"attack_byte\":2,\"candidate_ranking\":{\"mode\":\"none\"},\"key_enumeration\":{\"enabled\":false,\"stop_on_success\":true},\"leakage_model\":\"ID\",\"rank_base\":1},\"trainer\":{\"batch_size\":256,\"early_stopping\":false,\"epochs\":1,\"evaluation\":{\"output_transformation\":{\"args\":{\"dim\":1},\"type\":\"Softmax\"}},\"loss\":{\"args\":{\"from_logits\":true,\"reduction\":\"mean\"},\"type\":\"CrossEntropyLoss\"},\"optimizer\":{\"learning_rate\":0.001,\"type\":\"Adam\"},\"precision\":\"fp32\"}}",
+2026-11-30 16:12:22 [INFO] root:     "model_hash": "034fb656",
+2026-11-30 16:12:22 [INFO] root:     "model_name": "mlp_best_desync0_released",
+2026-11-30 16:12:22 [INFO] root:     "model_id": "imported",
+2026-11-30 16:12:22 [INFO] root:     "trial_index": 1,
+2026-11-30 16:12:22 [INFO] root:     "total_remaining_trials": 0,
+2026-11-30 16:12:22 [INFO] root:     "trial_total": 0,
+2026-11-30 16:12:22 [INFO] root:     "total_trials": 0
+2026-11-30 16:12:22 [INFO] root:   },
+2026-11-30 16:12:22 [INFO] root:   "runtime_contract": {
+2026-11-30 16:12:22 [INFO] root:     "leakage_model": "ID",
+2026-11-30 16:12:22 [INFO] root:     "num_classes": 256,
+2026-11-30 16:12:22 [INFO] root:     "classifier_head": {
+2026-11-30 16:12:22 [INFO] root:       "layer_index": 6,
+2026-11-30 16:12:22 [INFO] root:       "layer_type": "Linear",
+2026-11-30 16:12:22 [INFO] root:       "out_features": 256
+2026-11-30 16:12:22 [INFO] root:     },
+2026-11-30 16:12:22 [INFO] root:     "mode": "scc",
+2026-11-30 16:12:22 [INFO] root:     "model_id": "imported",
+2026-11-30 16:12:22 [INFO] root:     "resolved": true,
+2026-11-30 16:12:22 [INFO] root:     "lr_key": "trainer.optimizer.learning_rate"
+2026-11-30 16:12:22 [INFO] root:   },
+2026-11-30 16:12:22 [INFO] root:   "sampled": {
+2026-11-30 16:12:22 [INFO] root:     "mode": "scc",
+2026-11-30 16:12:22 [INFO] root:     "model_id": "imported",
+2026-11-30 16:12:22 [INFO] root:     "trainer": {
+2026-11-30 16:12:22 [INFO] root:       "epochs": 1,
+2026-11-30 16:12:22 [INFO] root:       "batch_size": 256,
+2026-11-30 16:12:22 [INFO] root:       "early_stopping": false,
+2026-11-30 16:12:22 [INFO] root:       "precision": "fp32",
+2026-11-30 16:12:22 [INFO] root:       "loss": {
+2026-11-30 16:12:22 [INFO] root:         "type": "CrossEntropyLoss",
+2026-11-30 16:12:22 [INFO] root:         "args": {
+2026-11-30 16:12:22 [INFO] root:           "reduction": "mean",
+2026-11-30 16:12:22 [INFO] root:           "from_logits": true
+2026-11-30 16:12:22 [INFO] root:         }
+2026-11-30 16:12:22 [INFO] root:       },
+2026-11-30 16:12:22 [INFO] root:       "optimizer": {
+2026-11-30 16:12:22 [INFO] root:         "type": "Adam",
+2026-11-30 16:12:22 [INFO] root:         "learning_rate": 0.001
+2026-11-30 16:12:22 [INFO] root:       },
+2026-11-30 16:12:22 [INFO] root:       "evaluation": {
+2026-11-30 16:12:22 [INFO] root:         "output_transformation": {
+2026-11-30 16:12:22 [INFO] root:           "type": "Softmax",
+2026-11-30 16:12:22 [INFO] root:           "args": {
+2026-11-30 16:12:22 [INFO] root:             "dim": 1
+2026-11-30 16:12:22 [INFO] root:           }
+2026-11-30 16:12:22 [INFO] root:         }
+2026-11-30 16:12:22 [INFO] root:       }
+2026-11-30 16:12:22 [INFO] root:     },
+2026-11-30 16:12:22 [INFO] root:     "sca": {
+2026-11-30 16:12:22 [INFO] root:       "attack_byte": 2,
+2026-11-30 16:12:22 [INFO] root:       "leakage_model": "ID",
+2026-11-30 16:12:22 [INFO] root:       "candidate_ranking": {
+2026-11-30 16:12:22 [INFO] root:         "mode": "none"
+2026-11-30 16:12:22 [INFO] root:       },
+2026-11-30 16:12:22 [INFO] root:       "key_enumeration": {
+2026-11-30 16:12:22 [INFO] root:         "enabled": false,
+2026-11-30 16:12:22 [INFO] root:         "stop_on_success": true
+2026-11-30 16:12:22 [INFO] root:       },
+2026-11-30 16:12:22 [INFO] root:       "rank_base": 1
+2026-11-30 16:12:22 [INFO] root:     },
+2026-11-30 16:12:22 [INFO] root:     "model": [
+2026-11-30 16:12:22 [INFO] root:       {
+2026-11-30 16:12:22 [INFO] root:         "model_id": "imported",
+2026-11-30 16:12:22 [INFO] root:         "architecture": "MLP",
+2026-11-30 16:12:22 [INFO] root:         "architecture_args": {
+2026-11-30 16:12:22 [INFO] root:           "strict_graph_args": true,
+2026-11-30 16:12:22 [INFO] root:           "layers": [
+2026-11-30 16:12:22 [INFO] root:             {
+2026-11-30 16:12:22 [INFO] root:               "Flatten": {}
+2026-11-30 16:12:22 [INFO] root:             },
+2026-11-30 16:12:22 [INFO] root:             {
+2026-11-30 16:12:22 [INFO] root:               "Linear": {
+2026-11-30 16:12:22 [INFO] root:                 "in_features": 700,
+2026-11-30 16:12:22 [INFO] root:                 "out_features": 200,
+2026-11-30 16:12:22 [INFO] root:                 "bias": true,
+2026-11-30 16:12:22 [INFO] root:                 "activation": "relu"
+2026-11-30 16:12:22 [INFO] root:               }
+2026-11-30 16:12:22 [INFO] root:             },
+2026-11-30 16:12:22 [INFO] root:             {
+2026-11-30 16:12:22 [INFO] root:               "Linear": {
+2026-11-30 16:12:22 [INFO] root:                 "in_features": 200,
+2026-11-30 16:12:22 [INFO] root:                 "out_features": 200,
+2026-11-30 16:12:22 [INFO] root:                 "bias": true,
+2026-11-30 16:12:22 [INFO] root:                 "activation": "relu"
+2026-11-30 16:12:22 [INFO] root:               }
+2026-11-30 16:12:22 [INFO] root:             },
+2026-11-30 16:12:22 [INFO] root:             {
+2026-11-30 16:12:22 [INFO] root:               "Linear": {
+2026-11-30 16:12:22 [INFO] root:                 "in_features": 200,
+2026-11-30 16:12:22 [INFO] root:                 "out_features": 200,
+2026-11-30 16:12:22 [INFO] root:                 "bias": true,
+2026-11-30 16:12:22 [INFO] root:                 "activation": "relu"
+2026-11-30 16:12:22 [INFO] root:               }
+2026-11-30 16:12:22 [INFO] root:             },
+2026-11-30 16:12:22 [INFO] root:             {
+2026-11-30 16:12:22 [INFO] root:               "Linear": {
+2026-11-30 16:12:22 [INFO] root:                 "in_features": 200,
+2026-11-30 16:12:22 [INFO] root:                 "out_features": 200,
+2026-11-30 16:12:22 [INFO] root:                 "bias": true,
+2026-11-30 16:12:22 [INFO] root:                 "activation": "relu"
+2026-11-30 16:12:22 [INFO] root:               }
+2026-11-30 16:12:22 [INFO] root:             },
+2026-11-30 16:12:22 [INFO] root:             {
+2026-11-30 16:12:22 [INFO] root:               "Linear": {
+2026-11-30 16:12:22 [INFO] root:                 "in_features": 200,
+2026-11-30 16:12:22 [INFO] root:                 "out_features": 200,
+2026-11-30 16:12:22 [INFO] root:                 "bias": true,
+2026-11-30 16:12:22 [INFO] root:                 "activation": "relu"
+2026-11-30 16:12:22 [INFO] root:               }
+2026-11-30 16:12:22 [INFO] root:             },
+2026-11-30 16:12:22 [INFO] root:             {
+2026-11-30 16:12:22 [INFO] root:               "Linear": {
+2026-11-30 16:12:22 [INFO] root:                 "in_features": 200,
+2026-11-30 16:12:22 [INFO] root:                 "out_features": 256,
+2026-11-30 16:12:22 [INFO] root:                 "bias": true
+2026-11-30 16:12:22 [INFO] root:               }
+2026-11-30 16:12:22 [INFO] root:             }
+2026-11-30 16:12:22 [INFO] root:           ]
+2026-11-30 16:12:22 [INFO] root:         }
+2026-11-30 16:12:22 [INFO] root:       }
+2026-11-30 16:12:22 [INFO] root:     ]
+2026-11-30 16:12:22 [INFO] root:   },
+2026-11-30 16:12:22 [INFO] root:   "hash_identity": {
+2026-11-30 16:12:22 [INFO] root:     "rule": 2
+2026-11-30 16:12:22 [INFO] root:   },
+2026-11-30 16:12:22 [INFO] root:   "model_name": "mlp_best_desync0_released",
+2026-11-30 16:12:22 [INFO] root:   "model_hash": "034fb656",
+2026-11-30 16:12:22 [INFO] root:   "frozen_identity": {
+2026-11-30 16:12:22 [INFO] root:     "model_name": "mlp_best_desync0_released",
+2026-11-30 16:12:22 [INFO] root:     "model_hash": "034fb656"
+2026-11-30 16:12:22 [INFO] root:   },
+2026-11-30 16:12:22 [INFO] root:   "run": {
+2026-11-30 16:12:22 [INFO] root:     "model_name": "mlp_best_desync0_released"
+2026-11-30 16:12:22 [INFO] root:   },
+2026-11-30 16:12:22 [INFO] root:   "paths_abs": {
+2026-11-30 16:12:22 [INFO] root:     "artifacts_root": "projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released",
+2026-11-30 16:12:22 [INFO] root:     "data_out": "projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/data/ascad.h5",
+2026-11-30 16:12:22 [INFO] root:     "test_data": "projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/data/test.h5",
+2026-11-30 16:12:22 [INFO] root:     "model_out": "projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/model",
+2026-11-30 16:12:22 [INFO] root:     "logs": "projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/logs",
+2026-11-30 16:12:22 [INFO] root:     "model_graphs": "projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/graphs",
+2026-11-30 16:12:22 [INFO] root:     "checkpoints": "projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/checkpoints",
+2026-11-30 16:12:22 [INFO] root:     "params_out": "projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/config/mlp_best_desync0_released_params.yaml",
+2026-11-30 16:12:22 [INFO] root:     "device": "projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released",
+2026-11-30 16:12:22 [INFO] root:     "data": "projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/data",
+2026-11-30 16:12:22 [INFO] root:     "metrics": "projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/metrics/attack_metrics",
+2026-11-30 16:12:22 [INFO] root:     "cross_validation": "projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/cross_validation",
+2026-11-30 16:12:22 [INFO] root:     "key_recovery": "projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/metrics/key_recovery",
+2026-11-30 16:12:22 [INFO] root:     "test": "projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/test",
+2026-11-30 16:12:22 [INFO] root:     "generated_models": "projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models",
+2026-11-30 16:12:22 [INFO] root:     "tmux_logs": "projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/tmux_logs",
+2026-11-30 16:12:22 [INFO] root:     "model_preview": "projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/model_preview",
+2026-11-30 16:12:22 [INFO] root:     "params": "projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/config/params.yaml",
+2026-11-30 16:12:22 [INFO] root:     "graphs": "projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/graphs"
+2026-11-30 16:12:22 [INFO] root:   },
+2026-11-30 16:12:22 [INFO] root:   "metrics": [
+2026-11-30 16:12:22 [INFO] root:     "mean_attack_rank_curve",
+2026-11-30 16:12:22 [INFO] root:     "per_attack_curves",
+2026-11-30 16:12:22 [INFO] root:     "final_ranks",
+2026-11-30 16:12:22 [INFO] root:     "traces_to_ge_1",
+2026-11-30 16:12:22 [INFO] root:     "per_attack_traces_to_ge_1",
+2026-11-30 16:12:22 [INFO] root:     "mean_accuracy",
+2026-11-30 16:12:22 [INFO] root:     "mean_fit_time_{s}",
+2026-11-30 16:12:22 [INFO] root:     "trainable_parameters",
+2026-11-30 16:12:22 [INFO] root:     "training_objective",
+2026-11-30 16:12:22 [INFO] root:     "validation_objective"
+2026-11-30 16:12:22 [INFO] root:   ]
+2026-11-30 16:12:22 [INFO] root: }
+2026-11-30 16:12:22 [INFO] root: ----------- CONFIG END -----------
+2026-11-30 16:12:22 [INFO] utils.precision: trainer.precision=fp32: cudnn.allow_tf32=False cuda.matmul.allow_tf32=False (the device has TF32)
+2026-11-30 16:12:23 [INFO] Training: Device NVIDIA GeForce RTX 5090 (cuda); probe v1: 0.002572 s/step -> projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/device.yaml
+2026-11-30 16:12:23 [INFO] Training: Model contract already resolved upstream by scc; skipping second resolve_model_contract().
+2026-11-30 16:12:23 [INFO] Training: 
+========================================================================================
+RESOLVED DYNAMIC MODEL BEFORE TRAINING
+========================================================================================
+model_id        : imported
+architecture    : MLP
+resolver_mode   : scc
+layers          : 7
+framework       : keras (Keras 3, torch backend)
+seed            : 42
+epochs          : 1
+batch_size      : 256
+optimizer       : Adam args={}
+learning_rate   : 0.001
+weight_decay    : None
+scheduler       : none
+loss            : CrossEntropyLoss reduction=mean label_smoothing=0.0
+cross_entropy   : metric computed as keras.losses.categorical_crossentropy of the logits, like the loss
+grad_clip_norm  : None
+early_stopping  : False
+monitor_metric  : None
+output_transform: Softmax
+initialisation  : deep_learning.keras: glorot_uniform  / bias zeros 
+checkpointing   : validation=False test.load_model=final_epoch
+leakage_model   : ID  attack_byte=2  variant=None
+cross_validation: enabled=False n_folds=None strategy=None shuffle=None
+perform_attack  : validation={'attack_times': 0, 'shuffle': False, 'attack_distribution': 'full_population'} test={'attack_times': 1, 'shuffle': False, 'attack_distribution': 'full_population'} step=1 ge_thresholds=1
+source          : resolved architecture_args.layers
+----------------------------------------------------------------------------------------
+[00] Flatten
+[01] Linear           in_features=700 out_features=200 activation=relu bias=True
+[02] Linear           in_features=200 out_features=200 activation=relu bias=True
+[03] Linear           in_features=200 out_features=200 activation=relu bias=True
+[04] Linear           in_features=200 out_features=200 activation=relu bias=True
+[05] Linear           in_features=200 out_features=200 activation=relu bias=True
+[06] Linear           in_features=200 out_features=256 bias=True
+========================================================================================
+
+2026-11-30 16:12:23 [INFO] Training: Resolved model YAML saved at: projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/model/resolved_model.yaml
+2026-11-30 16:12:23 [INFO] Training: Resolved model JSON saved at: projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/model/resolved_model.json
+2026-11-30 16:12:23 [INFO] Model: [model-build] Received config: model_id=imported leakage_model='ID' model_hash=034fb656 model_name=mlp_best_desync0_released
+2026-11-30 16:12:23 [INFO] Model: [model-build] model_id='imported': Keras 3 model (torch backend), kernel_initializer=glorot_uniform bias_initializer=zeros (keras.initializers)
+2026-11-30 16:12:23 [INFO] Training: Using device: cuda
+2026-11-30 16:12:23 [INFO] data_split: Preparing SCA data artifacts: model=mlp_best_desync0_released byte=2 leakage=ID seed=42 generate_data_out=True cross_validation=False splits=train+val+test
+2026-11-30 16:12:23 [INFO] sca.data_loader: Generating complete configuration-specific dataset: alias=ascad seed=42 output=projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/data/ascad.h5
+2026-11-30 16:12:23 [INFO] dataset_fetch: Downloading ASCAD_data (for ASCAD.h5) from https://www.data.gouv.fr/api/1/datasets/r/e7ab6f9e-79bf-431f-a5ed-faf0ebe9b08e
+2026-11-30 16:34:24 [INFO] dataset_fetch: Also in place from the same archive: services/side_channel_core/data/ASCAD/ATMEGA_AES_v1/ATM_AES_v1_fixed_key/ASCAD_data/ASCAD_databases/ASCAD_desync50.h5
+2026-11-30 16:34:24 [INFO] dataset_fetch: Also in place from the same archive: services/side_channel_core/data/ASCAD/ATMEGA_AES_v1/ATM_AES_v1_fixed_key/ASCAD_data/ASCAD_databases/ASCAD_desync100.h5
+2026-11-30 16:34:41 [INFO] dataset_fetch: Also in place from the same archive: services/side_channel_core/data/ASCAD/ATMEGA_AES_v1/ATM_AES_v1_fixed_key/ASCAD_data/ASCAD_databases/ATMega8515_raw_traces.h5
+2026-11-30 16:34:41 [INFO] dataset_fetch: Database services/side_channel_core/data/ASCAD/ATMEGA_AES_v1/ATM_AES_v1_fixed_key/ASCAD_data/ASCAD_databases/ASCAD.h5 in place, SHA-256 checked
+2026-11-30 16:34:41 [INFO] dataset_fetch: Hashing ASCAD.h5 (0.0 GB, once; then cached)
+2026-11-30 16:34:41 [INFO] sca.data_loader: Wrote configuration-specific ASCAD dataset: projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/data/ascad.h5 (profiling=50000, attack=10000, length=700, byte=2, variant=fixed_key, leakage=ID)
+2026-11-30 16:34:41 [INFO] sca.data_loader: 
+================================================================================
+SCA DATA CONTRACT
+================================================================================
+Source file              : services/side_channel_core/data/ASCAD/ATMEGA_AES_v1/ATM_AES_v1_fixed_key/ASCAD_data/ASCAD_databases/ASCAD.h5
+Source layout            : grouped_both
+Source trace lengths      : profiling=700 | attack=700
+Source label semantics    : byte=2, leakage=ID (inferred)
+Active dataset            : ascad
+Active target             : byte=2 | leakage=ID | classes=256
+Labels recomputed         : yes
+Source/active labels differ: no/unknown
+Trace selection           : window [0, 700] -> length=700
+Trace-window verification : full_source
+Trace normalization       : none
+Output counts             : profiling=50000 | attack=10000
+Label-integrity gate      : verified 
+Trace-selection gate      : verified
+Metadata-mapping gate     : verified
+Output file               : projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/data/ascad.h5
+================================================================================
+2026-11-30 16:34:41 [WARNING] data_split: Split artifacts are missing, stale, or invalid and will be regenerated: projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/data/train.h5
+2026-11-30 16:34:41 [INFO] data_split: SCA split generation complete | rows={'train': 50000, 'validation': 1000, 'test': 1000} | labels_recomputed_during_split=no | parent=projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/data/ascad.h5
+2026-11-30 16:34:41 [INFO] h5_utils: Inspecting 50000 samples at projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/data/train.h5
+2026-11-30 16:34:41 [INFO] h5_utils: Inspecting HDF5 structure (train (Profiling_traces)): projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/data/train.h5
+2026-11-30 16:34:41 [INFO] h5_utils: Dataset: Profiling_traces/desync_offsets               shape=(50000,) dtype=int32
+2026-11-30 16:34:41 [INFO] h5_utils: Dataset: Profiling_traces/labels                       shape=(50000,) dtype=uint8
+2026-11-30 16:34:41 [INFO] h5_utils: Dataset: Profiling_traces/metadata                     shape=(50000,) dtype=[('plaintext', 'u1', (16,)), ('ciphertext', 'u1', (16,)), ('key', 'u1', (16,)), ('masks', 'u1', (16,)), ('desync', '<u4', (1,))]
+2026-11-30 16:34:41 [INFO] h5_utils: Dataset: Profiling_traces/source_indices               shape=(50000,) dtype=int64
+2026-11-30 16:34:41 [INFO] h5_utils: Dataset: Profiling_traces/traces                       shape=(50000, 700) dtype=int8
+2026-11-30 16:34:41 [INFO] h5_utils: Inspecting 1000 samples at projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/data/val.h5
+2026-11-30 16:34:41 [INFO] h5_utils: Inspecting HDF5 structure (validation (Attack_traces)): projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/data/val.h5
+2026-11-30 16:34:41 [INFO] h5_utils: Dataset: Attack_traces/desync_offsets                  shape=(1000,) dtype=int32
+2026-11-30 16:34:41 [INFO] h5_utils: Dataset: Attack_traces/labels                          shape=(1000,) dtype=uint8
+2026-11-30 16:34:41 [INFO] h5_utils: Dataset: Attack_traces/metadata                        shape=(1000,) dtype=[('plaintext', 'u1', (16,)), ('ciphertext', 'u1', (16,)), ('key', 'u1', (16,)), ('masks', 'u1', (16,)), ('desync', '<u4', (1,))]
+2026-11-30 16:34:41 [INFO] h5_utils: Dataset: Attack_traces/source_indices                  shape=(1000,) dtype=int64
+2026-11-30 16:34:41 [INFO] h5_utils: Dataset: Attack_traces/traces                          shape=(1000, 700) dtype=int8
+2026-11-30 16:34:41 [INFO] h5_utils: Inspecting 1000 samples at projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/data/test.h5
+2026-11-30 16:34:41 [INFO] h5_utils: Inspecting HDF5 structure (test (Attack_traces)): projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/data/test.h5
+2026-11-30 16:34:41 [INFO] h5_utils: Dataset: Attack_traces/desync_offsets                  shape=(1000,) dtype=int32
+2026-11-30 16:34:41 [INFO] h5_utils: Dataset: Attack_traces/labels                          shape=(1000,) dtype=uint8
+2026-11-30 16:34:41 [INFO] h5_utils: Dataset: Attack_traces/metadata                        shape=(1000,) dtype=[('plaintext', 'u1', (16,)), ('ciphertext', 'u1', (16,)), ('key', 'u1', (16,)), ('masks', 'u1', (16,)), ('desync', '<u4', (1,))]
+2026-11-30 16:34:41 [INFO] h5_utils: Dataset: Attack_traces/source_indices                  shape=(1000,) dtype=int64
+2026-11-30 16:34:41 [INFO] h5_utils: Dataset: Attack_traces/traces                          shape=(1000, 700) dtype=int8
+2026-11-30 16:34:41 [INFO] data_split: Loaded train=50000 validation=1000 samples with verified split contracts
+2026-11-30 16:34:42 [INFO] Training: Model import gate: passed on 1000 test traces (max |dp| 0, max rel 0; same top class 1000)
+2026-11-30 16:34:42 [INFO] Training: Model import: released/files/mlp_best_ascad_desync0_node200_layernb6_epochs200_classes256_batchsize100.h5 (d97a6e0f7427) published as mlp_best_desync0_released, report projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/model/mlp_best_desync0_released_import.json
+2026-11-30 16:34:42 [INFO] Training: Training completed for model: mlp_best_desync0_released
+2026-11-30 16:34:42 [INFO] Training: 
+================================================================================
+2026-11-30 16:34:42 [INFO] Orchestrator: [train_and_test] Test attack settings: perform_attack.test: attack_times=1, shuffle=false, attack_distribution=full_population; perform_attack: enabled=true, attack_step=1, ge_thresholds=1
+2026-11-30 16:34:42 [INFO] Orchestrator: [train_and_test] HASH-LOCKED TEST: hash=034fb656 name=mlp_best_desync0_released cmd=<outside repository>/python -m core.cli test-cmd --project EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released --dataset ascad --env dev -n 034fb656 --model-id imported
+2026-11-30 16:34:42 [INFO] Orchestrator: 
+================================================================================
+TESTING
+================================================================================
+2026-11-30 16:34:43 [INFO] Testing: Test attack settings: perform_attack.test: attack_times=1, shuffle=false, attack_distribution=full_population; perform_attack: enabled=true, attack_step=1, ge_thresholds=1
+2026-11-30 16:34:43 [INFO] TestSweep: [1/1] Testing hash=034fb656 name=mlp_best_desync0_released
+2026-11-30 16:34:43 [INFO] test: Resolved runtime leakage_model=ID
+2026-11-30 16:34:43 [INFO] Testing: [Before Testing]:
+2026-11-30 16:34:43 [INFO] h5_utils: Inspecting 1000 samples at projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/data/test.h5
+2026-11-30 16:34:43 [INFO] h5_utils: Inspecting HDF5 structure (test.h5 (Attack_traces)): projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/data/test.h5
+2026-11-30 16:34:43 [INFO] h5_utils: Dataset: Attack_traces/desync_offsets                  shape=(1000,) dtype=int32
+2026-11-30 16:34:43 [INFO] h5_utils: Dataset: Attack_traces/labels                          shape=(1000,) dtype=uint8
+2026-11-30 16:34:43 [INFO] h5_utils: Dataset: Attack_traces/metadata                        shape=(1000,) dtype=[('plaintext', 'u1', (16,)), ('ciphertext', 'u1', (16,)), ('key', 'u1', (16,)), ('masks', 'u1', (16,)), ('desync', '<u4', (1,))]
+2026-11-30 16:34:43 [INFO] h5_utils: Dataset: Attack_traces/source_indices                  shape=(1000,) dtype=int64
+2026-11-30 16:34:43 [INFO] h5_utils: Dataset: Attack_traces/traces                          shape=(1000, 700) dtype=int8
+2026-11-30 16:34:43 [INFO] utils.precision: trainer.precision=fp32: cudnn.allow_tf32=False cuda.matmul.allow_tf32=False (the device has TF32)
+2026-11-30 16:34:43 [INFO] Testing: Using seed=42
+2026-11-30 16:34:43 [INFO] sca.data_loader: 
+================================================================================
+SCA DATA CONTRACT
+================================================================================
+Source file              : services/side_channel_core/data/ASCAD/ATMEGA_AES_v1/ATM_AES_v1_fixed_key/ASCAD_data/ASCAD_databases/ASCAD.h5
+Source layout            : grouped_both
+Source trace lengths      : profiling=700 | attack=700
+Source label semantics    : byte=2, leakage=ID (inferred)
+Active dataset            : ascad
+Active target             : byte=2 | leakage=ID | classes=256
+Labels recomputed         : yes
+Source/active labels differ: no/unknown
+Trace selection           : window [0, 700] -> length=700
+Trace-window verification : full_source
+Trace normalization       : none
+Output counts             : profiling=0 | attack=1000
+Label-integrity gate      : verified 
+Trace-selection gate      : verified
+Metadata-mapping gate     : verified
+Output file               : projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/data/test.h5
+================================================================================
+2026-11-30 16:34:43 [INFO] Model: [model-build] Received config: model_id=imported leakage_model='ID' model_hash=034fb656 model_name=mlp_best_desync0_released
+2026-11-30 16:34:44 [INFO] Model: [model-build] model_id='imported': Keras 3 model (torch backend), kernel_initializer=glorot_uniform bias_initializer=zeros (keras.initializers)
+2026-11-30 16:34:44 [INFO] Testing: Using device: cuda
+2026-11-30 16:34:44 [INFO] Testing: Loading resolved test checkpoint: policy=FINAL_EPOCH epoch=1 path=projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/model/mlp_best_desync0_released_trained.pt
+2026-11-30 16:34:44 [INFO] Testing: Loaded weights (strict=True) from: projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/model/mlp_best_desync0_released_trained.pt
+2026-11-30 16:34:44 [INFO] Testing: 
+TEST CHECKPOINT RESOLUTION
+Requested test model     : FINAL_EPOCH
+Validation checkpointing : DISABLED
+Effective test model     : FINAL_EPOCH
+Fallback reason          : none
+Loaded checkpoint        : projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/model/mlp_best_desync0_released_trained.pt
+Checkpoint epoch         : 1
+Checkpoint SHA-256       : c11e76bd3ac343d3f0f284db76a9b3fb1dbd426bc03defe6cbf72fc918a3d166
+2026-11-30 16:34:44 [INFO] Testing: Test monitor metric: 'guessing_entropy' (minimize)
+2026-11-30 16:34:44 [INFO] metrics: Non-scalar metrics detected (saved as artifacts, not scalar logs): ['mean_attack_rank_curve']
+2026-11-30 16:34:44 [INFO] Testing: Test key-recovery report saved: projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/metrics/key_recovery/test.json
+2026-11-30 16:34:44 [INFO] Testing: [Epoch 1/1] Results:
+2026-11-30 16:34:44 [INFO] Testing:     metrics                   | test
+2026-11-30 16:34:44 [INFO] Testing:     --------------------------------
+2026-11-30 16:34:44 [INFO] Testing:     mean_accuracy             | 0.01
+2026-11-30 16:34:44 [INFO] Testing:     mean_attack_rank_curve    | curve(1000, 2) | GE@start=43.0000, GE@mid=1.0000, GE@final=1.0000
+2026-11-30 16:34:44 [INFO] Testing:     per_attack_curves         | array(1, 1000, 2) | min=1.0000, mean=1.9430, max=63.0000, n=1 attacks
+2026-11-30 16:34:44 [INFO] Testing:     final_ranks               | n=1, min=1.0000, mean=1.0000, max=1.0000 | values=[1], final true-key rank = 1
+2026-11-30 16:34:44 [INFO] Testing:     traces_to_ge_1            | trace 378
+2026-11-30 16:34:44 [INFO] Testing:     per_attack_traces_to_ge_1 | 378 traces (mean of 1 attacks)
+2026-11-30 16:34:44 [INFO] Testing:     time                      |   NA
+2026-11-30 16:34:44 [INFO] Testing:     ETA                       |   NA
+2026-11-30 16:34:44 [INFO] Testing: Testing completed for mlp_best_desync0_released
+2026-11-30 16:34:45 [INFO] TestSweep: Test DONE hash=034fb656 name=mlp_best_desync0_released
+# tfseal1:GccAI2lpxHNkjy9BdSNTRcio9A3GgouOySROnvGTuCs=:yJAvYFO9mslcAqmctQdVWxhxET5B3937q9VulxdkRlfKQCvRH9/iePGTpD49LhSvLrGx1tyjsfH9mTOoT8zcDQ==
+2026-11-30 16:34:45 [WARNING] Orchestrator: Validation key-recovery report is missing: projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/metrics/key_recovery/validation_best.json
+2026-11-30 16:34:45 [INFO] Orchestrator: 
+================================================================================
+KEY RECOVERY SUMMARY
+================================================================================
+
+TRAINED SETTINGS (from the model's training snapshot)
+--------------------------------------------------------------------------------
+Key enumeration         : OFF
+Candidate ranking       : none
+Cross-validation        : OFF
+Attack                  : validation 0x full_population shuffle False budget all traces; test 1x full_population shuffle False budget all traces; step 1
+Recovery criterion      : rank <= 1, stable=True
+Checkpoint policy       : final_epoch
+Dataset                 : ascad test_range=[0, 1000]
+
+VALIDATION - SELECTED SNAPSHOT
+--------------------------------------------------------------------------------
+Report                  : unavailable
+Reason                  : Because perform_attack.validation.attack_times is 0, the validation traces were not attacked.
+
+TEST - FINAL EVALUATION
+--------------------------------------------------------------------------------
+True key byte           : 0xE0
+Top key hypothesis      : 0xE0
+AI Recovery status      : RECOVERED
+Final true-key rank     : 1 / 256
+Stable rank-1           : trace 378
+Final SR@1              : 1.0000
+Final GE                : 1.0000
+================================================================================
+2026-11-30 16:34:45 [INFO] Orchestrator: Final key-recovery reporting completed: model=mlp_best_desync0_released enumeration=disabled
+2026-11-30 16:34:45 [INFO] core.orchestrator: Finished [1/1] Train → Test: hash=034fb656 name=mlp_best_desync0_released. All lifecycle records are DONE.
+# tfseal1:GccAI2lpxHNkjy9BdSNTRcio9A3GgouOySROnvGTuCs=:tMRmWgaNYpjnLJhg42UzRf4fZ/JXy1FmoEE/0iqFjrCurLjDJoPHKH7cHFUotO378OUO1aWnqnWNSZ44q/X/Aw==

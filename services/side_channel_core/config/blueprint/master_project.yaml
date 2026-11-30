@@ -25,7 +25,7 @@ code_dir: src                  # with use_core_src: false, look under <root>/src
 logs:   artifacts/logs/
 models: artifacts/models/
 metrics: artifacts/metrics/
-scripts:                       # join the run hash: keep them as they are
+scripts:                       # join only the hash of runs made before 2026-11-03 (hash rule 1, utils/hash_identity.py)
   train:        "src/sca/train.py"
   model:        "src/core/model.py"
   test:         "src/sca/test.py"

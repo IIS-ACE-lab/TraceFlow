@@ -110,7 +110,8 @@ def test_selected_epoch_is_bookkeeping_not_a_metric_to_rank_on():
     assert available_metrics([candidate]) == {"train": ["accuracy"]}
 
 
-def test_ranking_alignment_filters_and_outputs(tmp_path):
+def test_ranking_alignment_filters_and_outputs(tmp_path, monkeypatch):
+    monkeypatch.setenv("WORKSPACE_ROOT", str(tmp_path))   # tmp_path is the repository: its projects/ hold the runs
     root = _project(tmp_path, [
         # name, hash, final GE, traces_to_ge_1, folds reached, test GE, train status
         ("a", "aaaa0001", 1.0, 900, 6, 1.0, "DONE"),
@@ -130,7 +131,8 @@ def test_ranking_alignment_filters_and_outputs(tmp_path):
     selected = yaml.safe_load((root / "model_selection" / "selected_model.yaml").read_text())
     assert selected["model_name"] == "c"
     assert selected["reported_metrics"] == {"test.guessing_entropy": 99.0}
-    assert selected["artifacts"]["final_model"].endswith("generated_models/c/model/c_trained.pt")
+    # relative to the repository root (utils/path_utils.portable_path), never the machine's folders
+    assert selected["artifacts"]["final_model"] == "projects/P/artifacts/dev/generated_models/c/model/c_trained.pt"
     assert json.loads((root / "model_selection" / "leaderboard.json").read_text())[0]["model_name"] == "c"
 
 
@@ -247,7 +249,7 @@ def test_a_registered_run_without_a_folder_is_not_a_candidate(tmp_path):
 def test_list_choices_names_what_the_runs_recorded_and_the_files_own_choice(tmp_path):
     """The panel's Judge asks with this: the processes and metrics the finished runs hold (read only),
     the file's primary marked as current. A shipped file naming a process no run has rejected every
-    run (DLSCA_ASCAD: test.accuracy under cross-validation; audit 2026-10-23)."""
+    run (MY_PROJECT: test.accuracy under cross-validation; audit 2026-10-23)."""
     root = _project(tmp_path, [("a", "aaaa0001", 1.0, 300, 7, 2.0, "DONE")])
     got = list_choices(root / "config" / "model_judge.yaml", project="P", env="dev", projects_root=tmp_path / "projects")
     assert got["candidates"] == 1

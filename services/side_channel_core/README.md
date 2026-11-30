@@ -1,7 +1,7 @@
 # services/side_channel_core
 Side-channel core (SCC): the TraceFlow training/testing runtime. It turns one project configuration into concrete runs, trains and tests each run inside a container, and writes artifacts, metrics and registries under `projects/<P>/`.
 
-Authors: Shraddha Mishra.
+Author: Shraddha Mishra.
 
 ## What the service does
 
@@ -17,7 +17,7 @@ Authors: Shraddha Mishra.
 | Key recovery and enumeration | `src/sca/key_recovery.py` (reports), `src/sca/key_enumeration.py` (enumeration algorithms), `utils/key_recovery_helper.py` (final summary), `utils/key_enumeration_helper.py` (completed-cycle enumeration) |
 | Registries | `utils/sweep_engine.py` (`run_registry.json`), `utils/test_registry.py`, `utils/lifecycle_outcome.py` (key-recovery outcome in both), `utils/run_map.py`, `utils/run_lifecycle_logger.py`, `utils/atomic_io.py` |
 | Orchestration | `scripts/orchestrator_auto_mlops.sh` (dispatch), `scripts/orchestrator.sh` (retry/resume loop), `scripts/orchestrator_rerun.sh` (snapshot replay), `src/core/cli.py` (Typer CLI), `src/core/orchestrator.py` (train then test per model hash) |
-| Containerised execution | `deployment/docker/` (`Dockerfile`, `docker-compose*.yaml`) |
+| Containerised execution | `deployment/docker/` (`Dockerfile`, `gpu_flags.py`; rootless podman) |
 
 ## Running
 
@@ -28,10 +28,11 @@ make ENV=dev PROJECT=<P> orchestrate          # build image, run all pending run
 make ENV=dev PROJECT=<P> rerun RERUN_EXPERIMENT=<model_name> REPEAT=1
 make ENV=dev PROJECT=<P> judge                # services/model_judge
 make ENV=dev PROJECT=<P> GRAPH_ID=1 graph     # services/graph_manager
-make ENV=dev healthcheck | reset              # scripts/healthcheck.sh | scripts/gpu_reset.sh
+make ENV=dev healthcheck                      # scripts/healthcheck.sh
+make ENV=dev reset                            # scripts/gpu_reset.sh
 ```
 
-`PROJECT` defaults to `default_project` in `config/master.yaml`. Experiments run in containers via rootful containerd + nerdctl + compose v2 (`deployment/docker/docker-compose.yaml` + `docker-compose.<ENV>.yaml`, image from `deployment/docker/Dockerfile`). The host needs the `sca` conda environment for the Makefile, the orchestration helpers, the graph manager and the model judge: `infra/environment/setup_sca_env.sh` installs it (Python 3.12, PyTorch 2.9.1 cu128, `infra/environment/requirements.txt`, the same pins as the image), and `scripts/setup.sh` is the entry point.
+`PROJECT` defaults to `default_project` in `config/master.yaml`. Experiments run in a container with rootless podman, no `sudo` (`make run-stack`, image from `deployment/docker/Dockerfile`; see `deployment/docker/README.md`). The host needs the `sca` conda environment for the Makefile, the orchestration helpers, the graph manager and the model judge: `infra/environment/setup_sca_env.sh` installs it (Python 3.12, PyTorch 2.9.1 cu128, `infra/environment/requirements.txt`, the same pins as the image) and TraceFlow itself (`pip install .`, the `traceflow` command, `traceflow/README.md`), and `scripts/setup.sh` is the entry point.
 
 Call chain inside the container:
 `scripts/orchestrator_auto_mlops.sh` -> (auto_search -> `services.mlops.core.optuna_lite_entry` | auto_mlops -> `services.mlops.core.auto_mlops_runner_entry` | `RERUN_EXPERIMENT` -> `scripts/orchestrator_rerun.sh` | otherwise `scripts/orchestrator.sh`) -> `python -m core.cli orchestrate-cmd` -> `core.orchestrator.main` -> `utils.cli_helpers.train_and_test` -> `sca.train.train` in process, then subprocess `core.cli test-cmd -n <model_hash>`, per model hash. `core.cli train-cmd -n <registered model_name|model_hash>` takes the same path through `core.orchestrator.main(registered_only=True)`: params_out snapshot, retry budget (`SCC_MAX_FAILED_ATTEMPTS`, `-f` overrides), paired test; a failure exits non-zero. New runs start only with `make orchestrate`.
@@ -52,7 +53,7 @@ Call chain inside the container:
 
 ## Outputs
 
-Paths come from `paths:` in `projects/<P>/config/params.yaml` and are relative to `projects/<P>/` (values from `projects/DLSCA_ASCAD`):
+Paths come from `paths:` in `projects/<P>/config/params.yaml` and are relative to `projects/<P>/` (values from `projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow`):
 
 ```text
 artifacts/{{env}}/generated_models/{{model_name}}/   # artifacts_root
@@ -89,14 +90,13 @@ PYTHONPATH="$PWD:$PWD/services/side_channel_core:$PWD/services/side_channel_core
 
 ```text
 side_channel_core/
-├── ci_cd/          # placeholder CI/CD stage scripts
 ├── config/         # master.yaml, blueprints, architectures, requirements
 ├── data/           # source datasets (ASCAD .h5); not documented here
-├── deployment/     # docker (used), harbor registry, k8s/helm (unused)
-├── infra/          # host conda env installer, machine secrets
+├── deployment/     # the training container: Dockerfile and GPU flags (rootless podman)
+├── infra/          # host conda env installer
 ├── scripts/        # container orchestration and GPU hygiene scripts
 ├── src/            # core (CLI, orchestrator, model), sca (train/test/attack), architectures
-├── tests/          # unit tests, dummy project fixture
+├── tests/          # unit tests and their fixtures
 ├── utils/          # config, sweep, data, CV, registries, logging helpers
 ├── .dockerignore   # image build exclusions
 ├── .gitignore      # service-level ignores
@@ -114,6 +114,4 @@ side_channel_core/
 
 - `src/sca/train.py:65` — cross-device / cross-key testing.
 - `src/sca/leakage_models.py:699` — add HD leakage model after defining the state transition.
-- `config/pipeline_config.yaml:27` — `trigger_mode` ui/cli.
-- `deployment/harbor/README.md:440` — LAN firewall rule for port 443.
 - Open defects from the 2026-09-29 audit (swallowed checkpoint save errors, per-dataset sweep lists, disjoint validation attacks under cross-validation, crossings on tied true keys): repo-root `TODO.md` §20–§23.

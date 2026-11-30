@@ -1,0 +1,5 @@
+# config/architectures/multi_test.yaml
+model:
+  layers:
+    - MultiTest:
+        input_dim: 1400

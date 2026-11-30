@@ -109,14 +109,14 @@
     const bar = b ? `<span class="build-bar build-${esc(b.state)}"><svg viewBox="0 0 100 4" preserveAspectRatio="none">` +
       `<rect class="track" width="100" height="4"/><rect class="fill" width="${filled}" height="4"/></svg></span>` : '';
     const kill = `<button data-docker="kill-build" class="danger small"${docker.building ? '' : ' disabled'} title="${docker.building
-      ? 'Stop the running image build for good (make kill-build): the nerdctl client, every step BuildKit still runs, the BuildKit daemon if a step survives; the make that started it fails. Asks first.'
+      ? 'Stop the running image build for good (make kill-build): the podman build and any build container it left; the make that started it fails. Asks first.'
       : 'No image build runs.'}">Kill build</button>`;
     const color = { running: 'green', restarting: 'amber', created: 'amber', failed: 'red' };
     const health = docker.error ? `<span class="note">${esc(docker.error)}</span>`
       : !(docker.containers || []).length ? '<span class="note">no sidechannel container</span>'
       : docker.containers.map(c => `<div title="${esc(c.image)}"><span class="light ${color[c.health] || ''}"></span>` +
           `${esc(c.name)}: ${esc(c.health)} <small>(${esc(c.status)})</small></div>`).join('');
-    return '<div class="docker"><button data-docker="teardown" class="danger" title="make docker-teardown: compose down -v, ' +
+    return '<div class="docker"><button data-docker="teardown" class="danger" title="make docker-teardown: stop the training container, ' +
       'remove the sidechannel containers and images, prune the build cache, dangling images and unused volumes, ' +
       'empty deployment/docker/tmp/. Asks first; refused while an experiment runs.">Docker tear down</button>' +
       `<div class="docker-info"><div class="build">${build} ${bar} ${kill}</div><div class="health">${health}</div></div></div>`;
@@ -229,12 +229,15 @@
     const etaLine = etaTable(p);                    // one row under the progress bar
     const held = p.runSession;
     // Attach: the tmux session running it (else the container's live log); Kill session asks first.
-    // Detach while a terminal is attached to that run's session, Attach when it is detached.
+    // Detach while a terminal is attached to that run's session, or, with no session, while its log terminal is
+    // open (what Attach opened then); Attach otherwise.
     const tmuxBtn = held && p.runAttached
       ? runBtn('detach-run', p.name, 'Detach', `tmux detach-client -s ${held}: the run keeps going`)
-      : runBtn('attach-run', p.name, 'Attach', held ? `tmux attach -t ${held}` : 'no tmux session holds it');
+      : !held && p.runViewing
+        ? runBtn('detach-run', p.name, 'Detach', 'close the container log terminal: the training goes on')
+        : runBtn('attach-run', p.name, 'Attach', held ? `tmux attach -t ${held}` : 'no tmux session holds it');
     const logBtn = runBtn('container-log', p.name, 'Container log',
-      'the training container\'s live output: sudo nerdctl logs -f --tail 100 sidechannel');
+      'the training container\'s live output: podman logs -f --tail 100 sidechannel');
     const acts = `<span class="run-acts">${line ? rowActs(p, 'running', line) : ''}${tmuxBtn}${logBtn}` +
       `${runBtn('kill-run', p.name, 'Kill session', held ? `kill tmux session ${held} (asks first): the container may keep training` : 'no tmux session holds it')}</span>`;
     return `<div class="run"><div class="run-head">${aliveDot(r.alive)}${btn(`class="link" data-detail="1" data-project="${esc(p.name)}" data-hash="${esc(r.hash)}"`, esc(r.name))}` +
@@ -559,9 +562,9 @@
   }
 
   /**
-   * A queue's study (graph_export.py study_name): the key before its first "_" (fig14_cnnbest, fig14_vgg16,
-   * fig14_mlpbest are study fig14), the key itself when a queue is named by that stem (fig10_optimizers
-   * beside fig10). Overlay Graph is offered only when every queue of the study is DONE.
+   * A queue's study (graph_export.py study_name): the key before its first "_" (arch_cnnbest, arch_vgg16,
+   * arch_mlpbest are study arch), the key itself when a queue is named by that stem (lr_optimizers
+   * beside lr). Overlay Graph is offered only when every queue of the study is DONE.
    */
   function studyOf(p, k) {
     const stem = String(k).split('_')[0];
@@ -693,7 +696,7 @@
     const sel = delSel(p);
     const all = runs.length > 0 && sel.size === runs.length;
     const hints = { ENV: 'dev, staging, prod', MODEL_ID: (p.modelIds || []).join(', '), DATASET: (p.datasets || []).join(', '),
-                    STATUS: 'done, failed, in_progress, …', BATCH: 'fig26, …', NAME: 'part of a name',
+                    STATUS: 'done, failed, in_progress, …', BATCH: 'mlpbest_d0, …', NAME: 'part of a name',
                     PARAM: 'trainer.epochs=800; deep_learning.optimizer.name=adam' };
     // ENV, MODEL_ID, DATASET, STATUS, BATCH: a menu of the values the registry's runs hold (any = every run);
     // NAME (a part of a name) and PARAM (key=value of the snapshot) are typed
@@ -1635,7 +1638,7 @@
 
   /** A list the panel draws as a block list with its own Add button (a project's lists: data entries, models,
    *  optimizers, metrics, a model's layers, graph jobs and facets): never as a row of values, even while empty. */
-  /** A graph job's processes: one row per process (a menu, ×) and a menu to add one, as DLSCA_ASCAD's jobs show them,
+  /** A graph job's processes: one row per process (a menu, ×) and a menu to add one, as a hand-written project's jobs show them,
    *  whether the file writes the list in block or flow style, also while empty. */
   const graphProcesses = (file, node) => isGraph(file) && node.k === 'list' && node.path.length === 3 && node.path[0] === 'jobs' && node.path[2] === 'processes';
   const blockList = (file, node) => node.k === 'list' && (isMetrics(file, node) || graphList(file, node) || isLayers(file, node.path) ||
@@ -1813,7 +1816,7 @@
       .concat(opts.map(o => `<option value="${esc(o)}"${o === cur ? ' selected' : ''}>${esc(o)}</option>`));
     return `<span class="qkv">${k}=<select class="val${known ? '' : ' bad'}" data-qvar="${k}">${options.join('')}</select></span>`;
   }
-  /** A queue's lines, every project alike (the DLSCA_ASCAD look, owner 2026-10-22): each a row of menus
+  /** A queue's lines, every project alike (the look of the first project, owner 2026-10-22): each a row of menus
    *  (ENV, PROJECT, DATASET, MODEL_ID) with × at its end; a line staged for adding is such a row too (its
    *  menus change the addition, × drops it); an empty queue shows one row to fill, which stages the line at
    *  its first choice; under the rows, + for one more (a copy of the last). */

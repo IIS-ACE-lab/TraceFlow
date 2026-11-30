@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 import yaml
 
@@ -35,14 +35,17 @@ def _load_master_cfg() -> dict:
     return yaml.safe_load(master_path.read_text()) or {}
 
 
-def _ensure_visualization_cfg(run_cfg: Dict[str, Any], project_name: str) -> Dict[str, Any]:
+def _ensure_visualization_cfg(run_cfg: Dict[str, Any], project_name: Optional[str]) -> Dict[str, Any]:
     """
     Always refresh visualization block from authoritative master.yaml.
 
     This intentionally overwrites stale run_cfg['visualization'] so scope/profile
-    changes in master.yaml are respected by train/test/rerun paths.
+    changes in master.yaml are respected by train/test/rerun paths. Without a
+    project name, the project is master.yaml's default_project.
     """
     master = _load_master_cfg()
+    if not str(project_name or "").strip():
+        project_name = master.get("default_project") or ""
 
     projects = master.get("project") or []
     if isinstance(projects, dict):

@@ -40,7 +40,7 @@ def test_overlays_are_normalised_and_empty_means_none():
     for empty in (None, {}, {"ge_averages": [], "ntge": False}):
         assert "overlays" not in validate_graph_job(_ge_job(overlays=empty))
     assert validate_graph_job(_ge_job(processes=["validation", "test"], test="budget"))["overlays"]["ntge"] is True
-    paper = {"geometric": "#08306B", "median": "#FF00FF", "ntge": "#222222"}       # Fig. 8's colours (2026-10-30)
+    paper = {"geometric": "#08306B", "median": "#FF00FF", "ntge": "#222222"}       # the report's colours (2026-10-30)
     assert validate_graph_job(_ge_job(overlays={"ntge": True, "colors": paper}))["overlays"]["colors"] == paper
 
 
@@ -186,7 +186,7 @@ def test_with_groups_the_overlays_are_the_groups(tmp_path, monkeypatch):
 
 
 def test_the_overlays_take_their_own_colours_and_the_groups(tmp_path, monkeypatch):
-    """Fig. 8's GE (2026-10-30): the group #4A148C, the geometric mean #08306B, each N̄tGE #222222."""
+    """The report's GE (2026-10-30): the group #4A148C, the geometric mean #08306B, each N̄tGE #222222."""
     from services.graph_manager.plotters import plot_curve_overlay
 
     captured = _capture(monkeypatch)

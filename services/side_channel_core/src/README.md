@@ -8,8 +8,7 @@ src/
 ├── core/                  # CLI, orchestrator, model builder, graphs, monitor
 ├── model_architectures/   # hard-coded PyTorch networks
 ├── sca/                   # data, train, test, attacks, metrics, key recovery
-├── README.md              # this file
-└── README.pdf             # old rendered README
+└── README.md              # this file
 ```
 
 ## Used by

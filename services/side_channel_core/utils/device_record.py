@@ -89,23 +89,67 @@ def _resolve_device(cfg: Mapping[str, Any]) -> torch.device:
     return require_device(cfg)
 
 
+def host_environment() -> dict[str, Any]:
+    """
+    The Python environment of a run made outside the training container (host mode), which has
+    no image to name: the interpreter, the environment's name (the last part of sys.prefix, e.g. a
+    conda environment's name; never a path, so no folder or user name of the machine is recorded)
+    and a SHA-256 of the installed distributions, one ``name==version`` line each, lowercased and
+    sorted. Two runs with the same hash ran on the same package set.
+    """
+    import hashlib
+    import sys
+    from importlib import metadata
+
+    packages = sorted({f"{(d.metadata['Name'] or '').strip().lower()}=={d.version}"
+                       for d in metadata.distributions() if (d.metadata["Name"] or "").strip()})
+    return {
+        "python": platform.python_version(),
+        "implementation": platform.python_implementation(),
+        "environment": Path(sys.prefix).name,
+        "packages_count": len(packages),
+        "packages_sha256": hashlib.sha256("\n".join(packages).encode()).hexdigest(),
+    }
+
+
+def _image_inspect() -> dict[str, Any]:
+    """The image's own `nerdctl image inspect --format '{{json .}}'` (TRACEFLOW_IMAGE_INSPECT), or {}."""
+    import json
+
+    raw = (os.environ.get("TRACEFLOW_IMAGE_INSPECT") or "").strip()
+    try:
+        data = json.loads(raw.splitlines()[0]) if raw else {}
+    except (ValueError, IndexError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
 def image_version() -> dict[str, Any]:
     """
     The training image the run ran in: its tag, its content id (sha256 of the image
     configuration, which names the image exactly even when it was never pushed) and its
-    registry digests when it was pushed. The Makefile reads them on the host (nerdctl image
-    inspect) and passes TRACEFLOW_IMAGE, TRACEFLOW_IMAGE_ID and TRACEFLOW_IMAGE_DIGESTS.
+    registry digests when it was pushed. The Makefile reads them on the host and passes
+    TRACEFLOW_IMAGE and the image's whole inspect record, TRACEFLOW_IMAGE_INSPECT, whose
+    "Id" and "RepoDigests" are read here (TRACEFLOW_IMAGE_ID and TRACEFLOW_IMAGE_DIGESTS
+    are still read first). A run outside the container records its Python environment
+    instead (host_environment).
     """
     import json
 
     tag = (os.environ.get("TRACEFLOW_IMAGE") or "").strip()
     if not tag:
-        return {"tag": "not recorded: run outside the training container (TRACEFLOW_IMAGE unset)"}
-    image: dict[str, Any] = {"tag": tag, "id": (os.environ.get("TRACEFLOW_IMAGE_ID") or "").strip() or "not recorded"}
+        return {"tag": "not recorded: run outside the training container (TRACEFLOW_IMAGE unset)",
+                "host_environment": host_environment()}
+    inspect = _image_inspect()
+    image_id = (os.environ.get("TRACEFLOW_IMAGE_ID") or "").strip() or str(inspect.get("Id") or "").strip()
+    if len(image_id) == 64 and all(c in "0123456789abcdef" for c in image_id):
+        image_id = "sha256:" + image_id                  # podman's Id is the bare digest; nerdctl's has the prefix
+    image: dict[str, Any] = {"tag": tag, "id": image_id or "not recorded"}
     try:
         digests = json.loads(os.environ.get("TRACEFLOW_IMAGE_DIGESTS") or "[]") or []
     except ValueError:
         digests = []
+    digests = digests or inspect.get("RepoDigests") or []
     if digests:
         image["repo_digests"] = [str(d) for d in digests]
     return image

@@ -6,7 +6,8 @@
 #
 #   conda env create -f services/side_channel_core/infra/environment/requirements.yaml
 #
-# setup_sca_env.sh installs the same environment step by step.
+# setup_sca_env.sh installs the same environment step by step. TraceFlow itself (the
+# `traceflow` command) is installed after it, in the clone: pip install . --no-deps
 name: sca
 channels:
   - conda-forge

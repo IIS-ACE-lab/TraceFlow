@@ -132,6 +132,40 @@ def test_code_version_comes_from_the_makefile_then_git_then_says_why_not(monkeyp
     assert dr.code_version()["commit"].startswith("not recorded: TRACEFLOW_COMMIT unset")
 
 
+def test_a_host_run_records_its_python_environment_instead_of_an_image(monkeypatch):
+    """Outside the container there is no image: the interpreter and a hash of the installed packages."""
+    monkeypatch.delenv("TRACEFLOW_IMAGE", raising=False)
+    image = dr.image_version()
+    assert image["tag"].startswith("not recorded: run outside the training container")
+    env = image["host_environment"]
+    assert env["python"] and env["environment"] and env["packages_count"] > 0
+    assert not any("/" in str(v) for v in env.values())                          # no path of the machine
+    assert len(env["packages_sha256"]) == 64 and int(env["packages_sha256"], 16) >= 0
+    assert dr.host_environment()["packages_sha256"] == env["packages_sha256"]     # stable across calls
+
+
+def test_the_image_id_and_digests_come_from_the_inspect_record(monkeypatch):
+    """nerdctl's `image inspect --format '{{json .}}'` is passed whole; its Id and RepoDigests are read here."""
+    for name in ("TRACEFLOW_IMAGE_ID", "TRACEFLOW_IMAGE_DIGESTS"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("TRACEFLOW_IMAGE", "sidechannel:dev-2564873f1298")
+    monkeypatch.setenv("TRACEFLOW_IMAGE_INSPECT", json.dumps(
+        {"Id": "sha256:" + "c" * 64, "RepoDigests": ["sidechannel@sha256:" + "d" * 64], "Os": "linux"}) + "\n")
+    assert dr.image_version() == {"tag": "sidechannel:dev-2564873f1298", "id": "sha256:" + "c" * 64,
+                                  "repo_digests": ["sidechannel@sha256:" + "d" * 64]}
+    monkeypatch.setenv("TRACEFLOW_IMAGE_ID", "sha256:" + "e" * 64)              # an explicit id still wins
+    assert dr.image_version()["id"] == "sha256:" + "e" * 64
+    monkeypatch.delenv("TRACEFLOW_IMAGE_ID")
+    # podman inspect gives the bare digest as Id: recorded with the prefix, as nerdctl's
+    monkeypatch.setenv("TRACEFLOW_IMAGE_INSPECT", json.dumps(
+        {"Id": "f" * 64, "RepoDigests": ["localhost/sidechannel@sha256:" + "a" * 64]}))
+    assert dr.image_version() == {"tag": "sidechannel:dev-2564873f1298", "id": "sha256:" + "f" * 64,
+                                  "repo_digests": ["localhost/sidechannel@sha256:" + "a" * 64]}
+    for unreadable in ("", "not json", "[1, 2]"):
+        monkeypatch.setenv("TRACEFLOW_IMAGE_INSPECT", unreadable)
+        assert dr.image_version() == {"tag": "sidechannel:dev-2564873f1298", "id": "not recorded"}
+
+
 def test_the_device_record_carries_the_code_version(tmp_path, small_probe, monkeypatch):
     monkeypatch.setenv("TRACEFLOW_COMMIT", "b" * 40)
     monkeypatch.setenv("TRACEFLOW_CODE_MODIFIED", "0")

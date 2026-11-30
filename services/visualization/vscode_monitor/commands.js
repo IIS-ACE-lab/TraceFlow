@@ -33,11 +33,11 @@ const VAR = /^[A-Z][A-Z0-9_]*$/;
 // start of the command line: the process itself is make (or /path/to/make), never a shell or an
 // editor whose arguments merely mention it. The trainer inside the container (`python -m core.cli
 // orchestrate-cmd|test-cmd`, visible from the host) counts too: the stack keeps training when the
-// host make that started it is gone (e.g. its `nerdctl compose up` client exited).
+// host make that started it is gone (e.g. its `podman run` client exited).
 const BUSY_PATTERN = '^((\\S*/)?make( \\S+)* (orchestrate|experiment|test|reproduce|import)( |$)|(\\S*/)?python[0-9.]* -m core\\.cli (orchestrate|test|train)-cmd( |$))';
-// A viewer of the training container's log (`[sudo] nerdctl logs …`), e.g. in the tmux session that
+// A viewer of the training container's log (`podman logs …`), e.g. in the tmux session that
 // started the queue after its own log stream ended. Anchored like BUSY_PATTERN.
-const VIEWER_PATTERN = '^(\\S*/)?(sudo( -\\S+)* )?(\\S*/)?nerdctl( \\S+)* logs( |$)';
+const VIEWER_PATTERN = '^(\\S*/)?podman( \\S+)* logs( |$)';
 
 function quote(s) {
   return `'${String(s).replace(/'/g, `'\\''`)}'`;
@@ -142,8 +142,8 @@ function tailLog(log) {
  * prefixed with the container's name as `make orchestrate` prints it: `sidechannel |…`, in bold cyan.
  */
 function containerLogLine() {
-  return `c="$(sudo nerdctl ps --format '{{.Names}}' | grep -m1 '^sidechannel' || echo sidechannel)"; ` +
-    `sudo nerdctl logs -f --tail 100 "$c" 2>&1 | sed -u "s/^/\\x1b[1;36m$c |\\x1b[0m/"`;
+  return `c="$(podman ps --format '{{.Names}}' | grep -m1 '^sidechannel' || echo sidechannel)"; ` +
+    `podman logs -f --tail 100 "$c" 2>&1 | sed -u "s/^/\\x1b[1;36m$c |\\x1b[0m/"`;
 }
 
 /**
@@ -156,30 +156,27 @@ function shortLine(line, root) {
 }
 
 /**
- * `sudo chown -R <you> projects/` (skipped when there is no projects/ here). The running container
- * writes as root and keeps doing so (root writes regardless of owner), so this never disturbs it.
- * nonInteractive: `sudo -n`, for calls without a terminal; it fails instead of asking for a password.
+ * A running image build: a `podman … build` process of the user's. make kill-build stops it (SIGINT,
+ * then TERM, then KILL; podman stops the step it runs with it); make build-image then fails, and so does
+ * the make that called it. A line in the build log tells the panel the build was killed, not stopped.
  */
-/**
- * Stop a running image build: SIGINT to every `nerdctl … build` process (buildkit cancels the solve
- * when its client goes), SIGTERM to any left after 5 s. make build-image then fails, and so does the
- * make that called it. A line in the build log tells the panel the build was killed, not stopped.
- */
-const BUILD_PATTERN = '^(\\S*/)?nerdctl( \\S+)* build( |$)';
+const BUILD_PATTERN = '^(\\S*/)?podman( \\S+)* build( |$)';
 
-/** make kill-build: the nerdctl client, BuildKit's running build steps and, if need be, the BuildKit daemon
+/** make kill-build: the podman build client and any build container it left behind
  *  (the Makefile keeps the one implementation; the build log records the kill). */
 function killBuildLine(env) {
   return makeLine('kill-build', { ENV: env || 'dev' });
 }
 
-function ownLine(nonInteractive = false) {
-  // The container runs as the user (compose user: USER_ID:GROUP_ID), so everything under projects/ is the
-  // user's; only runs made while it ran as root (before 2026-10-23) left root-owned files. chown only then
-  // (make own-projects does the same before every make target that writes there), so no sudo prompt otherwise.
-  const sudo = `sudo ${nonInteractive ? '-n ' : ''}`;
-  return `{ [ ! -d projects ] || [ -z "$(find projects -not -user "$(id -u)" -print -quit 2>/dev/null)" ] || ` +
-    `${sudo}chown -R "$(id -u):$(id -g)" projects; }`;
+/**
+ * The first file under projects/ the user does not own, named (never fails, never asks). The container runs
+ * as the user (podman --userns=keep-id), so what it writes is the user's; a file left by a container that once
+ * ran as root, or by another user, cannot be written or removed. TraceFlow needs no sudo and takes nothing
+ * over: the line says so, for the machine's administrator (make own-projects says the same).
+ */
+function ownLine() {
+  return `{ f="$(find projects -not -user "$(id -u)" -print -quit 2>/dev/null)"; [ -z "$f" ] || ` +
+    `echo "projects/ holds files not owned by $(id -un) (first: $f): TraceFlow cannot write or remove them"; }`;
 }
 
 module.exports = {

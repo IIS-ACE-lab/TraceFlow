@@ -684,7 +684,7 @@ while true; do
   child_pid=$!
 
   # `|| ...`: under set -e a bare `wait` of a non-zero child ends this script before its exit code is
-  # read, so none of the handling below ran (fig24, 2026-10-19: exit 3 left no message and no code).
+  # read, so none of the handling below ran (2026-10-19: exit 3 left no message and no code).
   compose_exit_code=0
   wait "$child_pid" || compose_exit_code=$?
   

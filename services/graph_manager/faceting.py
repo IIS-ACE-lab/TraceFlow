@@ -34,10 +34,13 @@ YAML contract (graph_config.yaml, top level, next to ``jobs``):
         caption: "Fig. a"        # optional: a line under the legend, in its font
         columns: 4               # entries per legend row
         handle: ["line", 1.5]    # [shape, thickness pt]: line | patch | a Matplotlib marker | one character
+        over: [1, 2]             # position top | bottom: centred over these file_ids (default: the whole grid)
+        align: "right"           # position top | bottom: center (default) | left | right edge of the grid or of over
         mode: "custom"           # auto (default): the entries of the job that drew the first panel
         entries:                 # mode custom
           - label: "batch size=50"
             color: "C0"          # optional; default: colour cycle in order
+      frame: {width: 1.0, color: "0.3"}   # optional: a line around the panels and the legend, inside export.margin
       export:
         formats: ["svg"]         # svg (the default: the panels' SVGs nested, all vector) | png | pdf
         margin: 0.05             # inches of white border
@@ -67,7 +70,9 @@ legend
     the colour cycle (C0, C1, ...), the colour graph jobs give to their i-th
     model. mode custom takes ``entries`` as written: entry i in colour i
     unless ``color`` is set; ``labels: [...]`` is their short form.
-    ``handle`` is the job legend's [shape, thickness] plus the shape patch.
+    ``handle`` is the job legend's [shape, thickness] plus the shape patch. An entry
+    with linestyle, dashes, width, pair or hatch is drawn as a graph job's legend.entries
+    are (owner 2026-10-31: dashed runs, the two-line mark of bit-identical runs).
 
 panels[].label
     The panel's own label, below or above it (label_position); its font is
@@ -99,9 +104,10 @@ from typing import Any, Mapping
 
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
-from matplotlib.patches import Patch
+from matplotlib.patches import Patch, Rectangle
 from PIL import Image
-from .graph_job_validator import VALID_SVG_ON_ERROR
+from .graph_job_validator import VALID_SVG_ON_ERROR, _normalize_legend_entries
+from .plotters import PairHandler
 from .plot_style import parse_legend_handle, register_tex_fonts
 from .svg_sanitizer import sanitize_and_validate_svg
 
@@ -293,7 +299,13 @@ def _legend(raw: Any, *, facet_id: Any, first_address: str = "", jobs: Any = Non
             label = str(entry.get("label", "")).strip()
             if not label:
                 raise FacetValidationError(f"facet id={facet_id} legend entry {index + 1} has no label")
-            entries.append({"label": label, "color": str(entry.get("color") or f"C{index % 10}").strip()})
+            color = str(entry.get("color") or f"C{index % 10}").strip()
+            look = {key: entry[key] for key in ("linestyle", "dashes", "width", "pair", "hatch") if key in entry}
+            if look:                 # the graph job's rules, the job's own error
+                entries.append(_normalize_legend_entries([{"label": label, "color": color, **look}], {"id": facet_id})[0])
+                entries[-1]["drawn"] = "patch" if "hatch" in look else "line"
+                continue
+            entries.append({"label": label, "color": color})
         if enabled and not entries:
             raise FacetValidationError(
                 f"facet id={facet_id} legend is enabled but has no entries; list them under "
@@ -312,17 +324,40 @@ def _legend(raw: Any, *, facet_id: Any, first_address: str = "", jobs: Any = Non
         "handle": handle,
         "entries": entries,
         "colormap": colormap,
+        "over": [_as_int(v, name="legend.over", facet_id=facet_id, minimum=0) for v in raw.get("over") or []],
+        "align": _legend_align(raw.get("align"), facet_id=facet_id),
+        "line_spacing": _as_float(raw.get("line_spacing"), name="legend.line_spacing", facet_id=facet_id,
+                                  minimum=1.0, default=1.9),
+        "handle_length": _as_float(raw.get("handle_length"), name="legend.handle_length", facet_id=facet_id,
+                                   minimum=0.0, default=1.8),
     }
+
+
+def _legend_align(raw: Any, *, facet_id: Any) -> str:
+    align = str(raw or "center").strip().lower()
+    if align not in ("center", "left", "right"):
+        raise FacetValidationError(f"facet id={facet_id} legend.align={raw!r} invalid. Allowed: center, left, right")
+    return align
+
+
+def _frame(raw: Any, *, facet_id: Any) -> dict[str, Any] | None:
+    """frame {width pt, color}: a line around a facet's panels and legend, what belongs together (owner 2026-10-31)."""
+    if raw in (None, "", {}, False):
+        return None
+    if not isinstance(raw, Mapping) or set(raw) - {"width", "color"}:
+        raise FacetValidationError(f"facet id={facet_id} frame is {{width, color}}, got {raw!r}")
+    return {"width": _as_float(raw.get("width"), name="frame.width", facet_id=facet_id, minimum=0.0, default=1.0),
+            "color": str(raw.get("color") or "0.3").strip()}
 
 
 def _legend_colormap(raw: Any, *, facet_id: Any, position: str) -> dict[str, Any] | None:
     """legend.colormap {name, limits: [low, high], label}: a horizontal spectrum above the legend's entries, the scale
-    the facet's heat maps share (style.heatmap.limits, colorbar false) (owner 2026-10-28: Fig. 5.ii). Top or bottom."""
+    the facet's heat maps share (style.heatmap.limits, colorbar false) (owner 2026-10-28). Top or bottom."""
     if raw in (None, "", {}):
         return None
     where = f"facet id={facet_id} legend.colormap"
-    if not isinstance(raw, Mapping) or set(raw) - {"name", "limits", "label"}:
-        raise FacetValidationError(f"{where} is {{name, limits, label}}, got {raw!r}")
+    if not isinstance(raw, Mapping) or set(raw) - {"name", "limits", "label", "step"}:
+        raise FacetValidationError(f"{where} is {{name, limits, label, step}}, got {raw!r}")
     if position == "right":
         raise FacetValidationError(f"{where} needs legend.position top or bottom: the spectrum lies across the facet")
     import matplotlib
@@ -334,7 +369,9 @@ def _legend_colormap(raw: Any, *, facet_id: Any, position: str) -> dict[str, Any
     if (not isinstance(limits, list) or len(limits) != 2
             or not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in limits) or not limits[0] < limits[1]):
         raise FacetValidationError(f"{where}.limits is [low, high] with low < high, got {limits!r}")
-    return {"name": name, "limits": [float(limits[0]), float(limits[1])], "label": str(raw.get("label") or "").strip()}
+    return {"name": name, "limits": [float(limits[0]), float(limits[1])], "label": str(raw.get("label") or "").strip(),
+            **({"step": _as_float(raw["step"], name="legend.colormap.step", facet_id=facet_id, minimum=0.0, default=0.0)}
+               if raw.get("step") else {})}
 
 
 def validate_facet(facet: Any, jobs: Any = None) -> dict[str, Any]:
@@ -390,7 +427,7 @@ def validate_facet(facet: Any, jobs: Any = None) -> dict[str, Any]:
         raise FacetValidationError(f"facet id={facet_id} arrangement must be a mapping")
     # fit: height (default) every row panel_height tall; width every row scaled to the widest row's width, so
     # stacked figures meet both margins (owner 2026-10-27); natural every panel at its own size in inches, so
-    # the text of every panel prints at one size (owner 2026-10-27: Fig. 5.ii's six heat maps)
+    # the text of every panel prints at one size (owner 2026-10-27: six heat maps)
     fit = str(arrangement.get("fit") or "height").strip().lower()
     if fit not in ("height", "width", "natural"):
         raise FacetValidationError(
@@ -462,6 +499,8 @@ def validate_facet(facet: Any, jobs: Any = None) -> dict[str, Any]:
 
     by_id = {panel["file_id"]: panel["address"] for panel in panels}
     legend = _legend(facet.get("legend"), facet_id=facet_id, first_address=by_id[order[0]], jobs=jobs)
+    if [file_id for file_id in legend.get("over", []) if file_id not in order]:
+        raise FacetValidationError(f"facet id={facet_id} legend.over={legend['over']} names a file_id not drawn: {order}")
 
     export = facet.get("export", {}) or {}
     if not isinstance(export, Mapping):
@@ -512,6 +551,7 @@ def validate_facet(facet: Any, jobs: Any = None) -> dict[str, Any]:
             "margin": _as_float(export.get("margin"), name="export.margin", facet_id=facet_id, minimum=0.0, default=0.05),
         },
         "text_rules": [_text_rule(rule, facet_id=facet_id) for rule in rules],
+        "frame": _frame(facet.get("frame"), facet_id=facet_id),
     }
 
 
@@ -694,6 +734,8 @@ class Layout:
     boxes: list[tuple[float, float, float, float]]  # x, y, w, h in inches, origin bottom-left
     texts: list[tuple[float, float, str, dict[str, Any]]]  # x, y in inches
     legend: dict[str, Any] | None = None  # entries, anchor (x, y in inches), columns, ...
+    frame: dict[str, Any] | None = None   # facet.frame
+    margin: float = 0.0                   # export.margin, the frame's place
 
 
 def build_layout(facet: Mapping[str, Any], panels: list[Panel]) -> Layout:
@@ -755,7 +797,8 @@ def build_layout(facet: Mapping[str, Any], panels: list[Panel]) -> Layout:
         (rule for rule in facet["text_rules"] if rule["target"] == "legend_text"), None
     )
     legend_size = legend_rule["size"] if legend_rule else 8
-    legend_line = legend_size / 72.0 * 1.9
+    # legend.line_spacing: the band's lines, in font sizes (owner 2026-10-31: a larger key under one panel)
+    legend_line = legend_size / 72.0 * legend_cfg.get("line_spacing", 1.9)
     legend_top = legend_bottom = legend_right = spectrum = 0.0
     if legend_on:
         entries = legend_cfg["entries"]
@@ -864,7 +907,7 @@ def build_layout(facet: Mapping[str, Any], panels: list[Panel]) -> Layout:
 
     legend = None
     if legend_on:
-        # the entries and the caption under them centred together in the band (owner 2026-10-28: Fig. 5.ii's caption
+        # the entries and the caption under them centred together in the band (owner 2026-10-28: a caption
         # met the heat maps' titles)
         lift = legend_line * caption_lines / 2.0
         if legend_cfg["position"] == "top":
@@ -876,10 +919,14 @@ def build_layout(facet: Mapping[str, Any], panels: list[Panel]) -> Layout:
         else:
             band_top = 0.0
             anchor = (left + grid_width + legend_right / 2.0, bottom + grid_height / 2.0)
+        if legend_cfg["position"] != "right":
+            spans = [box for panel, box in zip(panels, boxes) if panel.file_id in legend_cfg.get("over", [])] or boxes
+            low, high = min(b[0] for b in spans), max(b[0] + b[2] for b in spans)
+            anchor = ({"left": low, "right": high}.get(legend_cfg.get("align"), (low + high) / 2.0), anchor[1])
         legend = {**legend_cfg, "anchor": anchor, "size": legend_size, "rule": legend_rule,
-                  "spectrum_top": band_top, "spectrum_width": min(grid_width * 0.6, 4.5)}
+                  "spectrum_top": band_top, "spectrum_width": min(grid_width * 0.85, 4.5)}
 
-    return Layout(total_width, total_height, boxes, texts, legend)
+    return Layout(total_width, total_height, boxes, texts, legend, facet.get("frame"), margin)
 
 
 # ---------------------------------------------------------------------------
@@ -891,6 +938,11 @@ def _figure(layout: Layout) -> Any:
     for x, y, text, kwargs in layout.texts:
         fig.text(x / layout.width, y / layout.height, text, **kwargs)
     _draw_legend(fig, layout)
+    if layout.frame:
+        inset = layout.margin / 2.0
+        fig.add_artist(Rectangle((inset / layout.width, inset / layout.height), 1.0 - 2.0 * inset / layout.width,
+                                 1.0 - 2.0 * inset / layout.height, transform=fig.transFigure, fill=False,
+                                 linewidth=layout.frame["width"], edgecolor=layout.frame["color"]))
     return fig
 
 
@@ -902,13 +954,18 @@ def _draw_legend(fig: Any, layout: Layout) -> None:
     handle = legend.get("handle") or {"shape": "line", "marker": None, "size": 1.5}
     handles = []
     for entry in legend["entries"]:
-        if handle["shape"] == "patch":
-            handles.append(Patch(facecolor=entry["color"], edgecolor="none", label=entry["label"]))
+        drawn_as = entry["drawn"] if "drawn" in entry else ""       # set by _legend, not a key of the yaml
+        if drawn_as == "line":
+            line = lambda e: Line2D([0], [0], color=e["color"], linewidth=e.get("width") or handle["size"],
+                                    linestyle=(0, tuple(e["dashes"])) if e.get("dashes") else e.get("linestyle") or "-")
+            handles.append((line(entry), line(entry["pair"])) if entry.get("pair") else line(entry))
+        elif drawn_as == "patch" or handle["shape"] == "patch":
+            handles.append(Patch(facecolor=entry["color"], edgecolor="white", linewidth=0, hatch=entry.get("hatch") or None))
         elif handle["shape"] == "marker":
             handles.append(Line2D([0], [0], color=entry["color"], linestyle="none", marker=handle["marker"],
-                                  markersize=handle["size"], label=entry["label"]))
+                                  markersize=handle["size"]))
         else:
-            handles.append(Line2D([0], [0], color=entry["color"], linewidth=handle["size"], label=entry["label"]))
+            handles.append(Line2D([0], [0], color=entry["color"], linewidth=handle["size"]))
 
     rule = legend.get("rule")
     prop: dict[str, Any] = {"size": legend["size"]}
@@ -922,14 +979,16 @@ def _draw_legend(fig: Any, layout: Layout) -> None:
     if legend.get("colormap"):
         _draw_spectrum(fig, layout, legend, prop)
     drawn = fig.legend(
-        handles=handles,
-        loc="center",
+        handles,
+        [entry["label"] for entry in legend["entries"]],
+        handler_map={tuple: PairHandler()},
+        loc={"left": "center left", "right": "center right"}.get(legend.get("align"), "center"),
         bbox_to_anchor=(x / layout.width, y / layout.height),
         ncol=int(legend["columns"]),
         frameon=bool(legend["frame"]),
         title=legend["title"] or None,
         prop=prop,
-        handlelength=1.8,
+        handlelength=legend.get("handle_length", 1.8),
         columnspacing=1.4,
         borderaxespad=0.0,
     )
@@ -938,7 +997,7 @@ def _draw_legend(fig: Any, layout: Layout) -> None:
             text.set_color(rule["color"])
     if legend.get("caption"):
         # under the legend, centred on it, in the legend's font (not bold); **bold** and *italic* pieces in that font
-        # too (owner 2026-10-28: Fig. 5.ii "the number in a cell", "in colour", "in grey")
+        # too (owner 2026-10-28: "the number in a cell", "in colour", "in grey")
         # a newline starts the next line, each centred
         renderer = fig.canvas.get_renderer()
         box = drawn.get_window_extent(renderer).transformed(fig.transFigure.inverted())
@@ -970,6 +1029,9 @@ def _draw_spectrum(fig: Any, layout: Layout, legend: Mapping[str, Any], prop: Ma
     ax = fig.add_axes([x / layout.width, y / layout.height, width / layout.width, 0.13 / layout.height])
     mappable = ScalarMappable(norm=Normalize(*spec["limits"]), cmap=plt.get_cmap(spec["name"]))
     bar = fig.colorbar(mappable, cax=ax, orientation="horizontal")
+    if spec.get("step"):                                  # legend.colormap.step: a tick at every step
+        count = int(round((spec["limits"][1] - spec["limits"][0]) / spec["step"]))
+        bar.set_ticks([spec["limits"][0] + i * spec["step"] for i in range(count + 1)])
     bar.ax.tick_params(labelsize=legend["size"], length=2.5, width=0.6)
     for tick in bar.ax.get_xticklabels():
         tick.set_fontfamily(prop.get("family", "serif"))
@@ -1054,6 +1116,8 @@ def render_facet(
 
     register_tex_fonts()   # so that font.family: "Latin Modern Roman" of a text rule resolves
     plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "path", "savefig.bbox": None})
+    if any(rule["family"].startswith("Latin Modern") for rule in facet["text_rules"]):
+        plt.rcParams["mathtext.fontset"] = "cm"            # as a graph job in that font: its $...$ in Computer Modern
     layout = build_layout(facet, panels)
 
     out_dir = Path(graph_root) / "facets" / f"facet_{int(facet['id']):03d}_{_safe(facet['name'])}"

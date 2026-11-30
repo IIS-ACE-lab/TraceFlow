@@ -6,8 +6,8 @@ run folders and the two lifecycle registries. Configured by `projects/<P>/config
 ## Usage
 
 ```bash
-make judge ENV=dev PROJECT=DLSCA_ASCAD           # rank and select
-make rerun-judged ENV=dev PROJECT=DLSCA_ASCAD    # re-run the judged candidates
+make judge ENV=dev PROJECT=<PROJECT>           # rank and select
+make rerun-judged ENV=dev PROJECT=<PROJECT>    # re-run the judged candidates
 ```
 
 Runs on the host in the `sca` conda environment. Output:

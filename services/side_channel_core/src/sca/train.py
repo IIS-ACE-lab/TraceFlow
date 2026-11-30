@@ -61,7 +61,7 @@ Usage
 From your repository root:
 ```bash
 python services/side_channel_core/src/sca/train.py \
-    --project DLSCA_ASCAD \
+    --project <PROJECT> \
     --dataset ascad \
 
 #TODO: Use Cross-Device / Cross-Key Testing:

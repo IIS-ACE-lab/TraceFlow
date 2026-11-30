@@ -1,0 +1,272 @@
+{
+  "figure": {
+    "kind": "graph job",
+    "id": 3,
+    "name": "objectives",
+    "definition": {
+      "id": 3,
+      "name": "objectives",
+      "type": "model_overlay",
+      "mode": "auto",
+      "enabled": true,
+      "source": "cross_validation",
+      "metric": "training_objective",
+      "metric_process": {
+        "training_objective": "train"
+      },
+      "plot_type": "line",
+      "models": [
+        "mlpbest_d0_TraceFlow"
+      ],
+      "processes": [
+        "validation"
+      ],
+      "output_file_name": "objectives",
+      "export": {
+        "formats": [
+          "svg"
+        ],
+        "png": {
+          "dpi": 300
+        },
+        "margin": 0.05,
+        "save_raw_plot_data": false,
+        "svg": {
+          "sanitize": true,
+          "validate_xml": true,
+          "on_error": "warn"
+        }
+      },
+      "legend": {
+        "enabled": true,
+        "position": "upper-right",
+        "mode": "custom",
+        "labels": {
+          "mlpbest_d0_TraceFlow:training_objective": "training: the fold's 45,000 profiling traces",
+          "mlpbest_d0_TraceFlow:validation_objective": "validation: the fold's 5,000 held-out traces"
+        },
+        "handle": null,
+        "entries": [],
+        "columns": 1,
+        "anchor": null,
+        "title": "",
+        "handle_length": 0.0,
+        "frame": null
+      },
+      "style": {
+        "figure": {
+          "orientation": "landscape",
+          "width": 0.0,
+          "height": 0.0,
+          "margins": null
+        },
+        "font": {
+          "family": "Latin Modern Roman",
+          "base_size": 12,
+          "title_size": 13,
+          "label_size": 13,
+          "tick_size": 11,
+          "legend_size": 11
+        },
+        "line": {
+          "width": 1.3,
+          "marker": "none",
+          "marker_size": 3.0,
+          "styles": {}
+        },
+        "series": {
+          "mlpbest_d0_TraceFlow:training_objective": {
+            "color": "C0"
+          },
+          "mlpbest_d0_TraceFlow:validation_objective": {
+            "color": "C1",
+            "dashes": [
+              5.0,
+              2.0
+            ]
+          }
+        },
+        "colormap": "viridis",
+        "heatmap": {
+          "limits": null,
+          "colorbar": true,
+          "cell_values": ",.0f",
+          "row_groups": false,
+          "group_size": 0.0
+        },
+        "bar_values": null,
+        "grid": {
+          "enabled": true,
+          "alpha": 0.35
+        },
+        "std_band": {
+          "enabled": true,
+          "alpha": 0.15
+        },
+        "axes": {
+          "x_scale": "linear",
+          "y_scale": "linear",
+          "x_limits": [
+            1.0,
+            200.0
+          ],
+          "y_limits": [
+            5.3,
+            5.7
+          ],
+          "x_step": null,
+          "x_zero_plain": false,
+          "y_step": null,
+          "x_grid": null,
+          "x_grid_first": false,
+          "x_margin": 0.0,
+          "y_margin": 0.0
+        },
+        "text_rules": [
+          {
+            "target": "title",
+            "text": "MLPbest training: mean over the 10 folds (shaded: +/- one std)",
+            "bold": false,
+            "italic": false,
+            "color": "black",
+            "font": {
+              "family": "serif",
+              "size": 10
+            }
+          },
+          {
+            "target": "x_label",
+            "text": "Epoch",
+            "bold": false,
+            "italic": false,
+            "color": "black",
+            "font": {
+              "family": "serif",
+              "size": 10
+            }
+          },
+          {
+            "target": "y_label",
+            "text": "Cross-entropy (nats)",
+            "bold": false,
+            "italic": false,
+            "color": "black",
+            "font": {
+              "family": "serif",
+              "size": 10
+            }
+          }
+        ]
+      },
+      "metrics": [
+        "training_objective",
+        "validation_objective"
+      ],
+      "output_name": "objectives",
+      "array_epoch": {
+        "mode": "latest",
+        "epoch": "",
+        "epochs": [],
+        "summary": {
+          "type": "final_value",
+          "trace_index": -1,
+          "threshold": 1.0
+        },
+        "per_model": {}
+      },
+      "models_from": {},
+      "combines": {}
+    }
+  },
+  "drawn_at": "2026-11-30T17:55:04+08:00",
+  "code": {
+    "commit": "004deb048196f70800ccb511393f10bf586957c0",
+    "services_modified": false,
+    "services_diff_sha256": "none",
+    "source": "git in this process"
+  },
+  "runs": [
+    {
+      "model_name": "mlpbest_d0_TraceFlow",
+      "model_hash": "f743095e",
+      "env": "dev",
+      "status": "DONE",
+      "folder": "artifacts/dev/generated_models/mlpbest_d0_TraceFlow",
+      "key": "db7e1095b976a3fc",
+      "seal": {
+        "ok": 10
+      },
+      "files": [
+        {
+          "path": "cross_validation/folds/fold_01/fold_result.yaml",
+          "seal": "ok",
+          "key": "db7e1095b976a3fc"
+        },
+        {
+          "path": "cross_validation/folds/fold_02/fold_result.yaml",
+          "seal": "ok",
+          "key": "db7e1095b976a3fc"
+        },
+        {
+          "path": "cross_validation/folds/fold_03/fold_result.yaml",
+          "seal": "ok",
+          "key": "db7e1095b976a3fc"
+        },
+        {
+          "path": "cross_validation/folds/fold_04/fold_result.yaml",
+          "seal": "ok",
+          "key": "db7e1095b976a3fc"
+        },
+        {
+          "path": "cross_validation/folds/fold_05/fold_result.yaml",
+          "seal": "ok",
+          "key": "db7e1095b976a3fc"
+        },
+        {
+          "path": "cross_validation/folds/fold_06/fold_result.yaml",
+          "seal": "ok",
+          "key": "db7e1095b976a3fc"
+        },
+        {
+          "path": "cross_validation/folds/fold_07/fold_result.yaml",
+          "seal": "ok",
+          "key": "db7e1095b976a3fc"
+        },
+        {
+          "path": "cross_validation/folds/fold_08/fold_result.yaml",
+          "seal": "ok",
+          "key": "db7e1095b976a3fc"
+        },
+        {
+          "path": "cross_validation/folds/fold_09/fold_result.yaml",
+          "seal": "ok",
+          "key": "db7e1095b976a3fc"
+        },
+        {
+          "path": "cross_validation/folds/fold_10/fold_result.yaml",
+          "seal": "ok",
+          "key": "db7e1095b976a3fc"
+        }
+      ]
+    }
+  ],
+  "other_files": [
+    {
+      "path": "artifacts/model_name_map.json",
+      "seal": "ok",
+      "key": "db7e1095b976a3fc"
+    },
+    {
+      "path": "artifacts/run_registry.json",
+      "seal": "ok",
+      "key": "db7e1095b976a3fc"
+    }
+  ],
+  "outputs": [
+    {
+      "file": "model_overlay/train_validation/objectives__train_validation__training_objective_validation_objective.svg",
+      "sha256": "b7447aa3a6afb956f1b6c14c62362275ba177ab12162c865ebb51be69cc24106"
+    }
+  ],
+  "_tfseal": "tfseal1:GccAI2lpxHNkjy9BdSNTRcio9A3GgouOySROnvGTuCs=:LzZcUGpSmYIU4MVBoHO+/1AF1LuhVQIvy+/BnJTERTezuLkd8QBIPWHB82VGeBLfEl8PRUzW1dKMoBMxkOucCQ=="
+}

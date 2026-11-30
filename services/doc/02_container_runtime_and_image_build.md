@@ -1,147 +1,93 @@
 # 02 · Container runtime and image build
 
-`make orchestrate` and `make rerun` build the training image with
-`nerdctl` + BuildKit and start it with `nerdctl compose` on **rootful**
-containerd.
-
-Install rootful containerd, nerdctl (compose v2, BuildKit) and the NVIDIA
-Container Toolkit with the installation guide in
-[`services/side_channel_core/deployment/docker/README.md`](../side_channel_core/deployment/docker/README.md),
-then check:
+`make orchestrate`, `make experiment`, `make test`, `make import` and `make rerun` build the training
+image with `podman build` and run it with `podman run`, **rootless**: no step needs `sudo`. The image,
+the build cache and the containers are yours, and the container runs as you. What the machine needs once,
+and how a run is started, is in
+[`services/side_channel_core/deployment/docker/README.md`](../side_channel_core/deployment/docker/README.md).
+Check:
 
 ```bash
-sudo systemctl is-active containerd     # must print: active
-sudo nerdctl --version
+podman info --format '{{.Host.Security.Rootless}}'                       # must print: true
+python3 services/side_channel_core/deployment/docker/gpu_flags.py         # GPU machines: --device /dev/nvidia… flags
 ```
 
-## 2.1 `containerd service is not active (rootful)`
+## 2.1 `podman not found`
+Install podman (with `uidmap`, `passt` or `slirp4netns`, `fuse-overlayfs`): a one-time task for whoever
+administers the machine. Without podman the `make` targets stop; a run can still be started on the host with `ALLOW_HOST_RUN=1`
+(guide [01 §1.16](01_setting_up_the_sca_environment.md#116-training-on-the-host-without-podman)); such a run
+records its Python environment in place of an image.
 
-Printed by `make preflight-rootful`, which `orchestrate` and `rerun` run first.
+## 2.2 `podman cannot run containers for <user>`
+`make` runs `podman info` before every run and prints its last line. The usual cause is a missing
+sub-UID range: `grep "^$(id -un):" /etc/subuid /etc/subgid` must print one line each (the administrator adds
+them, e.g. `usermod --add-subuids 100000-165535 --add-subgids 100000-165535 <user>`). Then:
 
 ```bash
-sudo systemctl enable --now containerd
-sudo systemctl is-active containerd      # active
+podman system migrate
+podman unshare id -u                     # must print: 0
 ```
 
-If it stays `failed`, read `sudo journalctl -u containerd -n 50`.
-
-## 2.2 `nerdctl: command not found` / `compose` is unknown
-
-nerdctl, or its compose plugin, is not installed on the host. Follow the
-deployment README above and check:
+## 2.3 The container does not see the GPU
+The run stops with `GPU FAILED` when `device: cuda` finds no GPU; it never falls back to the CPU unasked.
+`make run-stack` prints `GPU: <n> device nodes, <m> driver files`. With `0 device nodes`:
 
 ```bash
-sudo nerdctl --version
-sudo nerdctl compose version
+nvidia-smi                                                               # the driver answers on the host?
+nvidia-ctk --version                                                      # the NVIDIA Container Toolkit is installed?
+python3 services/side_channel_core/deployment/docker/gpu_flags.py         # the flags for podman
 ```
 
-## 2.3 Image build fails: `buildkitd` not running
+The flags are built from the driver installed now, so a driver upgrade needs nothing more. On a machine
+where podman reads the NVIDIA CDI files itself, `GPU_DEVICES="--device nvidia.com/gpu=all"` uses them
+instead (`podman run --rm --device nvidia.com/gpu=all ubuntu nvidia-smi` tests it).
+
+## 2.4 DNS errors during the build
+`podman build` downloads the Ubuntu packages and the Python wheels. A `Temporary failure in name
+resolution` is the host's network: check `getent hosts download.pytorch.org` on the host, then build again
+(`make build-image ENV=dev FORCE=1`).
+
+## 2.5 A container is left over / the name is taken
+`make orchestrate` stops and replaces the previous `sidechannel` container (`podman run --replace`). By hand:
 
 ```bash
-sudo systemctl enable --now buildkit     # service name may be buildkitd
-sudo nerdctl build --help >/dev/null && echo ok
+podman ps -a --format '{{.Names}} {{.Status}}'
+make stack-down ENV=dev                   # SIGINT, 60 s to stop, then removed
 ```
 
-## 2.4 DNS resolution errors / `FATA[0000] name-store error`
+## 2.6 The run failed
+`container sidechannel exit code=<n>` follows the run's own error in the output above it (often a
+configuration error, guide [04](04_running_experiments.md)). The stopped container is kept until the next
+run, so its output stays readable: `podman logs --tail 200 sidechannel`.
 
-The build cannot resolve the registry. Restart the resolver and test:
+## 2.7 An image build hangs or must stop
+```bash
+make kill-build ENV=dev                   # the podman build and any build container it left
+```
+
+## 2.8 Disk full
+The images live in `~/.local/share/containers/storage` (about 8 GB for one).
 
 ```bash
-sudo resolvectl flush-caches
-sudo systemctl restart systemd-resolved
-sudo resolvectl statistics | sed -n '1,80p'
-sudo getent hosts registry-1.docker.io   # must print an address
+podman system df
+podman images | grep sidechannel
+podman rmi sidechannel:<old tag>          # one per old tag
+podman image prune -f
+make docker-teardown ENV=dev              # every sidechannel image and container, unused volumes, tmp/
 ```
 
-## 2.5 The container does not see the GPU
-
-```bash
-nvidia-smi                                            # host sees it
-sudo nerdctl run --rm --gpus all nvidia/cuda:12.4.1-base-ubuntu22.04 nvidia-smi
-```
-
-If the second command fails, the NVIDIA Container Toolkit is missing or not
-configured for containerd:
-
-```bash
-sudo nvidia-ctk runtime configure --runtime=containerd
-sudo systemctl restart containerd
-```
-
-## 2.6 Container name conflicts / zombie containers
-
-Error such as `The container name "/sidechannel" is already in use`.
-First try the Makefile:
-
-```bash
-make stack-down ENV=dev          # stop, keep volumes
-make docker-clean ENV=dev        # stop, delete volumes and the orchestrator lock
-```
-
-If a task survives, remove it with `ctr`:
-
-```bash
-sudo nerdctl --namespace=default ps -a | grep sidechannel
-SHORT=<first characters of the container id>
-FULL="$(sudo ctr -n default containers list | awk -v p="$SHORT" '$1 ~ "^"p {print $1; exit}')"
-
-sudo ctr -n default tasks info "$FULL" || true      # may hang; skip if it does
-ps aux | grep -E "containerd-shim|runc" | grep "$FULL" || true
-sudo kill -9 <PID>                                   # the shim PID from above
-
-sudo ctr -n default tasks rm -f "$FULL" 2>/dev/null || true
-sudo ctr -n default containers delete "$FULL" 2>/dev/null || true
-sudo nerdctl --namespace=default ps -a | grep sidechannel || echo "no sidechannel containers"
-```
-
-## 2.7 `Orchestrator failed; volumes preserved for debugging.`
-
-The run failed and the stack's volumes were kept so you can inspect them.
-Read the log above that line for the real error (often a config error, see
-[04](04_running_experiments.md)). Then clean up:
-
-```bash
-make stack-nuke ENV=dev
-```
-
-## 2.8 Disk full during build
-
-```bash
-sudo nerdctl system df
-sudo nerdctl image prune -af
-sudo nerdctl builder prune -af
-```
-
-`ENV=prod` runs both prunes automatically before each build.
+`ENV=prod` prunes unused images before each build.
 
 ## 2.9 A code change is not picked up
-
-The image is reused when it already exists. Rebuild it:
-
-```bash
-make orchestrate ENV=dev PROJECT=<P> FORCE=1
-```
-
-`FORCE=1` also re-runs trials the registry marks DONE (see
-[04](04_running_experiments.md#44-nothing-runs-all-trials-are-done)).
-To rebuild without running: `make build-image ENV=dev FORCE=1`.
+A dev run mounts the checkout's code, so a change of `services/` is used by the next run without a
+rebuild. The dev image is rebuilt only when the Dockerfile, `requirements.txt`, your ids or the timezone
+change (its tag is their hash). The staging and prod images also copy the code, but `make run-stack` mounts
+the checkout over that copy for every ENV (Makefile `run-stack`), so in every ENV the next run uses the
+code on disk and no rebuild is needed. `FORCE=1` on `make orchestrate` also re-runs trials the registry
+marks DONE (guide [04](04_running_experiments.md#44-nothing-runs-all-trials-are-done)).
 
 ## 2.10 What goes into the image
-
-The build context is the repository root, filtered by `.dockerignore`:
-code only. Credentials, datasets (`services/side_channel_core/data/`),
-`projects/`, Harbor, `paper/` and `.git/` are excluded; every compose
-file bind-mounts `side_channel_core`, `mlops`, `projects` and `secrets`
-at run time. If a build step needs a file that `.dockerignore` excludes,
-add a `!path` exception there rather than removing a whole rule.
-
-Old images pile up (one per commit and ENV, ~11 GB each). Keep the newest
-and remove the rest:
-
-```bash
-N="sudo nerdctl --namespace default"
-$N images | grep '^sidechannel'
-$N rmi sidechannel:<old tag>          # one per old tag
-$N image prune -f
-sudo nerdctl builder prune -f         # build cache
-```
+The build context is the repository root, filtered by `.dockerignore`: code only. Credentials, datasets
+(`services/side_channel_core/data/`), `projects/` and `.git/` are excluded; `make run-stack` mounts the code
+and `projects/` at run time. If a build step needs a file that `.dockerignore` excludes, add a `!path`
+exception there rather than removing a whole rule.

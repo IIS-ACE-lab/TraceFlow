@@ -228,12 +228,23 @@ def test_workspace_root_is_the_checkout_not_the_working_directory(tmp_path, monk
 
 def test_snapshot_that_no_longer_hashes_to_its_model_hash_is_rejected(tmp_path, monkeypatch, caplog):
     _cfg_a, model_hash, _path = _register(tmp_path, monkeypatch)
-    live = _cfg(tmp_path)
-    live["project"]["scripts"]["train"] = str(tmp_path / "services/side_channel_core/src/sca/other_train.py")
-    loaded = load_run_snapshot(live, {"env": "dev"}, model_name="alpha")
+    loaded = load_run_snapshot(_cfg(tmp_path), {"env": "dev"}, model_name="alpha")
+    loaded["seed"] = (loaded.get("seed") or 0) + 1              # an edited snapshot
     with caplog.at_level(logging.ERROR), pytest.raises(ValueError, match=f"not to its registered model_hash {model_hash}"):
         verify_snapshot_identity(loaded, {"env": "dev"}, model_hash=model_hash, model_name="alpha")
     assert any("hashes to" in r.getMessage() for r in caplog.records if r.levelno == logging.ERROR)
+
+
+def test_a_project_renamed_or_its_scripts_moved_in_master_yaml_keeps_its_runs(tmp_path, monkeypatch):
+    """Hash rule 1 (owner 2026-11-03): a run keeps the project block it was hashed under, so editing master.yaml
+    after it ran neither breaks its snapshot nor changes its hash."""
+    _cfg_a, model_hash, _path = _register(tmp_path, monkeypatch)
+    live = _cfg(tmp_path)
+    live["project"]["name"] = "P_renamed"
+    live["project"]["scripts"]["train"] = str(tmp_path / "services/side_channel_core/src/sca/other_train.py")
+    loaded = load_run_snapshot(live, {"env": "dev"}, model_name="alpha")
+    verify_snapshot_identity(loaded, {"env": "dev"}, model_hash=model_hash, model_name="alpha")
+    assert loaded["project"]["name"] == "P_renamed"           # the run itself uses the live block
 
 
 # =============================================================================

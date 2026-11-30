@@ -35,7 +35,7 @@ def _read(root, name):
 
 def _entry(name, status, env="dev", **extra):
     return {"model_name": name, "status": status, "env": env, "model_id": "ASCAD_CNNbase",
-            "path": f"DLSCA_ASCAD/artifacts/{env}/generated_models/{name}", **extra}
+            "path": f"MY_PROJECT/artifacts/{env}/generated_models/{name}", **extra}
 
 
 def test_new_test_entry_takes_model_name_and_path_from_the_run(tmp_path):
@@ -46,7 +46,7 @@ def test_new_test_entry_takes_model_name_and_path_from_the_run(tmp_path):
 
     entry = _read(tmp_path, "test_registry.json")["3745aeec"]
     assert entry["model_name"] == "tulip_fish"
-    assert entry["path"] == "DLSCA_ASCAD/artifacts/dev/generated_models/tulip_fish"
+    assert entry["path"] == "MY_PROJECT/artifacts/dev/generated_models/tulip_fish"
     assert entry["status"] == "FAILED" and entry["status_reason"] == "signal_2_interrupt"
 
 
@@ -85,7 +85,7 @@ OLD_OUTCOME = {"key_recovered": True, "true_key": "224 (0xE0)", "recovered_key":
 
 
 def test_a_retrain_is_a_new_attempt_with_its_own_times_and_no_earlier_outcome(tmp_path):
-    """elephant_donuts (2026-10-19): DONE with the first attempt's 10 s although the retry trained for hours."""
+    """nettle_ibis (2026-10-19): DONE with the first attempt's 10 s although the retry trained for hours."""
     from utils.sweep_engine import update_status
 
     _write_registries(tmp_path, {"aaaa": _entry("m-a", "DONE", started_at=OLD_START, finished_at=OLD_END,

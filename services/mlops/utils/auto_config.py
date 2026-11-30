@@ -475,7 +475,7 @@ class MLOpsConfig:
           cfg.get_map(
               "auto_mlops",
               "paths.auto_params",
-              project_name="DLSCA_ASCAD",
+              project_name="<PROJECT>",
               resolve_as_path=True,
               extra={"sota_trial": "..."},
           )

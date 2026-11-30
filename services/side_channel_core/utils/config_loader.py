@@ -42,7 +42,7 @@ Policy:
 
 Usage:
     from utils.config_loader import get_project_config
-    cfg = get_project_config("DLSCA_ASCAD")
+    cfg = get_project_config("<PROJECT>")
 
 Author: Shraddha Mishra
 """

@@ -28,9 +28,6 @@ fi
 
 echo "[SETUP] Making TraceFlow shell scripts executable..."
 chmod +x "$SCC_DIR"/scripts/*.sh "$SCC_DIR"/infra/environment/*.sh
-if compgen -G "$SCC_DIR/ci_cd/*.sh" >/dev/null; then
-    chmod +x "$SCC_DIR"/ci_cd/*.sh
-fi
 
-echo "[SETUP] Creating the 'sca' conda environment (infra/environment/setup_sca_env.sh)..."
+echo "[SETUP] Creating the '${SCA_ENV_NAME:-sca}' conda environment (infra/environment/setup_sca_env.sh)..."
 exec bash "$SCC_DIR/infra/environment/setup_sca_env.sh" "$@"

@@ -1,0 +1,35 @@
+# projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/config/import_config.yaml
+#
+# Model import (services/side_channel_core/config/blueprint/import_config.yaml has every key's meaning): ANSSI's
+# released MLPbest model for ASCAD desync 0 (Benadjila et al., JCEN 2020), pinned in ../released/released_models.yaml
+# and downloaded from ANSSI by ../released/fetch.py. Nothing trains.
+#
+#   python projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/released/fetch.py
+#   make import ENV=dev PROJECT=EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released   # panel: Configs -> import_config.yaml -> Import
+#
+# No preprocessing: ANSSI's ASCAD_test_models.py feeds the int8 traces as they are.
+# Tested as ANSSI's ASCAD_test_models.py tests it: one attack, in file order, on the first 1,000 attack traces
+# (params.yaml test_range; ANSSI's num_traces 1000); a rank at every trace, of which ANSSI's every 10th is a subset.
+
+model_import:
+  defaults:
+    data: null
+    trace_normalization: null
+    fit_on: null
+    sca:
+      leakage_model: ID
+      attack_byte: null
+    seed: 42
+    perform_attack:
+      test:
+        attack_times: 1
+        shuffle: false
+        attack_distribution: full_population
+      attack_step: 1
+      ge_thresholds: 1
+  models:
+  - name: mlp_best_desync0_released
+    file: released/files/mlp_best_ascad_desync0_node200_layernb6_epochs200_classes256_batchsize100.h5
+    sha256: d97a6e0f742744d0854752fce506b4a0612e0b86d0ec81a1144aada4b6fb35a3
+    source: Benadjila et al. JCEN 2020, ASCAD data package, ASCAD_trained_models/mlp_best_ascad_desync0_node200_layernb6_epochs200_classes256_batchsize100.h5
+    data: ascad

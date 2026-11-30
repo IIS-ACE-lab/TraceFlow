@@ -24,7 +24,7 @@
 # Operators (exactly one per condition):
 #   equals, not_equals          any value              in, not_in       list of values
 #   equals: "a|b"               any of a, b (= in: [a, b], in that order); not_equals: "a|b" = not_in
-#   contains: "a|b"             contains a or b (also [a, b]), in that order: batches contains "fig6|fig7"
+#   contains: "a|b"             contains a or b (also [a, b]), in that order: batches contains "queue_a|queue_b"
 #   gt, gte, lt, lte            number                 between          [low, high]
 #   matches                     regular expression     contains         substring, or list member
 #   exists                      true | false           count            N, or {min: N, max: M} (list length)
@@ -35,11 +35,11 @@
 # the 10-epoch runs first). Runs the lists do not tell apart keep their
 # training order (run_map.jsonl).
 #
-# Batches: the runs made together, e.g. by `make experiment QUEUE=fig6`, or
-# labelled later with `make batch_label BATCH=fig6`, carry `batches: [fig6, ...]`:
+# Batches: the runs made together, e.g. by `make experiment QUEUE=mlpbest_d0`, or
+# labelled later with `make batch_label BATCH=mlpbest_d0`, carry `batches: [mlpbest_d0, ...]`:
 #   - path: batches
-#     contains: fig6
-#   (several batches: contains: "fig6|fig7")
+#     contains: mlpbest_d0
+#   (several batches: contains: "queue_a|queue_b")
 
 model_filter:
   match:             # all = every condition must hold | any = at least one
@@ -51,7 +51,7 @@ model_filter:
 
   # where:
     # - path: batches                 # the batch label
-    #   contains: fig6
+    #   contains: mlpbest_d0
       
     # - path: trainer.epochs
     #   in: [100]  # a list of allowed values needs in:, not equals:

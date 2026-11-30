@@ -50,10 +50,10 @@ test('a run whose heartbeat still beats stays in Running though its training is 
 });
 
 test('queue state comes from the runs labelled with the key', () => {
-  const queues = [{ key: 'fig2', commands: [{}, {}] }, { key: 'fig3', commands: [{}] }, { key: 'fig4', commands: [{}] }];
+  const queues = [{ key: 'bluet', commands: [{}, {}] }, { key: 'clover', commands: [{}] }, { key: 'daisy', commands: [{}] }];
   const reg = {
-    a: { status: 'DONE', batches: ['fig2'] }, b: { status: 'DONE', batches: ['fig2', 'fig14'] },
-    c: { status: 'in_progress', batches: ['fig3'] },
+    a: { status: 'DONE', batches: ['bluet'] }, b: { status: 'DONE', batches: ['bluet', 'kalmia'] },
+    c: { status: 'in_progress', batches: ['clover'] },
   };
   const q = S.queueStates(queues, reg);
   assert.deepEqual(q.map(x => x.state), ['done', 'running', 'not started']);
@@ -72,39 +72,39 @@ test('a figure is drawn when its job folder holds a pdf, svg or png, wherever it
 });
 
 test('a queue is planned as total_trials x commands; positions follow start order', () => {
-  const queues = [{ key: 'fig26', commands: [{}] }];
-  const run = (status, started, trial) => ({ status, batches: ['fig26'], total_trials: 14, trial_index: trial, started_at: started });
+  const queues = [{ key: 'peony', commands: [{}] }];
+  const run = (status, started, trial) => ({ status, batches: ['peony'], total_trials: 14, trial_index: trial, started_at: started });
   const reg = {                                    // trial_index numbered per pass (old rows): 1, 1, 2 — ignored
     a: run('DONE', '2026-10-11T03:07', 1), b: run('DONE', '2026-10-11T03:15', 1), c: run('in_progress', '2026-10-11T04:00', 2),
   };
   const [q] = S.queueStates(queues, reg);
   assert.deepEqual([q.planned, q.started, q.done, q.state], [14, 3, 2, 'running']);
-  assert.deepEqual(S.queuePositions(queues, reg).c, { queue: 'fig26', k: 3, n: 14 });
+  assert.deepEqual(S.queuePositions(queues, reg).c, { queue: 'peony', k: 3, n: 14 });
   const t = S.tiles({ ...reg, c: { ...reg.c, trial_index: 3, total_remaining_trials: 11 } }, queues);
   assert.equal(t.queued.length, 11);              // total_remaining_trials of the running run: trials 4..14
-  assert.deepEqual([t.queued[0].name, t.queued[10].name], ['fig26 trial 4/14', 'fig26 trial 14/14']);
+  assert.deepEqual([t.queued[0].name, t.queued[10].name], ['peony trial 4/14', 'peony trial 14/14']);
 });
 
 test('queued counts total_remaining_trials of a fresh sweep, not earlier batches of the queue', () => {
-  const queues = [{ key: 'fig26', commands: [{}] }];
-  const old = i => ({ status: 'DONE', env: 'dev', model_id: 'M', run_session_id: 'S0', batches: ['fig26'],
-                      batch_ids: ['fig26-20261012T165136Z'], trial_index: i, total_trials: 14, total_remaining_trials: 14 - i });
+  const queues = [{ key: 'peony', commands: [{}] }];
+  const old = i => ({ status: 'DONE', env: 'dev', model_id: 'M', run_session_id: 'S0', batches: ['peony'],
+                      batch_ids: ['peony-20261012T165136Z'], trial_index: i, total_trials: 14, total_remaining_trials: 14 - i });
   const reg = Object.fromEntries([...Array(14).keys()].map(i => [`o${i}`, old(i + 1)]));
-  reg.fresh = { status: 'in_progress', env: 'dev', model_id: 'M', run_session_id: 'S1', batches: ['fig26'],
-                batch_ids: ['fig26-20261014T080000Z'], trial_index: 1, total_trials: 2, total_remaining_trials: 1 };
-  assert.deepEqual(S.tiles(reg, queues).queued.map(r => r.name), ['fig26 trial 2/2']);
+  reg.fresh = { status: 'in_progress', env: 'dev', model_id: 'M', run_session_id: 'S1', batches: ['peony'],
+                batch_ids: ['peony-20261014T080000Z'], trial_index: 1, total_trials: 2, total_remaining_trials: 1 };
+  assert.deepEqual(S.tiles(reg, queues).queued.map(r => r.name), ['peony trial 2/2']);
 });
 
 test('the last trial of a sweep leaves nothing pending, whatever total_remaining_trials says', () => {
-  // fig26 on 2026-10-13: the running trial 14/14 recorded total_remaining_trials 1 (written at its start)
-  const queues = [{ key: 'fig26', commands: [{}] }];
-  const row = (status, t, left) => ({ status, env: 'dev', model_id: 'ASCAD_MLPbest', run_session_id: 'S', batches: ['fig26'],
-                                      batch_ids: ['fig26-20261012T165136Z'], started_at: `2026-10-13T${String(t).padStart(2, '0')}`,
+  // peony on 2026-10-13: the running trial 14/14 recorded total_remaining_trials 1 (written at its start)
+  const queues = [{ key: 'peony', commands: [{}] }];
+  const row = (status, t, left) => ({ status, env: 'dev', model_id: 'ASCAD_MLPbest', run_session_id: 'S', batches: ['peony'],
+                                      batch_ids: ['peony-20261012T165136Z'], started_at: `2026-10-13T${String(t).padStart(2, '0')}`,
                                       trial_index: t, total_trials: 14, total_remaining_trials: left });
   const upTo = n => Object.fromEntries([...Array(n).keys()].map(i => [`h${i + 1}`,
     row(i + 1 < n ? 'DONE' : 'in_progress', i + 1, i + 1 === 14 ? 1 : 14 - i)]));
-  assert.deepEqual(S.tiles(upTo(14), queues).queued, []);                              // no 'fig26 trial 15/14'
-  assert.deepEqual(S.tiles(upTo(12), queues).queued.map(r => r.name), ['fig26 trial 13/14', 'fig26 trial 14/14']);
+  assert.deepEqual(S.tiles(upTo(14), queues).queued, []);                              // no 'peony trial 15/14'
+  assert.deepEqual(S.tiles(upTo(12), queues).queued.map(r => r.name), ['peony trial 13/14', 'peony trial 14/14']);
 });
 
 test('FORCE: registered queued runs are not counted twice', () => {
@@ -132,20 +132,20 @@ test('a run outside a queue: not started = total - done - running in its sweep s
 });
 
 test('queued = the running queue\'s planned trials not started, the plan trial k/n counts against', () => {
-  // fig24: 8 commands of one trial each; every registry row says trial 1 of 1
-  const q = [{ key: 'fig24', commands: Array.from({ length: 8 }, () => ({})) }];
-  const row = (status, started, session) => ({ status, batches: ['fig24'], env: 'dev', model_id: 'M', trial_index: 1,
+  // oxlip: 8 commands of one trial each; every registry row says trial 1 of 1
+  const q = [{ key: 'oxlip', commands: Array.from({ length: 8 }, () => ({})) }];
+  const row = (status, started, session) => ({ status, batches: ['oxlip'], env: 'dev', model_id: 'M', trial_index: 1,
     total_trials: 1, total_remaining_trials: 0, started_at: started, run_session_id: session });
   const one = { a: row('in_progress', '2026-10-14T06:16', 's1') };
-  assert.deepEqual(S.queuePositions(q, one).a, { queue: 'fig24', k: 1, n: 8 });
+  assert.deepEqual(S.queuePositions(q, one).a, { queue: 'oxlip', k: 1, n: 8 });
   const t = S.tiles(one, q);
   assert.equal(t.queued.length, 7);
-  assert.deepEqual([t.queued[0].name, t.queued[6].name], ['fig24 trial 2/8', 'fig24 trial 8/8']);
+  assert.deepEqual([t.queued[0].name, t.queued[6].name], ['oxlip trial 2/8', 'oxlip trial 8/8']);
   // between two commands: no run in progress, the queue's command still alive
   const two = { a: row('DONE', '2026-10-14T06:16', 's1'), b: row('DONE', '2026-10-14T09:00', 's2') };
   assert.equal(S.tiles(two, q).queued.length, 0);
-  assert.equal(S.tiles(two, q, { active: S.activeQueues(['make experiment ENV=dev PROJECT=P QUEUE=fig24']) }).queued.length, 6);
-  assert.deepEqual(S.activeQueues(['python -m services.experiment_queue.experiment_queue --project P --env dev --queue fig24']), ['fig24']);
+  assert.equal(S.tiles(two, q, { active: S.activeQueues(['make experiment ENV=dev PROJECT=P QUEUE=oxlip']) }).queued.length, 6);
+  assert.deepEqual(S.activeQueues(['python -m services.experiment_queue.experiment_queue --project P --env dev --queue oxlip']), ['oxlip']);
   // the last trial running: nothing after it (no trial 9/8)
   const all = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`h${i}`, row(i < 7 ? 'DONE' : 'in_progress', `2026-10-14T0${i}`, `s${i}`)]));
   assert.equal(S.tiles(all, q).queued.length, 0);
@@ -153,7 +153,7 @@ test('queued = the running queue\'s planned trials not started, the plan trial k
 
 test('a running heartbeat of a deleted run, or with no TraceFlow process, is stale and not followed', () => {
   const reg = { aaa: { status: 'in_progress', env: 'dev', started_at: '2026-10-02', model_name: 'kept' } };
-  const busy = ['make experiment ENV=dev PROJECT=P QUEUE=fig24'];
+  const busy = ['make experiment ENV=dev PROJECT=P QUEUE=oxlip'];
   assert.equal(S.staleBeat(beat(2, { model_hash: 'aaa' }), { registry: reg, busy }), '');
   assert.equal(S.staleBeat(beat(2, { model_hash: 'zzz', model_name: 'flock_fusion' }), { registry: reg, busy }),
     'flock_fusion is not in the run registry');
@@ -180,8 +180,8 @@ test('the panel follows the ENV of what runs or ran, never a guess; the setting 
   assert.deepEqual(f({ heartbeats: [beat('dev', 900), beat('prod', 3)] }), { env: 'prod', source: 'the running run m-prod' });
   assert.equal(f({ heartbeats: [beat('dev', 900)] }).env, 'staging');                 // a stale beat is a crashed run
   // the running command: make's ENV= or the trainer's --env, for this project only
-  assert.deepEqual(f({ commands: ['make experiment ENV=prod PROJECT=P QUEUE=fig26'] }),
-    { env: 'prod', source: 'the running command: make experiment ENV=prod PROJECT=P QUEUE=fig26' });
+  assert.deepEqual(f({ commands: ['make experiment ENV=prod PROJECT=P QUEUE=peony'] }),
+    { env: 'prod', source: 'the running command: make experiment ENV=prod PROJECT=P QUEUE=peony' });
   assert.equal(f({ commands: ['/venv/bin/python -m core.cli train-cmd --project P --env dev -n a'] }).env, 'dev');
   assert.equal(f({ commands: ['make experiment ENV=prod PROJECT=OTHER QUEUE=q'] }).env, 'staging');
   assert.equal(f({ registry: { b: { status: 'in_progress', env: 'prod', started_at: '2026-10-02' }, ...reg } }).env, 'prod');
@@ -213,19 +213,19 @@ test('eta: the run from its progress, the batch adds the trials to come at the r
 });
 
 test('a queue counts only the runs of its latest execution (newest batch id)', () => {
-  const queues = [{ key: 'fig26', commands: [{}] }, { key: 'fig2', commands: [{}] }];
-  const run = (status, id, t, total, started) => ({ status, batches: ['fig26'], batch_ids: [id], trial_index: t,
+  const queues = [{ key: 'peony', commands: [{}] }, { key: 'bluet', commands: [{}] }];
+  const run = (status, id, t, total, started) => ({ status, batches: ['peony'], batch_ids: [id], trial_index: t,
                                                     total_trials: total, started_at: started });
   const reg = {
-    a: run('DONE', 'fig26-20261010T190703Z', 1, 14, '2026-10-11T03:07'),
-    b: run('DONE', 'fig26-20261010T190703Z', 2, 14, '2026-10-11T03:15'),
-    c: run('in_progress', 'fig26-20261012T053115Z', 1, 2, '2026-10-12T13:42'),
-    d: { status: 'DONE', batches: ['fig2'], batch_ids: ['fig2-20261001T000000Z'], total_trials: 1 },
+    a: run('DONE', 'peony-20261010T190703Z', 1, 14, '2026-10-11T03:07'),
+    b: run('DONE', 'peony-20261010T190703Z', 2, 14, '2026-10-11T03:15'),
+    c: run('in_progress', 'peony-20261012T053115Z', 1, 2, '2026-10-12T13:42'),
+    d: { status: 'DONE', batches: ['bluet'], batch_ids: ['bluet-20261001T000000Z'], total_trials: 1 },
   };
-  const [q26, q2] = S.queueStates(queues, reg);
-  assert.deepEqual([q26.started, q26.planned, q26.done, q26.state], [1, 2, 0, 'running']);
-  assert.deepEqual([q2.started, q2.done, q2.state], [1, 1, 'done']);          // fig2 ids never match fig26
-  assert.deepEqual(S.queuePositions(queues, reg).c, { queue: 'fig26', k: 1, n: 2 });
+  const [qPe, qBl] = S.queueStates(queues, reg);
+  assert.deepEqual([qPe.started, qPe.planned, qPe.done, qPe.state], [1, 2, 0, 'running']);
+  assert.deepEqual([qBl.started, qBl.done, qBl.state], [1, 1, 'done']);          // bluet ids never match peony
+  assert.deepEqual(S.queuePositions(queues, reg).c, { queue: 'peony', k: 1, n: 2 });
   assert.equal(S.queuePositions(queues, reg).a, undefined);                   // an earlier execution
 });
 
@@ -245,18 +245,18 @@ test('runAlive: green only for the run whose own heartbeat beats; red when it st
 
 test('snapFilter: at least one filter, every filled one valid, the rows matching all of them', () => {
   const rows = [
-    { env: 'dev', batches: ['fig26'], model_id: 'ASCAD_MLPbest', dataset: 'ascad', leakage_model: 'HW', status: 'DONE', model_name: 'cake_bacon', model_hash: '816fd431' },
-    { env: 'dev', batches: ['fig26'], model_id: 'ASCAD_MLPbest', dataset: 'ascad', leakage_model: 'ID', status: '', model_name: 'celery_plush', model_hash: '7b8a271d' },
-    { env: 'staging', batches: ['fig6'], model_id: 'ASCAD_CNNbase', dataset: 'ascad_desync100', leakage_model: 'ID', status: 'INTERRUPTED', model_name: 'x_y', model_hash: 'aaaa0000' },
+    { env: 'dev', batches: ['peony'], model_id: 'ASCAD_MLPbest', dataset: 'ascad', leakage_model: 'HW', status: 'DONE', model_name: 'cake_bacon', model_hash: '816fd431' },
+    { env: 'dev', batches: ['peony'], model_id: 'ASCAD_MLPbest', dataset: 'ascad', leakage_model: 'ID', status: '', model_name: 'celery_plush', model_hash: '7b8a271d' },
+    { env: 'staging', batches: ['freesia'], model_id: 'ASCAD_CNNbase', dataset: 'ascad_desync100', leakage_model: 'ID', status: 'INTERRUPTED', model_name: 'x_y', model_hash: 'aaaa0000' },
   ];
   const known = { modelIds: ['ASCAD_MLPbest', 'ASCAD_CNNbase'], datasets: ['ascad', 'ascad_desync100'] };
   assert.match(S.snapFilter(rows, {}, known).error, /fill at least one filter/);
   assert.match(S.snapFilter(rows, { ENV: 'devv' }, known).error, /wrong entry: ENV=devv is not an ENV/);
   assert.match(S.snapFilter(rows, { MODEL_ID: 'ASCAD_MLP' }, known).error, /MODEL_ID=ASCAD_MLP is not a model_id of params.yaml/);
-  assert.match(S.snapFilter(rows, { BATCH: 'fig 26' }, known).error, /a batch label is letters/);
-  assert.match(S.snapFilter(rows, { BATCH: 'fig9' }, known).error, /no snapshot matches BATCH=fig9 \(3 scanned\)/);
-  assert.deepEqual(S.snapFilter(rows, { BATCH: 'fig26' }, known).rows.map(r => r.model_name), ['cake_bacon', 'celery_plush']);
-  assert.deepEqual(S.snapFilter(rows, { BATCH: 'fig26', LEAKAGE: 'hw' }, known).rows.map(r => r.model_name), ['cake_bacon']);   // AND
+  assert.match(S.snapFilter(rows, { BATCH: 'pe ony' }, known).error, /a batch label is letters/);
+  assert.match(S.snapFilter(rows, { BATCH: 'heather' }, known).error, /no snapshot matches BATCH=heather \(3 scanned\)/);
+  assert.deepEqual(S.snapFilter(rows, { BATCH: 'peony' }, known).rows.map(r => r.model_name), ['cake_bacon', 'celery_plush']);
+  assert.deepEqual(S.snapFilter(rows, { BATCH: 'peony', LEAKAGE: 'hw' }, known).rows.map(r => r.model_name), ['cake_bacon']);   // AND
   assert.deepEqual(S.snapFilter(rows, { STATUS: 'not registered, interrupted' }, known).rows.map(r => r.model_name), ['celery_plush', 'x_y']);  // OR
   assert.deepEqual(S.snapFilter(rows, { NAME: '816f' }, known).rows.map(r => r.model_name), ['cake_bacon']);
   assert.deepEqual(S.snapFilter(rows, { MODEL_ID: 'anything' }, {}).error, 'no snapshot matches MODEL_ID=anything (3 scanned)');   // CUSTOM: any value
@@ -292,8 +292,24 @@ test('build progress: steps of the stages seen, done when DONE or CACHED; built,
   assert.equal(S.buildProgress('', {}), null);
 });
 
+test('build progress of a podman build: STEP lines, a step done at its --> line, COMMIT and the tag', () => {
+  const head = 'Image build (podman, rootless) => sidechannel:dev-9a39\n' +
+    '[1/2] STEP 1/3: FROM ubuntu:24.04 AS base\n[1/2] STEP 2/3: RUN apt-get update\nGet:1 http://archive\n--> 9da61b5dc3d8\n' +
+    '[1/2] STEP 3/3: RUN --mount=type=cache,target=/root/.cache/pip set -eux; pip install\nCollecting torch\n';
+  // stage 1 has 3 steps (stage 2 adds its own when it begins) + 2 units for the commit and the tag
+  assert.deepEqual(S.buildProgress(head, { ageS: 5 }), { state: 'building', percent: 40, done: 2, total: 5, image: 'sidechannel:dev-9a39',
+    phase: '1 3/3 RUN --mount=type=cache,target=/root/.cache/pip set -eux; pip' });
+  const stage2 = head + '--> 827a667bc157\n[2/2] STEP 1/2: FROM 827a667bc157 AS dev\n[2/2] STEP 2/2: USER scauser\n--> 10d0f0f32de9\n' +
+    '[2/2] COMMIT sidechannel:dev-9a39\n';
+  assert.equal(S.buildProgress(stage2, { ageS: 5 }).total, 7);
+  const built = S.buildProgress(stage2 + 'COMMIT sidechannel:dev-9a39\n--> 10d0f0f32de9\nSuccessfully tagged localhost/sidechannel:dev-9a39\n' +
+    'Build complete: sidechannel:dev-9a39\n', { ageS: 900 });
+  assert.deepEqual([built.state, built.percent, built.done], ['built', 100, 7]);
+  assert.equal(S.buildProgress(head + 'Error: building at STEP "RUN pip install": exit status 1\n', { ageS: 5 }).state, 'failed');
+});
+
 test('container health of the sidechannel containers only', () => {
-  const ps = 'sidechannel-dev-x\tUp 3 minutes\tsidechannel:dev-a\nharbor-core\tCreated\tgoharbor/harbor-core\n' +
+  const ps = 'sidechannel-dev-x\tUp 3 minutes\tsidechannel:dev-a\nregistry\tCreated\tregistry:2\n' +
     'sidechannel\tExited (137) 2 hours ago\tsidechannel:dev-b\nsidechannel-prod\tExited (0) 1 day ago\ti\n';
   assert.deepEqual(S.containerHealth(ps).map(c => [c.name, c.health]),
     [['sidechannel-dev-x', 'running'], ['sidechannel', 'failed'], ['sidechannel-prod', 'exited']]);
@@ -302,8 +318,8 @@ test('container health of the sidechannel containers only', () => {
 
 test('Housekeeping filters: empty keeps every run; fields combine; NAME a part, STATUS the status or group; wrong entries refused', () => {
   const runs = [
-    { hash: 'h1', name: 'cake_bacon', env: 'dev', model: 'ASCAD_MLPbest', dataset: 'ascad', status: 'DONE', group: 'done', batches: ['fig26'] },
-    { hash: 'h2', name: 'meh_aqua', env: 'dev', model: 'ASCAD_CNNbest', dataset: 'ascad_desync50', status: 'failed', group: 'failed', batches: ['fig13'] },
+    { hash: 'h1', name: 'cake_bacon', env: 'dev', model: 'ASCAD_MLPbest', dataset: 'ascad', status: 'DONE', group: 'done', batches: ['peony'] },
+    { hash: 'h2', name: 'meh_aqua', env: 'dev', model: 'ASCAD_CNNbest', dataset: 'ascad_desync50', status: 'failed', group: 'failed', batches: ['jasmine'] },
     { hash: 'h3', name: 'lofty_owl', env: 'staging', model: 'ASCAD_MLPbest', dataset: 'ascad', status: 'in_progress', group: 'running', batches: [] },
   ];
   const known = { modelIds: ['ASCAD_MLPbest', 'ASCAD_CNNbest'], datasets: ['ascad', 'ascad_desync50'] };
@@ -313,7 +329,7 @@ test('Housekeeping filters: empty keeps every run; fields combine; NAME a part, 
   assert.deepEqual(names({ ENV: 'dev', MODEL_ID: 'ascad_mlpbest' }), ['cake_bacon']);
   assert.deepEqual(names({ DATASET: 'ascad_desync50' }), ['meh_aqua']);
   assert.deepEqual(names({ STATUS: 'done,running' }), ['cake_bacon', 'lofty_owl']);
-  assert.deepEqual(names({ BATCH: 'fig26, fig13' }), ['cake_bacon', 'meh_aqua']);
+  assert.deepEqual(names({ BATCH: 'peony, jasmine' }), ['cake_bacon', 'meh_aqua']);
   assert.deepEqual(names({ NAME: 'OWL' }), ['lofty_owl']);
   assert.match(S.runFilter(runs, { ENV: 'qa' }, known).error, /wrong entry: ENV=qa is not an ENV/);
   assert.match(S.runFilter(runs, { DATASET: 'ascad_desync9' }, known).error, /DATASET=ascad_desync9 is not a dataset of params.yaml/);
@@ -326,96 +342,96 @@ test('a snapshot\'s dataset is the first name of its data block', () => {
   assert.equal(S.snapshotDataset('model:\n  name: m\n'), '');
 });
 
-test('a queue\'s planned runs come from the runs this execution trained, not a DONE run it skipped (fig10: 6, not 30)', () => {
-  // ketchup_computer was trained under fig10_optimizers (5 optimizers: total_trials 5) and joined fig10's
-  // execution as already DONE; foamy_crackle is fig10's own run of a 1-combination sweep
+test('a queue\'s planned runs come from the runs this execution trained, not a DONE run it skipped (ixia: 6, not 30)', () => {
+  // delta_heron was trained under ixia_optimizers (5 optimizers: total_trials 5) and joined ixia's
+  // execution as already DONE; pine_gecko is ixia's own run of a 1-combination sweep
   const reg = {
-    c8802d52: { model_name: 'ketchup_computer', status: 'DONE', env: 'dev', total_trials: 5, started_at: '2026-10-15T20:16:17+08:00',
-      batches: ['fig10_optimizers', 'fig10'], batch_ids: ['fig10_optimizers-20261015T121500Z', 'fig10-20261019T231500Z'] },
-    e26f1914: { model_name: 'foamy_crackle', status: 'INTERRUPTED', env: 'dev', total_trials: 1, started_at: '2026-10-20T07:16:18+08:00',
-      batches: ['fig10'], batch_ids: ['fig10-20261019T231500Z'] },
+    c8802d52: { model_name: 'delta_heron', status: 'DONE', env: 'dev', total_trials: 5, started_at: '2026-10-15T20:16:17+08:00',
+      batches: ['ixia_optimizers', 'ixia'], batch_ids: ['ixia_optimizers-20261015T121500Z', 'ixia-20261019T231500Z'] },
+    e26f1914: { model_name: 'pine_gecko', status: 'INTERRUPTED', env: 'dev', total_trials: 1, started_at: '2026-10-20T07:16:18+08:00',
+      batches: ['ixia'], batch_ids: ['ixia-20261019T231500Z'] },
   };
-  const [q] = S.queueStates([{ key: 'fig10', commands: [{}, {}, {}, {}, {}, {}] }], reg);
+  const [q] = S.queueStates([{ key: 'ixia', commands: [{}, {}, {}, {}, {}, {}] }], reg);
   assert.deepEqual([q.planned, q.runs, q.done], [6, 2, 1]);
 });
 
-test('a retried queue that has trained nothing yet: its plan from the runs it trained before, not a run of another queue (fig10 retry: 6)', () => {
-  // Retry Start opened fig10-20261019T232656Z; foamy_crackle (fig10's own, interrupted before it) and ketchup_computer
-  // (trained by fig10_optimizers, total_trials 5) both carry the new id, and neither started after it
+test('a retried queue that has trained nothing yet: its plan from the runs it trained before, not a run of another queue (ixia retry: 6)', () => {
+  // Retry Start opened ixia-20261019T232656Z; pine_gecko (ixia's own, interrupted before it) and delta_heron
+  // (trained by ixia_optimizers, total_trials 5) both carry the new id, and neither started after it
   const reg = {
-    c8802d52: { model_name: 'ketchup_computer', status: 'DONE', env: 'dev', total_trials: 5, started_at: '2026-10-15T20:16:17+08:00',
-      batches: ['fig10_optimizers', 'fig10'], batch_ids: ['fig10_optimizers-20261015T120942Z', 'fig10-20261019T230835Z', 'fig10-20261019T232656Z'] },
-    e26f1914: { model_name: 'foamy_crackle', status: 'INTERRUPTED', env: 'dev', total_trials: 1, started_at: '2026-10-20T07:16:18+08:00',
-      batches: ['fig10'], batch_ids: ['fig10-20261019T230835Z', 'fig10-20261019T232656Z'] },
+    c8802d52: { model_name: 'delta_heron', status: 'DONE', env: 'dev', total_trials: 5, started_at: '2026-10-15T20:16:17+08:00',
+      batches: ['ixia_optimizers', 'ixia'], batch_ids: ['ixia_optimizers-20261015T120942Z', 'ixia-20261019T230835Z', 'ixia-20261019T232656Z'] },
+    e26f1914: { model_name: 'pine_gecko', status: 'INTERRUPTED', env: 'dev', total_trials: 1, started_at: '2026-10-20T07:16:18+08:00',
+      batches: ['ixia'], batch_ids: ['ixia-20261019T230835Z', 'ixia-20261019T232656Z'] },
   };
-  const [q] = S.queueStates([{ key: 'fig10', commands: [{}, {}, {}, {}, {}, {}] }], reg);
+  const [q] = S.queueStates([{ key: 'ixia', commands: [{}, {}, {}, {}, {}, {}] }], reg);
   assert.equal(q.planned, 6);
 });
 
-test('a queue whose only run another queue trained: one run per line, never that run\'s sweep (fig10 after deleting foamy_crackle)', () => {
+test('a queue whose only run another queue trained: one run per line, never that run\'s sweep (ixia after deleting pine_gecko)', () => {
   const reg = {
-    c8802d52: { model_name: 'ketchup_computer', status: 'DONE', env: 'dev', total_trials: 5, started_at: '2026-10-15T20:16:17+08:00',
-      batches: ['fig10_optimizers', 'fig10'], batch_ids: ['fig10_optimizers-20261015T120942Z', 'fig10-20261019T230835Z', 'fig10-20261019T232656Z'] },
+    c8802d52: { model_name: 'delta_heron', status: 'DONE', env: 'dev', total_trials: 5, started_at: '2026-10-15T20:16:17+08:00',
+      batches: ['ixia_optimizers', 'ixia'], batch_ids: ['ixia_optimizers-20261015T120942Z', 'ixia-20261019T230835Z', 'ixia-20261019T232656Z'] },
   };
-  const [q] = S.queueStates([{ key: 'fig10', commands: [{}, {}, {}, {}, {}, {}] }], reg);
+  const [q] = S.queueStates([{ key: 'ixia', commands: [{}, {}, {}, {}, {}, {}] }], reg);
   assert.deepEqual([q.planned, q.done, q.state], [6, 1, 'incomplete']);
 });
 
-test('a queue with no run of its own is never sized by what params.yaml plans now: one run per line (fig5: 8, not 8 x fig20\'s 5)', () => {
-  // params.yaml held fig20's five optimizers while fig5, fig22, fig23 waited: they showed 40, 35, 40
-  const [q] = S.queueStates([{ key: 'fig5', commands: Array.from({ length: 8 }, () => ({})) }], {}, { perCommand: 5 });
+test('a queue with no run of its own is never sized by what params.yaml plans now: one run per line (erica: 8, not 8 x lupin\'s 5)', () => {
+  // params.yaml held lupin's five optimizers while erica, myrtle, nigella waited: they showed 40, 35, 40
+  const [q] = S.queueStates([{ key: 'erica', commands: Array.from({ length: 8 }, () => ({})) }], {}, { perCommand: 5 });
   assert.deepEqual([q.planned, q.done, q.state], [8, 0, 'not started']);
 });
 
-// fig24 (8 lines, 1 trial each) trained haberdashery_flock (ASCAD_MLPbase); fig20 (1 line, 5 optimizers) retrains it
-// with FORCE: its row now carries fig20's start, sweep (total_trials 5) and status. FORCE queued four older
+// oxlip (8 lines, 1 trial each) trained ember_badger (ASCAD_MLPbase); lupin (1 line, 5 optimizers) retrains it
+// with FORCE: its row now carries lupin's start, sweep (total_trials 5) and status. FORCE queued four older
 // MLPbase runs under the same session, still holding only their old batch id.
-const fig24 = 'fig24-20261019T151315Z';
-const fig20 = 'fig20-20261020T085403Z';
+const oxlip = 'oxlip-20261019T151315Z';
+const lupin = 'lupin-20261020T085403Z';
 const forced = () => {
   const reg = {
-    hab: { model_name: 'haberdashery_flock', status: 'in_progress', env: 'dev', model_id: 'ASCAD_MLPbase', total_trials: 5, trial_index: 2,
-      started_at: '2026-10-20T18:17:16+08:00', run_session_id: 'S20', batches: ['fig24', 'fig20'],
-      batch_ids: ['fig24-20261019T081932Z', fig24, fig20], force_previous_status: 'DONE' },
-    bir: { model_name: 'birthday_fusion', status: 'DONE', env: 'dev', model_id: 'ASCAD_MLPbase', total_trials: 5, trial_index: 1,
-      started_at: '2026-10-20T16:55:14+08:00', run_session_id: 'S20', batches: ['fig20'],
-      batch_ids: ['fig20-20261014T185623Z', fig20] },
+    hab: { model_name: 'ember_badger', status: 'in_progress', env: 'dev', model_id: 'ASCAD_MLPbase', total_trials: 5, trial_index: 2,
+      started_at: '2026-10-20T18:17:16+08:00', run_session_id: 'S20', batches: ['oxlip', 'lupin'],
+      batch_ids: ['oxlip-20261019T081932Z', oxlip, lupin], force_previous_status: 'DONE' },
+    bir: { model_name: 'olive_shrike', status: 'DONE', env: 'dev', model_id: 'ASCAD_MLPbase', total_trials: 5, trial_index: 1,
+      started_at: '2026-10-20T16:55:14+08:00', run_session_id: 'S20', batches: ['lupin'],
+      batch_ids: ['lupin-20261014T185623Z', lupin] },
   };
   for (let i = 0; i < 7; i++) {
     reg[`a${i}`] = { model_name: `act${i}`, status: 'DONE', env: 'dev', model_id: `ASCAD_MLP_${i}`, total_trials: 1, trial_index: 1,
-      started_at: `2026-10-19T2${i}:00:00+08:00`, run_session_id: `S24-${i}`, batches: ['fig24'], batch_ids: [fig24] };
+      started_at: `2026-10-19T2${i}:00:00+08:00`, run_session_id: `S24-${i}`, batches: ['oxlip'], batch_ids: [oxlip] };
   }
   ['sc', 'ba', 'ob', 'wa'].forEach((h, i) => {
     reg[h] = { model_name: h, status: 'queued', env: 'dev', model_id: 'ASCAD_MLPbase', total_trials: 5, trial_index: 3 + i,
-      started_at: `2026-10-15T0${4 + i}:00:00+08:00`, run_session_id: 'S20', batches: ['fig20'],
-      batch_ids: ['fig20-20261014T185623Z'], force_previous_status: 'DONE' };
+      started_at: `2026-10-15T0${4 + i}:00:00+08:00`, run_session_id: 'S20', batches: ['lupin'],
+      batch_ids: ['lupin-20261014T185623Z'], force_previous_status: 'DONE' };
   });
   return reg;
 };
-const fig24Queues = [{ key: 'fig20', commands: [{}] }, { key: 'fig24', commands: Array.from({ length: 8 }, () => ({})) }];
+const oxlipQueues = [{ key: 'lupin', commands: [{}] }, { key: 'oxlip', commands: Array.from({ length: 8 }, () => ({})) }];
 
-test('a run another queue retrains neither sizes nor runs the queue it left (fig24: 8 planned, not 8 x fig20\'s 5)', () => {
+test('a run another queue retrains neither sizes nor runs the queue it left (oxlip: 8 planned, not 8 x lupin\'s 5)', () => {
   const reg = forced();
-  const q24 = S.queueStates(fig24Queues, reg).find(q => q.key === 'fig24');
-  assert.deepEqual([q24.planned, q24.done], [8, 7]);
-  assert.notEqual(q24.state, 'running');                                    // its Terminate Run would stop fig20
-  assert.equal(S.queuePositions([...fig24Queues].reverse(), reg).hab.queue, 'fig20');   // fig24 listed first: still fig20's
-  assert.ok(!S.tiles(reg, fig24Queues).queued.some(r => r.queue === 'fig24'));
-  // stopped there: the run fig20 broke fails fig24 too (Retry Start resumes it)
+  const qOx = S.queueStates(oxlipQueues, reg).find(q => q.key === 'oxlip');
+  assert.deepEqual([qOx.planned, qOx.done], [8, 7]);
+  assert.notEqual(qOx.state, 'running');                                    // its Terminate Run would stop lupin
+  assert.equal(S.queuePositions([...oxlipQueues].reverse(), reg).hab.queue, 'lupin');   // oxlip listed first: still lupin's
+  assert.ok(!S.tiles(reg, oxlipQueues).queued.some(r => r.queue === 'oxlip'));
+  // stopped there: the run lupin broke fails oxlip too (Retry Start resumes it)
   const stopped = { ...reg, hab: { ...reg.hab, status: 'INTERRUPTED' } };
-  const after = S.queueStates(fig24Queues, stopped).find(q => q.key === 'fig24');
+  const after = S.queueStates(oxlipQueues, stopped).find(q => q.key === 'oxlip');
   assert.deepEqual([after.planned, after.done, after.state], [8, 7, 'failed']);
 });
 
 test('the runs FORCE queued for the running execution count once: listed, numbered after the started ones, none pending on top', () => {
   const reg = forced();
-  const q20 = S.queueStates(fig24Queues, reg).find(q => q.key === 'fig20');
-  assert.deepEqual([q20.planned, q20.done, q20.state], [6, 1, 'running']);
-  const pos = S.queuePositions(fig24Queues, reg);
+  const qLu = S.queueStates(oxlipQueues, reg).find(q => q.key === 'lupin');
+  assert.deepEqual([qLu.planned, qLu.done, qLu.state], [6, 1, 'running']);
+  const pos = S.queuePositions(oxlipQueues, reg);
   assert.deepEqual(['bir', 'hab', 'sc', 'ba', 'ob', 'wa'].map(h => pos[h].k), [1, 2, 3, 4, 5, 6]);
   assert.equal(pos.wa.n, 6);
-  const queued = S.tiles(reg, fig24Queues).queued;
-  assert.deepEqual(queued.map(r => r.hash).sort(), ['ba', 'ob', 'sc', 'wa']);         // the four FORCE rows, no 'fig20 trial k/6'
+  const queued = S.tiles(reg, oxlipQueues).queued;
+  assert.deepEqual(queued.map(r => r.hash).sort(), ['ba', 'ob', 'sc', 'wa']);         // the four FORCE rows, no 'lupin trial k/6'
 });
 
 test('a started queue is sized from its start: its frozen params.yaml\'s sweep before the first run registers, its runs after', () => {
@@ -434,7 +450,7 @@ test('a started queue is sized from its start: its frozen params.yaml\'s sweep b
 
 test('the batch ETA counts every run still to come: the queue\'s plan, else the run\'s own trial count; each as long as this run', () => {
   const now = 1_800_000_000_000;
-  // ZvW: params.yaml's sweep is one trial, the line's ten splits come from the data entry; trial 4 of 10, 2 lines after it
+  // MY_PROJECT: params.yaml's sweep is one trial, the line's ten splits come from the data entry; trial 4 of 10, 2 lines after it
   const hb = { status: 'running', started_ns: (now - 20e3) * 1e6, progress: 0.5, epochs: 50, n_folds: 0, trial: 4, trials: 10,
                batches: ['wq'], model_hash: 'h4' };
   const one = [{ position: 1, epochs: 50, passes: 1 }];
@@ -499,11 +515,11 @@ test('the whole batch, line by line: each run to come at its own model\'s measur
 });
 
 test('batch ETA: a sweep of growing trials is priced by each trial\'s epoch-passes, not by the short runs done so far', () => {
-  // fig26 (2026-10-27): 10-fold CV, refit off (passes 10), trials of 20 ... 800 epochs; trial 2 of 3 runs now
+  // peony (2026-10-27): 10-fold CV, refit off (passes 10), trials of 20 ... 800 epochs; trial 2 of 3 runs now
   const trials = [{ position: 1, epochs: 20, passes: 10 }, { position: 2, epochs: 200, passes: 10 }, { position: 3, epochs: 800, passes: 10 }];
   const started = 1_000_000;
   const hb = { status: 'running', started_ns: started * 1e6, progress: 0.5, trial: 2, trials: 3, n_folds: 10, fold_epochs: 200,
-               batches: ['fig26'], model_id: 'M', model_hash: 'h2' };
+               batches: ['peony'], model_id: 'M', model_hash: 'h2' };
   const nowMs = started + 1000 * 1000;                               // 1,000 s in, half done: 2,000 s per trial-2 run
   const shortRuns = { lines: [{ model: 'M', runs: 1 }], runS: { M: 200 }, anyS: 200, skips: 0 };   // trial 1 took 200 s
   const e = S.eta({ hb, nowMs, trials, position: 2, batch: shortRuns, runs: { total: 3, left: 2 } });

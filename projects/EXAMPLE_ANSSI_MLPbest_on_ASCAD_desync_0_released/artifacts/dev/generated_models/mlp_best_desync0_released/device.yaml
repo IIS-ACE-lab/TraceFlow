@@ -1,0 +1,54 @@
+# tfseal1:GccAI2lpxHNkjy9BdSNTRcio9A3GgouOySROnvGTuCs=:VgqBCpe6cQ1kfYuTp/1MUPKYvPqSoY7jnuNN7wPBQE7oMxQWSOLbe8jMmmR8QGYZduf2KlJQlTCbn15HkLW4Dw==
+run_device:
+  kind: cuda
+  name: NVIDIA GeForce RTX 5090
+  capability: '12.0'
+  memory_gb: 31.4
+  visible_devices: 1
+  software:
+    python: 3.12.3
+    torch: 2.9.1+cu128
+    cuda: '12.8'
+    cudnn: 91002
+    framework: keras
+    keras: 3.12.4
+  code:
+    commit: 004deb048196f70800ccb511393f10bf586957c0
+    services_modified: false
+    services_diff_sha256: none
+    source: the host checkout, read by the Makefile
+  image:
+    tag: sidechannel:dev-70089aa88552
+    id: sha256:daae09528d42d808db556788821a6c34428a5d6b2c96eccba7ca369474b3dda3
+    repo_digests:
+    - localhost/sidechannel@sha256:5c14fade8ed84f25065097283eb21cd48517ee158cfff9fd149e771450597f31
+  database:
+    file: ASCAD.h5
+    sha256: f56625977fb6db8075ab620b1f3ef49a2a349ae75511097505855376e9684f91
+    published_sha256: f56625977fb6db8075ab620b1f3ef49a2a349ae75511097505855376e9684f91
+    registered: true
+  precision:
+    setting: fp32
+    cudnn_allow_tf32: false
+    matmul_allow_tf32: false
+    float32_matmul_precision: highest
+  probe:
+    version: 1
+    workload: Conv1d(1, 64, 11, same) ReLU AvgPool1d(2), Conv1d(64, 128, 11, same)
+      ReLU AvgPool1d(2), Flatten, Linear(22400, 512) ReLU, Linear(512, 256); RMSprop(lr
+      1e-5), CrossEntropyLoss; synthetic batch of 200 traces x 700 samples
+    batch: 200
+    samples: 700
+    warmup_steps: 3
+    steps: 10
+    repeats: 3
+    seconds_per_step: 0.002572
+    repeats_seconds_per_step:
+    - 0.002568
+    - 0.002572
+    - 0.002572
+  recorded_at: '2026-11-30T16:12:23+08:00'
+  artifact_seal:
+    version: 1
+    key: db7e1095b976a3fc
+    since: 1796026343

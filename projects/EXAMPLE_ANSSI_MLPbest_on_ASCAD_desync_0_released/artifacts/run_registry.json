@@ -1,0 +1,35 @@
+{
+  "034fb656": {
+    "model_hash": "034fb656",
+    "model_name": "mlp_best_desync0_released",
+    "model_id": "imported",
+    "env": "dev",
+    "status": "DONE",
+    "leakage_model": "ID",
+    "path": "EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released",
+    "selection_source": "scc_sweep",
+    "imported_snapshot": true,
+    "model_import": {
+      "file": "released/files/mlp_best_ascad_desync0_node200_layernb6_epochs200_classes256_batchsize100.h5",
+      "sha256": "d97a6e0f742744d0854752fce506b4a0612e0b86d0ec81a1144aada4b6fb35a3",
+      "format": "keras_h5",
+      "source": "Benadjila et al. JCEN 2020, ASCAD data package, ASCAD_trained_models/mlp_best_ascad_desync0_node200_layernb6_epochs200_classes256_batchsize100.h5"
+    },
+    "batches": [
+      "import"
+    ],
+    "batch_ids": [
+      "import-20261130T081218Z"
+    ],
+    "started_at": "2026-11-30T16:12:22+08:00",
+    "trial_index": 1,
+    "total_remaining_trials": 0,
+    "total_trials": 0,
+    "finished_at": "2026-11-30T16:34:42+08:00",
+    "key_recovered": "not available: perform_attack.validation.attack_times is 0",
+    "true_key": "224 (0xE0)",
+    "recovered_key": "not available: perform_attack.validation.attack_times is 0",
+    "recovered_key_rank": "not available: perform_attack.validation.attack_times is 0"
+  },
+  "_tfseal": "tfseal1:GccAI2lpxHNkjy9BdSNTRcio9A3GgouOySROnvGTuCs=:qTXNWDS+isK1Xf8k2bz5NWVcsfGIGsIgqZixfB3H9iqmpSJQYYHR1XDehMAVbCrs7ONrkjSQzyvZXIUEwDIoCA=="
+}

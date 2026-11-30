@@ -67,7 +67,7 @@ def test_chance_follows_the_labels_hw_class_4_always_predicted_is_not_learning()
 
 
 def test_a_fixed_key_over_few_traces_and_a_small_validation_set_are_judged_on_their_own_counts():
-    """Few traces under one key hold a few label values unevenly; 50 validation traces (ZvW DPAv4's 10 % of 500)
+    """Few traces under one key hold a few label values unevenly; 50 validation traces (a DPAv4 entry's 10 % of 500)
     are tested exactly: one hit is chance, five are not."""
     labels = np.random.default_rng(4).choice([3, 3, 3, 7, 7, 11, 200], 50)          # an uneven label set
     majority = np.eye(256)[np.full(50, 3)]                                          # the most common label always

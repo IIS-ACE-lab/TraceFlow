@@ -1,0 +1,34 @@
+# pyproject.toml: TraceFlow as a pip package, the `traceflow` command (traceflow/README.md).
+# setup.sh installs it into the sca environment; by hand, in the clone: PyTorch first, then `pip install .`
+# (services/doc/01_setting_up_the_sca_environment.md, "Installing with pip"). Training runs in the container
+# built from services/side_channel_core/deployment/docker/Dockerfile; this package does not change it.
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "TraceFlow"
+version = "1.0.0"
+description = "An Extensible Framework for Reproducible Deep Learning Side-Channel Analysis"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Shraddha Mishra" }]
+requires-python = ">=3.12,<3.13"
+dynamic = ["dependencies"]
+keywords = ["side-channel-analysis", "deep-learning", "reproducibility", "research-infrastructure",
+            "experiment-provenance", "hardware-security"]
+
+[project.urls]
+Repository = "https://github.com/IIS-ACE-lab/TraceFlow"
+
+[project.scripts]
+traceflow = "traceflow.cli:main"
+TraceFlow = "traceflow.cli:main"
+
+[tool.setuptools]
+packages = ["traceflow"]
+
+[tool.setuptools.dynamic]
+# the pins of the container and the sca environment; PyTorch is installed before them, from its own index
+dependencies = { file = ["services/side_channel_core/infra/environment/requirements.txt"] }

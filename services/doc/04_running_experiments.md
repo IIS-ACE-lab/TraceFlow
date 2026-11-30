@@ -9,7 +9,7 @@ key; the fixes below cover the common ones. Every key is documented in
 Every target needs `ENV=dev|staging|prod`:
 
 ```bash
-make orchestrate ENV=dev PROJECT=DLSCA_ASCAD
+make orchestrate ENV=dev PROJECT=EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow
 ```
 
 ## 4.2 `HY is required because auto_mlops.enabled=true in master.yaml`
@@ -32,17 +32,19 @@ The orchestrator skips every trial whose hash the registry
 `ALL SCC trials complete for ENV=…`. To run them again:
 
 ```bash
-make orchestrate ENV=dev PROJECT=DLSCA_ASCAD FORCE=1          # re-run scoped trials
-make rerun ENV=dev PROJECT=DLSCA_ASCAD <model_name> REPEAT=2   # one model, twice
+make orchestrate ENV=dev PROJECT=EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow FORCE=1          # re-run scoped trials
+make rerun ENV=dev PROJECT=EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow <model_name> REPEAT=2   # one model, twice
 ```
 
 `FORCE=1` retrains every scoped trial once per orchestration session and takes precedence over
 the run_map resume/retry passes. At the start of the session every run of `run_registry.json`
-in scope (ENV + MODEL_ID; DONE, FAILED or INTERRUPTED) is marked `queued` in `run_registry.json`
+in scope (ENV + MODEL_ID; DONE, FAILED or INTERRUPTED) that the current sweep plans (the lists of
+`params.yaml` now) is marked `queued` in `run_registry.json`
 and `test_registry.json` and numbered 1..N (`trial_index`) in its previous `trial_index` order
 (ties: earlier `started_at` first). The queue is retrained in that order; only then does the
 planner generate new hashes. A trial that fails under `FORCE` is not retried in the same session
-(`FORCE` bypasses the retry budget). Stopping the run (Ctrl-C) marks the waiting queue
+(`FORCE` bypasses the retry budget). A run planned under other settings is not retrained, nor a DONE run
+another queue (`BATCH`) holds; `MODELS=<name>` retrains any run by name. Stopping the run (Ctrl-C) marks the waiting queue
 INTERRUPTED; a DONE run whose config cannot be reproduced stays DONE.
 
 A changed value in `params.yaml` gives a new hash and runs without `FORCE`.
@@ -62,7 +64,7 @@ With several `data:` entries, `DATASET` chooses one; it defaults to
 `ascad`. With several `model:` blocks, `MODEL_ID` chooses one:
 
 ```bash
-make orchestrate ENV=dev PROJECT=DLSCA_ASCAD DATASET=ascad_desync100 MODEL_ID=ASCAD_CNNbest
+make orchestrate ENV=dev PROJECT=EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow DATASET=ascad MODEL_ID=ASCAD_MLPbest
 ```
 
 Names must match `data[].name` and `model[].model_id` exactly.
@@ -106,7 +108,7 @@ sca:
 |---|---|---|
 | `Dataset '<name>' has invalid database path` | `data[].database` does not point to a file | Give data[].database relative to the repo root (services/side_channel_core/data/...) or the project root; it resolves from any checkout (host or container). Check the HDF5 file exists |
 | `Dataset '<name>' is missing database: key` | `data[]` entry without `database` | Add it |
-| Train/validation/test range overlap | `train_range`, `val_range`, `test_range` intersect | Make them disjoint within the file's trace count |
+| `Flat-source profiling and attack selections overlap; first shared source row=<n>` | in a flat source file, the rows `profiling_range` selects for training and those `attack_range`/`test_range` select for the attack share a row | Make the profiling and attack ranges disjoint within the file's trace count |
 
 ## 4.10 Named architectures (`ResNet50_1D`, `InceptionV3_1D`)
 
@@ -114,11 +116,10 @@ These take no `layers:` list; the resolver builds them and sets
 `num_classes` from the leakage model (256 for ID, 9 for HW). A `layers:`
 list or a mismatching `num_classes` is rejected.
 
-`architecture_args.weight_init` (e.g. `glorot_uniform`) is applied after
-construction to every Conv/Linear layer, with zero biases; BatchNorm keeps
-γ = 1, β = 0. Without it the build logs a WARNING and keeps PyTorch's
-default initialisation. An unknown `architecture_args` key is rejected with
-the closest valid one.
+The run's initialisers (`deep_learning.<framework>.weight_init` and `bias_init`, or the model's own
+`architecture_args.weight_init`/`bias_init` override, 4.17) are applied after construction to every
+Conv/Linear layer; BatchNorm keeps γ = 1, β = 0. An unknown `architecture_args` key is rejected with the
+closest valid one.
 
 ## 4.11 CUDA out of memory
 
@@ -138,18 +139,17 @@ nvidia-smi
 | `projects/<P>/artifacts/<env>/generated_models/<model>/logs/` | per-model training log |
 | `projects/<P>/artifacts/run_registry.json` | status of every trial (`DONE`, `FAILED`, …) |
 
-After a failure the stack keeps its volumes; clean up with
-`make stack-nuke ENV=dev` ([02](02_container_runtime_and_image_build.md#27-orchestrator-failed-volumes-preserved-for-debugging)).
+After a failure the stopped container is kept until the next run, so its output stays readable
+([02](02_container_runtime_and_image_build.md#26-the-run-failed)); remove it and its volumes with
+`make stack-nuke ENV=dev`.
 
 ## 4.13 My change to `services/visualization` has no effect in the container
 
-The container bind-mounts `side_channel_core`, `mlops` and `projects`
-from the host, but `services/visualization` comes from the image, copied
-at build time. Rebuild after changing it:
-
-```bash
-make orchestrate ENV=dev PROJECT=<P> FORCE=1
-```
+In every ENV the container mounts `services/side_channel_core`, `mlops`, `visualization`,
+`graph_manager`, `model_judge` and `projects` from the checkout (Makefile `run-stack`): a change is used
+by the next run, without a rebuild. A run already going keeps the code it started with. The VS Code
+panel (`services/visualization/vscode_monitor`) is an installed copy: after changing it, run
+`make panel ENV=dev` and *Developer: Reload Window*.
 
 ## 4.14 `Extra config '<name>' not found at …` / `ENV config file for '<env>' not found`
 
@@ -161,24 +161,25 @@ Every file the project lists under `extra_configs` in `master.yaml`, and
 ## 4.15 Re-testing models (`make test`)
 
 ```bash
-make test ENV=dev PROJECT=DLSCA_ASCAD MODEL=model_a,model_b
-make test ENV=dev PROJECT=DLSCA_ASCAD          # names listed in config/test_config.yaml
+make test ENV=dev PROJECT=<PROJECT> MODEL=model_a,model_b
+make test ENV=dev PROJECT=<PROJECT>          # names listed in config/test_config.yaml
 ```
 
 `projects/<P>/config/test_config.yaml` lists only model names
 (`test_request.model`: one name or a list). Each name is looked up in
 `artifacts/model_name_map.json` (hash) and `artifacts/run_map.jsonl` (trained
 run); the model is tested through `core/cli.py test-cmd` from its own
-training snapshot, so on exactly the parameters it was trained with. The
-result replaces its recorded test: its test metric row,
-`metrics/key_recovery/test.json` and `artifacts/test_registry.json`. The host checks every name before any image
-is built.
+training snapshot, so on exactly the parameters it was trained with. Each test is a record of its own,
+appended under `artifacts/test_registry.json` `[<hash>].external_tests[<hash>_et_<index>]` and the run's
+`test/<hash>_et_<index>/` (the same settings again get a new index); the test the training ran is never
+rewritten, and the panel and the reports read the latest test of each kind. The host checks every name
+before any image is built.
 
 Everything is fresh: the model is run on its test traces again, and key
 recovery (with key enumeration, if the model uses it, under the strategy
 fixed at training) is computed from that new ranking. Only the test is
-reported (`KEY RECOVERY SUMMARY - TEST`); `validation_best.json` and
-`run_registry.json` from training are not touched.
+reported (`KEY RECOVERY SUMMARY - TEST`); the training's own test, `validation_best.json` and
+`run_registry.json` are not touched.
 
 | Message | Fix |
 |---|---|
@@ -186,7 +187,7 @@ reported (`KEY RECOVERY SUMMARY - TEST`); `validation_best.json` and
 | `<name>: not in …/model_name_map.json` | Use a name from `artifacts/done_model_names.yaml`; the message lists the trained models |
 | `training status FAILED, not DONE` | Only finished models can be tested; re-run training (`make rerun`) |
 | `trained with ENV=staging` | Run with the ENV the model was trained in |
-| `Unknown key(s) in test_request` | The file takes only `model:` |
+| `Unknown key(s) in test_request` | The file takes only `model:` (or `models:`), `perform_attack:` and `device:` (`cpu` or `cuda`) |
 | `Refusing to run on bare metal` | Run through `make test`; the CLI runs only in the container |
 | `model_name_map.json is unreadable or not valid JSON` / `maps X and Y to the same model_name` | Restore `artifacts/model_name_map.json` from a backup or fix it by hand; it is never rewritten while damaged |
 | `params_out snapshot ... truncated or damaged` / `does not match its snapshot_sha256` | Restore the snapshot, or re-run the model as a new run (`make delete_database ... MODEL=<name> CONFIRM=1`, then `make orchestrate`) |
@@ -219,24 +220,35 @@ the country has several clocks and the city is not a zone name: set
 PYTHONPATH=services/side_channel_core python -c "from utils.timestamps import timezone_name, now_iso; print(timezone_name(), now_iso())"
 ```
 
-## 4.17 `architecture_args.weight_init is required when strict_graph_args is true`
+## 4.17 Weight initialisation errors (`deep_learning.<framework>.weight_init`)
 
-A layer model (`CNN`, `MLP`, …) with `strict_graph_args: true`, or without
-the key (strict is the default), must name its initialisation:
+A model's initialisers come from the `deep_learning` block of `params.yaml`, for the framework the run uses
+(`core/framework_switch.py`), as in the example project:
 
 ```yaml
-architecture_args:
-  strict_graph_args: true
-  weight_init: "glorot_uniform"   # the Keras default the ASCAD models trained with
+deep_learning:
+  framework: keras
+  keras:
+    weight_init: glorot_uniform      # keras.initializers names
+    weight_init_args: {}
+    bias_init: zeros
+  pytorch:
+    weight_init: xavier_uniform      # torch.nn.init names, without the trailing underscore
+    weight_init_args: {gain: 1.0}
+    bias_init: zeros
 ```
 
-The modes are listed in the message and in
-`config/blueprint/params.yaml`: `kaiming_uniform` (PyTorch's default),
-`glorot_uniform`, `glorot_normal`, `he_uniform`, `he_normal`,
-`lecun_uniform`, `lecun_normal` (Keras >= 2.2.0 rule), `lecun_normal_keras`
-(Keras 2.1.1 rule) and `random_normal`. `strict_graph_args: false` accepts
-PyTorch's default initialisation with a WARNING. A misspelled key
-(`weight_int`) is named with its closest valid key.
+The names each framework accepts are listed in `config/blueprint/params.yaml`. A model may override them
+with `architecture_args.weight_init` / `bias_init`.
+
+| Message | Fix |
+|---|---|
+| `architecture_args.weight_init=… needs a deep_learning block` | Add the `deep_learning` block; its meaning depends on `deep_learning.framework` |
+| `… is not a keras.initializers name` / `torch.nn.init.<name>_ has no argument(s) …` | Use a name (and arguments) of the run's framework |
+| `… names no initialiser` | Give a name, or leave the override empty to use the block's |
+| `FutureWarning: … without a deep_learning block is a pre-2026-10-10 legacy name` | Only `kaiming_uniform`, `glorot_uniform`, `he_uniform` and `lecun_uniform` are read without the block (runs made before it existed); add the block |
+
+A misspelled key (`weight_int`) is named with its closest valid key.
 
 ## 4.18 Cross-validation settings rejected or failing
 

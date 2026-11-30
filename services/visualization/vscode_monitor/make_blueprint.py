@@ -1,7 +1,7 @@
 # services/visualization/vscode_monitor/make_blueprint.py
 """
 Keep the project blueprint (services/side_channel_core/config/blueprint/) in step with the keys the code
-reads, and build one from DLSCA_ASCAD's config (how the first blueprint was built, 2026-10-11).
+reads, and build one from a project's config (how the first blueprint was built, 2026-10-11).
 
 The blueprint is what a new project starts from (the panel and `make scaffold` copy its files), and what the
 panel draws in every project's config forms: a key a project's file lacks is drawn from the blueprint, with
@@ -15,7 +15,7 @@ A key added to a schema (a new setting the code reads) fails test_config_schema 
 blueprint (its comment is then written by hand). The lists a project fills (data entries, models,
 optimizers) are checked in templates.yaml, where their one item is.
 
-`from-project` builds the blueprint files from projects/DLSCA_ASCAD/config with every value emptied
+`from-project --project <folder>` builds the blueprint files from projects/<folder>/config with every value emptied
 (a single value -> nothing, a list of values -> [], a list of blocks -> its first block emptied, a mapping
 keyed by names -> {}, experiment_queue.yaml -> one key ``example: []``); it writes only with --write.
 
@@ -35,7 +35,6 @@ from yaml.nodes import MappingNode, Node, ScalarNode, SequenceNode
 from services.visualization.vscode_monitor import yamlspan
 
 REPO = Path(__file__).resolve().parents[3]
-SOURCE = REPO / "projects" / "DLSCA_ASCAD" / "config"
 BLUEPRINT = REPO / "services" / "side_channel_core" / "config" / "blueprint"
 FILES = (
     "params.yaml", "experiment_queue.yaml", "graph_config.yaml", "model_filter.yaml",
@@ -45,8 +44,9 @@ NAMED_KEY_MAPPINGS = {"labels"}            # keys are model names, not settings
 NAMED_KEY_FILES = {"experiment_queue.yaml"}  # top-level keys are figure names
 
 
-def _empty_value(text: str, node: Node, edits: list) -> None:
-    """Edits that empty one value node (recursing into blocks)."""
+def _empty_value(text: str, node: Node, edits: list, key_column: int | None = None) -> None:
+    """Edits that empty one value node (recursing into blocks). key_column: the column of the mapping key
+    this node is the value of, if any."""
     if isinstance(node, ScalarNode):
         start, end = yamlspan.span(node)
         if end > start and node.tag != "tag:yaml.org,2002:null":
@@ -56,7 +56,10 @@ def _empty_value(text: str, node: Node, edits: list) -> None:
         if not node.value:
             return
         if yamlspan.is_scalar_list(node):
-            edits.append((node.start_mark.index, yamlspan.content_end(node), "[]"))
+            # A block list may sit in its key's column (`key:` then `- a` below it); '[]' there would end the
+            # mapping, so it goes two spaces further in.
+            indentless = not node.flow_style and key_column is not None and node.start_mark.column <= key_column
+            edits.append((node.start_mark.index, yamlspan.content_end(node), "  []" if indentless else "[]"))
             return
         first, rest = node.value[0], node.value[1:]
         _empty_value(text, first, edits)
@@ -75,7 +78,7 @@ def _empty_value(text: str, node: Node, edits: list) -> None:
             if str(key_node.value) in NAMED_KEY_MAPPINGS and isinstance(value_node, MappingNode) and value_node.value:
                 edits.append((value_node.start_mark.index, yamlspan.content_end(value_node), "{}"))
             else:
-                _empty_value(text, value_node, edits)
+                _empty_value(text, value_node, edits, key_node.start_mark.column)
 
 
 def _named_keys_to_example(text: str, root: MappingNode, edits: list) -> None:
@@ -303,7 +306,8 @@ def main(argv: list[str] | None = None) -> int:
     cp = sub.add_parser("complete", help="add to a project's config files the blueprint keys they lack")
     cp.add_argument("--project", required=True, help="the project folder under projects/")
     cp.add_argument("--all", action="store_true", help="every key, also those a run hashes (a project without runs)")
-    fp = sub.add_parser("from-project", help="build the blueprint from DLSCA_ASCAD's config, every value emptied")
+    fp = sub.add_parser("from-project", help="build the blueprint from a project's config, every value emptied")
+    fp.add_argument("--project", required=True, help="the project folder under projects/ to build it from")
     fp.add_argument("--write", action="store_true", help="replace the blueprint files (without it: build in memory)")
     args = parser.parse_args(argv)
     if args.command == "complete":
@@ -315,7 +319,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(report, indent=1))
         return 0 if args.command == "sync" or not any(v for r in report.values() for v in r.values()) else 1
     for name in FILES:
-        source = SOURCE / name
+        source = REPO / "projects" / args.project / "config" / name
         text = empty_text(source.read_text(encoding="utf-8"), named_keys=name in NAMED_KEY_FILES)
         header = f"# services/side_channel_core/config/blueprint/{name}\n"
         body = text.split("\n", 1)[1] if text.startswith("#") and "config/" in text.split("\n", 1)[0] else text

@@ -38,7 +38,7 @@ from services.side_channel_core.utils.model_preview import (
 )
 
 FLAT_SIZE = Path(__file__).resolve().parents[2] / "utils" / "flat_size.py"
-PARAMS_YAML = Path(__file__).resolve().parents[4] / "projects" / "DLSCA_ASCAD" / "config" / "params.yaml"
+PARAMS_YAML = Path(__file__).resolve().parents[1] / "fixtures" / "projects" / "ASCAD_FIXTURE" / "config" / "params.yaml"
 
 
 def _named_cfg(architecture, **arch_args):

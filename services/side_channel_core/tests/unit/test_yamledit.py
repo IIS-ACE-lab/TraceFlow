@@ -12,6 +12,8 @@ from services.visualization.vscode_monitor import yamledit as ye
 from services.visualization.vscode_monitor import yamlspan
 
 REPO = Path(__file__).resolve().parents[4]
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+FIXTURE_CONFIG = FIXTURES / "projects" / "ASCAD_FIXTURE" / "config"     # the fixture project's configuration files
 TEXT = """\
 # header
 seed: 42   # the seed
@@ -106,11 +108,11 @@ def test_duplicate_and_delete_blocks():
 
 
 def test_duplicate_a_mapping_entry_under_a_new_key():
-    queue = "# queues\nfig2:\n  - make a   # one\nfig3:\n  - make b\n"
-    new = ye.edit_text(queue, "duplicate", ["fig2"], "fig2b")
-    assert yaml.safe_load(new) == {"fig2": ["make a"], "fig2b": ["make a"], "fig3": ["make b"]}
+    queue = "# queues\nbluet:\n  - make a   # one\nclover:\n  - make b\n"
+    new = ye.edit_text(queue, "duplicate", ["bluet"], "bluet_b")
+    assert yaml.safe_load(new) == {"bluet": ["make a"], "bluet_b": ["make a"], "clover": ["make b"]}
     with pytest.raises(ye.EditError, match="exists"):
-        ye.edit_text(queue, "duplicate", ["fig2"], "fig3")
+        ye.edit_text(queue, "duplicate", ["bluet"], "clover")
 
 
 def test_refusals():
@@ -179,9 +181,7 @@ def _value_at(data, item_path):
                                   "model_judge.yaml", "test_config.yaml", "dev.yaml"])
 def test_every_value_of_the_real_configs_round_trips(name):
     """Each shown value, typed back, means the same value; a spread of them also as whole-file edits."""
-    path = REPO / "projects" / "DLSCA_ASCAD" / "config" / name
-    if not path.exists():
-        pytest.skip(f"{path} absent")
+    path = FIXTURE_CONFIG / name
     text = path.read_text()
     data = yamlspan.load(text)
     shown = {tuple(n["path"]): n["text"] for n in _tree_scalars(ye.tree(text)["tree"])}
@@ -350,9 +350,9 @@ def test_preview_shows_the_lines_add_would_write_and_writes_nothing(tmp_path, ca
     assert yaml.safe_load(out["text"])["model"][1]["model_id"] == "N" and path.read_text() == TEXT_LAYERS
 
 
-@pytest.mark.parametrize("project", ["DLSCA_ASCAD", "ZvW"])
-def test_arrange_in_the_same_order_leaves_every_real_model_byte_identical(project):
-    text = (REPO / "projects" / project / "config" / "params.yaml").read_text(encoding="utf-8")
+@pytest.mark.parametrize("path", [FIXTURE_CONFIG / "params.yaml", FIXTURES / "synthetic_models.yaml"], ids=["ASCAD_FIXTURE", "synthetic"])
+def test_arrange_in_the_same_order_leaves_every_real_model_byte_identical(path):
+    text = path.read_text(encoding="utf-8")
     for i, model in enumerate(yaml.safe_load(text)["model"]):
         layers = (model.get("architecture_args") or {}).get("layers")
         if layers:

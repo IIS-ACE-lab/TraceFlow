@@ -19,17 +19,19 @@ All core modules must export exactly one top-level function with signature:
 
 Usage:
 
-cd ~/mila/SCA/services/side_channel_core
-export PYTHONPATH=$PYTHONPATH:$(pwd)
+Inside the container (make orchestrate / make test start it); on the host only with ALLOW_HOST_RUN=1:
+
+cd <the TraceFlow clone>
+export PYTHONPATH=$PWD:$PWD/services/side_channel_core:$PWD/services/side_channel_core/src
 
 
 0. python -m core.cli --help
-1. python -m core.cli gen-data   --project DLSCA_ASCAD --dataset ascad
-2. python -m core.cli train-cmd  --project DLSCA_ASCAD --dataset ascad
-3. python -m core.cli test-cmd  --project DLSCA_ASCAD --dataset ascad
-4. python -m core.cli orchestrate-cmd --project DLSCA_ASCAD --dataset ascad
+1. python -m core.cli gen-data   --project <PROJECT> --dataset ascad
+2. python -m core.cli train-cmd  --project <PROJECT> --dataset ascad
+3. python -m core.cli test-cmd  --project <PROJECT> --dataset ascad
+4. python -m core.cli orchestrate-cmd --project <PROJECT> --dataset ascad
 || live metrics of a run (also the TraceFlow Monitor's [Running] list):
-python -m core.monitor --run-dir projects/DLSCA_ASCAD/artifacts/dev/generated_models/<model_name>
+python -m core.monitor --run-dir projects/<PROJECT>/artifacts/dev/generated_models/<model_name>
 
 Graphs: make graph GRAPH_ID=<id> (services/graph_manager).
 

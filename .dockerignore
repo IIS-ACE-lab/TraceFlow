@@ -1,0 +1,49 @@
+# .dockerignore — build context of the TraceFlow training image
+#
+# The Makefile builds from the repository root and the Dockerfile's last
+# stage copies the whole context (COPY . /app). Every compose file
+# bind-mounts side_channel_core, mlops, projects and secrets from the host
+# at run time, so the image needs code only: no credentials, no datasets,
+# no run artifacts, no history.
+
+# ---- Credentials: never inside an image (prod images are pushed) ----
+secrets/
+**/secrets/
+**/secrets_*/
+**/.env
+**/*.env
+**/*.key
+**/*.pem
+**/*privatekey*
+services/side_channel_core/deployment/harbor/
+
+# ---- Version control, editors, caches ----
+.git/
+.gitignore
+.vscode/
+.idea/
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+**/.ipynb_checkpoints/
+.cache/
+**/.cache/
+
+# ---- Data and run artifacts (bind-mounted at run time) ----
+services/side_channel_core/data/
+services/data/
+projects/
+runtime/
+services/side_channel_core/deployment/docker/tmp/
+**/*.h5
+**/*.pt
+**/logs/
+**/*.log
+**/*.pid
+**/*.lock
+
+# ---- Documents not needed at run time ----
+paper/
+services/doc/
+**/*.pdf
+sn-bibliography.bib

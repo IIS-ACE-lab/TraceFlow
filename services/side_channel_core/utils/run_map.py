@@ -23,7 +23,7 @@ The run map is project-global:
 
 Example:
 
-    /app/projects/DLSCA_ASCAD/artifacts/run_map.jsonl
+    /app/projects/<PROJECT>/artifacts/run_map.jsonl
 
 The per-model artifact path stored inside each record follows:
 
@@ -31,7 +31,7 @@ The per-model artifact path stored inside each record follows:
 
 Example record path:
 
-    artifacts/dev/generated_models/garlic_zigzag
+    artifacts/dev/generated_models/<RUN>
 
 Storage Format
 --------------
@@ -112,7 +112,7 @@ def resolve_project_artifacts_dir(project_root: str | Path) -> Path:
     Resolve project-level artifacts directory.
 
     Example:
-        /app/projects/DLSCA_ASCAD/artifacts
+        /app/projects/<PROJECT>/artifacts
     """
     return Path(project_root).expanduser().resolve() / "artifacts"
 
@@ -122,7 +122,7 @@ def resolve_run_map_path(project_root: str | Path) -> Path:
     Resolve project-global run map path.
 
     Example:
-        /app/projects/DLSCA_ASCAD/artifacts/run_map.jsonl
+        /app/projects/<PROJECT>/artifacts/run_map.jsonl
     """
     return resolve_project_artifacts_dir(project_root) / RUN_MAP_FILENAME
 
@@ -141,7 +141,7 @@ def resolve_generated_model_dir(
         artifacts/{{env}}/generated_models/{{model_name}}
 
     Example:
-        /app/projects/DLSCA_ASCAD/artifacts/dev/generated_models/garlic_zigzag
+        /app/projects/<PROJECT>/artifacts/dev/generated_models/<RUN>
     """
     root = Path(project_root).expanduser().resolve()
     env = _norm(env) or "dev"
@@ -196,7 +196,7 @@ def project_relative_path(path: str | Path, project_root: str | Path) -> str:
     A run folder as run_map.jsonl stores it: relative to the project
     ('artifacts/dev/generated_models/x'). Takes an absolute path, or the
     run_registry.json form, which starts with the project's name
-    ('DLSCA_ASCAD/artifacts/dev/generated_models/x',
+    ('<PROJECT>/artifacts/dev/generated_models/x',
     artifact_utils._canonical_registry_path).
     """
     root = Path(project_root).expanduser().resolve()

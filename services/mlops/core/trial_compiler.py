@@ -124,10 +124,10 @@ class TrialCompiler:
 
     Typical usage:
         compiler = TrialCompiler()
-        hyp = compiler.load_hypothesis_block(project_name="DLSCA_ASCAD", hypothesis_id="H1")
+        hyp = compiler.load_hypothesis_block(project_name="<PROJECT>", hypothesis_id="H1")
 
         res = compiler.compile(
-            project_name="DLSCA_ASCAD",
+            project_name="<PROJECT>",
             hypothesis_id="H1",
             hypothesis=hyp,
             trial_id="12",
@@ -153,7 +153,7 @@ class TrialCompiler:
 
         Expected YAML layout (you already use this):
           project:
-            - name: DLSCA_ASCAD
+            - name: <PROJECT>
               hypotheses:
                 - hypothesis_id: H1
                   ...

@@ -23,6 +23,7 @@ from typing import Any
 
 import yaml
 
+from services.side_channel_core.utils.path_utils import portable_paths
 from services.side_channel_core.utils.seal import seal_text
 
 
@@ -35,6 +36,7 @@ def _atomic_write(path: Path, text: str) -> None:
 def write_outputs(result: dict[str, Any], output_dir: Path, outputs: dict[str, str]) -> None:
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
+    result = portable_paths(result)   # artifact paths relative to the repository root
     selected = result["selected"]
 
     _atomic_write(

@@ -1,0 +1,256 @@
+{
+  "figure": {
+    "kind": "graph job",
+    "id": 4,
+    "name": "ascad_fig14_mlpbest",
+    "definition": {
+      "id": 4,
+      "name": "ascad_fig14_mlpbest",
+      "type": "model_overlay",
+      "mode": "auto",
+      "enabled": true,
+      "source": "cross_validation",
+      "metric": "mean_attack_rank_curve",
+      "plot_type": "line",
+      "models": [
+        "mlpbest_d0_TraceFlow"
+      ],
+      "processes": [
+        "validation"
+      ],
+      "array_epoch": {
+        "mode": "latest",
+        "epoch": "",
+        "epochs": [],
+        "summary": {
+          "type": "final_value",
+          "trace_index": -1,
+          "threshold": 1.0
+        },
+        "per_model": {}
+      },
+      "output_file_name": "ascad_fig14_mlpbest",
+      "export": {
+        "formats": [
+          "svg"
+        ],
+        "png": {
+          "dpi": 300
+        },
+        "margin": 0.05,
+        "save_raw_plot_data": false,
+        "svg": {
+          "sanitize": true,
+          "validate_xml": true,
+          "on_error": "warn"
+        }
+      },
+      "legend": {
+        "enabled": true,
+        "position": "upper-right",
+        "mode": "custom",
+        "labels": {
+          "mlpbest_d0_TraceFlow": "MLP best"
+        },
+        "handle": null,
+        "entries": [],
+        "columns": 1,
+        "anchor": null,
+        "title": "",
+        "handle_length": 0.0,
+        "frame": null
+      },
+      "style": {
+        "figure": {
+          "orientation": "landscape",
+          "width": 0.0,
+          "height": 0.0,
+          "margins": null
+        },
+        "font": {
+          "family": "serif",
+          "base_size": 10,
+          "title_size": 10,
+          "label_size": 9,
+          "tick_size": 8,
+          "legend_size": 8
+        },
+        "line": {
+          "width": 1.3,
+          "marker": "none",
+          "marker_size": 3.5,
+          "styles": {}
+        },
+        "series": {},
+        "colormap": "viridis",
+        "heatmap": {
+          "limits": null,
+          "colorbar": true,
+          "cell_values": ",.0f",
+          "row_groups": false,
+          "group_size": 0.0
+        },
+        "bar_values": null,
+        "grid": {
+          "enabled": true,
+          "alpha": 0.35
+        },
+        "std_band": {
+          "enabled": false,
+          "alpha": 0.15
+        },
+        "axes": {
+          "x_scale": "linear",
+          "y_scale": "linear",
+          "x_limits": [
+            0.0,
+            1000.0
+          ],
+          "y_limits": [
+            0.0,
+            250.0
+          ],
+          "x_step": null,
+          "x_zero_plain": false,
+          "y_step": 20.0,
+          "x_grid": null,
+          "x_grid_first": false,
+          "x_margin": 0.0,
+          "y_margin": 0.0
+        },
+        "text_rules": [
+          {
+            "target": "title",
+            "text": "Desynchronization Nmax = 0",
+            "bold": false,
+            "italic": false,
+            "color": "black",
+            "font": {
+              "family": "serif",
+              "size": 10
+            }
+          },
+          {
+            "target": "x_label",
+            "text": "number of traces",
+            "bold": false,
+            "italic": false,
+            "color": "black",
+            "font": {
+              "family": "serif",
+              "size": 10
+            }
+          },
+          {
+            "target": "y_label",
+            "text": "mean rank",
+            "bold": false,
+            "italic": false,
+            "color": "black",
+            "font": {
+              "family": "serif",
+              "size": 10
+            }
+          }
+        ]
+      },
+      "metrics": [
+        "mean_attack_rank_curve"
+      ],
+      "output_name": "ascad_fig14_mlpbest",
+      "models_from": {},
+      "combines": {}
+    }
+  },
+  "drawn_at": "2026-11-30T17:55:06+08:00",
+  "code": {
+    "commit": "004deb048196f70800ccb511393f10bf586957c0",
+    "services_modified": false,
+    "services_diff_sha256": "none",
+    "source": "git in this process"
+  },
+  "runs": [
+    {
+      "model_name": "mlpbest_d0_TraceFlow",
+      "model_hash": "f743095e",
+      "env": "dev",
+      "status": "DONE",
+      "folder": "artifacts/dev/generated_models/mlpbest_d0_TraceFlow",
+      "key": "db7e1095b976a3fc",
+      "seal": {
+        "ok": 10
+      },
+      "files": [
+        {
+          "path": "metrics/cross_validation/fold_01/arrays/validation/mean_attack_rank_curve/ep0200.npy",
+          "seal": "ok",
+          "key": "db7e1095b976a3fc"
+        },
+        {
+          "path": "metrics/cross_validation/fold_02/arrays/validation/mean_attack_rank_curve/ep0200.npy",
+          "seal": "ok",
+          "key": "db7e1095b976a3fc"
+        },
+        {
+          "path": "metrics/cross_validation/fold_03/arrays/validation/mean_attack_rank_curve/ep0200.npy",
+          "seal": "ok",
+          "key": "db7e1095b976a3fc"
+        },
+        {
+          "path": "metrics/cross_validation/fold_04/arrays/validation/mean_attack_rank_curve/ep0200.npy",
+          "seal": "ok",
+          "key": "db7e1095b976a3fc"
+        },
+        {
+          "path": "metrics/cross_validation/fold_05/arrays/validation/mean_attack_rank_curve/ep0200.npy",
+          "seal": "ok",
+          "key": "db7e1095b976a3fc"
+        },
+        {
+          "path": "metrics/cross_validation/fold_06/arrays/validation/mean_attack_rank_curve/ep0200.npy",
+          "seal": "ok",
+          "key": "db7e1095b976a3fc"
+        },
+        {
+          "path": "metrics/cross_validation/fold_07/arrays/validation/mean_attack_rank_curve/ep0200.npy",
+          "seal": "ok",
+          "key": "db7e1095b976a3fc"
+        },
+        {
+          "path": "metrics/cross_validation/fold_08/arrays/validation/mean_attack_rank_curve/ep0200.npy",
+          "seal": "ok",
+          "key": "db7e1095b976a3fc"
+        },
+        {
+          "path": "metrics/cross_validation/fold_09/arrays/validation/mean_attack_rank_curve/ep0200.npy",
+          "seal": "ok",
+          "key": "db7e1095b976a3fc"
+        },
+        {
+          "path": "metrics/cross_validation/fold_10/arrays/validation/mean_attack_rank_curve/ep0200.npy",
+          "seal": "ok",
+          "key": "db7e1095b976a3fc"
+        }
+      ]
+    }
+  ],
+  "other_files": [
+    {
+      "path": "artifacts/model_name_map.json",
+      "seal": "ok",
+      "key": "db7e1095b976a3fc"
+    },
+    {
+      "path": "artifacts/run_registry.json",
+      "seal": "ok",
+      "key": "db7e1095b976a3fc"
+    }
+  ],
+  "outputs": [
+    {
+      "file": "model_overlay/validation/ascad_fig14_mlpbest__validation__mean_attack_rank_curve.svg",
+      "sha256": "5935a435f915ea653a536b6b299658b160b8ba9ac3dc27925e422b879737f42d"
+    }
+  ],
+  "_tfseal": "tfseal1:GccAI2lpxHNkjy9BdSNTRcio9A3GgouOySROnvGTuCs=:oLldeHwIbO2UgoIGetH7zK1SIBEL84xsJZg02/baqVvB2a27uESja2Q/DRNfMzJPOrF3kjIBe9rIx/Ue2jqMAg=="
+}

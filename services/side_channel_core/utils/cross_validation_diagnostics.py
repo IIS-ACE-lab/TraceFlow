@@ -36,6 +36,7 @@ from src.sca.leakage_models import (
 )
 from utils.cross_validation import FOLD_SEED_RULE
 from utils.timestamps import now_iso
+from utils.path_utils import portable_paths
 from utils.seal import seal_text
 
 
@@ -574,7 +575,7 @@ def _verdict(
     # Only rank evidence that is reliable (the best rank in enough folds, a small
     # spread) outweighs a validation loss rising after its minimum: in SCA the
     # loss and the rank can part ways. Below that, beating chance in most folds
-    # does not hide overfitting (jewel_bangles, 2026-10-20: 10/10 folds better
+    # does not hide overfitting (a run of 2026-10-20: 10/10 folds better
     # than chance, 0/10 at the best rank, validation loss rising in every fold).
     if learning and stability == "stable":
         return (
@@ -907,7 +908,7 @@ def _write_json(path: Path, payload: Mapping[str, Any]) -> None:
     temporary_name = path.parent / f".{path.name}.{uuid.uuid4().hex}.tmp"
     try:
         with temporary_name.open("x", encoding="utf-8") as handle:
-            text = json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+            text = json.dumps(portable_paths(payload), indent=2, ensure_ascii=False, allow_nan=False) + "\n"  # paths relative
             handle.write(seal_text(path, text))  # utils/seal.py
             handle.flush()
             os.fsync(handle.fileno())

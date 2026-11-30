@@ -58,8 +58,8 @@ details[data-key^="fg:"] > summary, details[data-key^="ff:"] > summary { text-tr
 .tile.failed .count { color: var(--vscode-charts-red, #f14c4c); }
 /* [Done]: each run's validation, all N_val traces | test, first N_val traces | test, all N_test traces; their key under the tiles */
 /* the four ranks in shades of fire: orange, ember (dark orange), dark red, bright red (RANK_KEYS order), legible on
-   paper, every pair told apart by hue or lightness: the P2 reports take them wherever they show these quantities
-   (paper/draft_6/figures/scripts/p2_report_frame.py RANK_COLOURS; owner 2026-10-28: the yellow was illegible) */
+   paper, every pair told apart by hue or lightness: the reports take them wherever they show these quantities
+   (their RANK_COLOURS; owner 2026-10-28: the yellow was illegible) */
 .rk.val { color: #e67300; font-weight: 600; }
 .rk.same { color: #9a4a00; font-weight: 600; }
 .rk.budget { color: #c00000; font-weight: 600; }

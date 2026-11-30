@@ -602,7 +602,7 @@ def train_and_test(
 
 def select_data_entry(cfg: dict, dataset: Optional[str], command: str) -> None:
     """cfg["data"] becomes the one entry DATASET names. No default: a run never assumes an entry
-    (the old default "ascad" failed every project without one: make reproduce on ZvW; audit 2026-10-23)."""
+    (the old default "ascad" failed every project without one: make reproduce on a project without an "ascad" entry; audit 2026-10-23)."""
     entries = list((cfg.get("data") or {}).keys())
     if not dataset:
         raise ValueError(f"{command}: DATASET is required; the data entries of params.yaml: {entries}")

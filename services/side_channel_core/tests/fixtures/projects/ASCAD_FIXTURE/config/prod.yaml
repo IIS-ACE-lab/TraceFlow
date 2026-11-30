@@ -1,0 +1,4 @@
+# A test fixture.
+trainer:
+  epochs: 20
+  batch_size: [32, 64, 16]

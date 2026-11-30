@@ -1,0 +1,251 @@
+{
+  "figure": {
+    "kind": "graph job",
+    "id": 1,
+    "name": "traceflow_vs_anssi_test",
+    "definition": {
+      "id": 1,
+      "name": "traceflow_vs_anssi_test",
+      "type": "model_overlay",
+      "mode": "auto",
+      "enabled": true,
+      "source": "attack_metrics",
+      "metric": "mean_attack_rank_curve",
+      "plot_type": "line",
+      "models": [
+        "mlpbest_d0_TraceFlow",
+        "mlp_best_desync0_released"
+      ],
+      "models_from": {
+        "EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released": [
+          "mlp_best_desync0_released"
+        ]
+      },
+      "processes": [
+        "test"
+      ],
+      "array_epoch": {
+        "mode": "latest",
+        "epoch": "",
+        "epochs": [],
+        "summary": {
+          "type": "final_value",
+          "trace_index": -1,
+          "threshold": 1.0
+        },
+        "per_model": {}
+      },
+      "output_file_name": "traceflow_vs_anssi_test_rank",
+      "export": {
+        "formats": [
+          "svg"
+        ],
+        "png": {
+          "dpi": 300
+        },
+        "margin": 0.05,
+        "save_raw_plot_data": false,
+        "svg": {
+          "sanitize": true,
+          "validate_xml": true,
+          "on_error": "warn"
+        }
+      },
+      "legend": {
+        "enabled": true,
+        "position": "upper-right",
+        "mode": "custom",
+        "labels": {
+          "mlpbest_d0_TraceFlow": "TraceFlow, retrained: GE = 1 from 611 traces",
+          "mlp_best_desync0_released": "ANSSI, released: GE = 1 from 378 traces"
+        },
+        "handle": null,
+        "entries": [],
+        "columns": 1,
+        "anchor": null,
+        "title": "",
+        "handle_length": 0.0,
+        "frame": null
+      },
+      "style": {
+        "figure": {
+          "orientation": "landscape",
+          "width": 0.0,
+          "height": 0.0,
+          "margins": null
+        },
+        "font": {
+          "family": "Latin Modern Roman",
+          "base_size": 12,
+          "title_size": 13,
+          "label_size": 13,
+          "tick_size": 11,
+          "legend_size": 11
+        },
+        "line": {
+          "width": 1.3,
+          "marker": "none",
+          "marker_size": 3.0,
+          "styles": {}
+        },
+        "series": {},
+        "colormap": "viridis",
+        "heatmap": {
+          "limits": null,
+          "colorbar": true,
+          "cell_values": ",.0f",
+          "row_groups": false,
+          "group_size": 0.0
+        },
+        "bar_values": null,
+        "grid": {
+          "enabled": true,
+          "alpha": 0.35
+        },
+        "std_band": {
+          "enabled": true,
+          "alpha": 0.15
+        },
+        "axes": {
+          "x_scale": "linear",
+          "y_scale": "log",
+          "x_limits": [
+            0.0,
+            1000.0
+          ],
+          "y_limits": [
+            0.9,
+            256.0
+          ],
+          "x_step": null,
+          "x_zero_plain": false,
+          "y_step": null,
+          "x_grid": null,
+          "x_grid_first": false,
+          "x_margin": 0.0,
+          "y_margin": 0.0
+        },
+        "text_rules": [
+          {
+            "target": "title",
+            "text": "MLPbest on ASCAD (desync 0): TraceFlow vs ANSSI's released model",
+            "bold": false,
+            "italic": false,
+            "color": "black",
+            "font": {
+              "family": "serif",
+              "size": 10
+            }
+          },
+          {
+            "target": "x_label",
+            "text": "Number of attack traces",
+            "bold": false,
+            "italic": false,
+            "color": "black",
+            "font": {
+              "family": "serif",
+              "size": 10
+            }
+          },
+          {
+            "target": "y_label",
+            "text": "Rank of the correct key",
+            "bold": false,
+            "italic": false,
+            "color": "black",
+            "font": {
+              "family": "serif",
+              "size": 10
+            }
+          }
+        ]
+      },
+      "metrics": [
+        "mean_attack_rank_curve"
+      ],
+      "output_name": "traceflow_vs_anssi_test_rank",
+      "combines": {}
+    }
+  },
+  "drawn_at": "2026-11-30T17:54:54+08:00",
+  "code": {
+    "commit": "004deb048196f70800ccb511393f10bf586957c0",
+    "services_modified": false,
+    "services_diff_sha256": "none",
+    "source": "git in this process"
+  },
+  "runs": [
+    {
+      "model_name": "mlpbest_d0_TraceFlow",
+      "model_hash": "f743095e",
+      "env": "dev",
+      "status": "DONE",
+      "folder": "artifacts/dev/generated_models/mlpbest_d0_TraceFlow",
+      "key": "db7e1095b976a3fc",
+      "seal": {
+        "ok": 1
+      },
+      "files": [
+        {
+          "path": "metrics/attack_metrics/arrays/test/mean_attack_rank_curve/ep0001.npy",
+          "seal": "ok",
+          "key": "db7e1095b976a3fc"
+        }
+      ]
+    },
+    {
+      "model_name": "mlp_best_desync0_released",
+      "model_hash": "034fb656",
+      "project": "EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released",
+      "env": "dev",
+      "status": "DONE",
+      "folder": "../EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released",
+      "key": "db7e1095b976a3fc",
+      "seal": {
+        "ok": 1
+      },
+      "files": [
+        {
+          "path": "metrics/attack_metrics/arrays/test/mean_attack_rank_curve/ep0001.npy",
+          "seal": "ok",
+          "key": "db7e1095b976a3fc"
+        }
+      ]
+    }
+  ],
+  "other_files": [
+    {
+      "path": "artifacts/model_name_map.json",
+      "seal": "ok",
+      "key": "db7e1095b976a3fc"
+    },
+    {
+      "path": "artifacts/run_registry.json",
+      "seal": "ok",
+      "key": "db7e1095b976a3fc"
+    },
+    {
+      "path": "artifacts/test_registry.json",
+      "seal": "ok",
+      "key": "db7e1095b976a3fc"
+    },
+    {
+      "path": "../EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/model_name_map.json",
+      "seal": "ok",
+      "key": "db7e1095b976a3fc"
+    },
+    {
+      "path": "../EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/run_registry.json",
+      "seal": "ok",
+      "key": "db7e1095b976a3fc"
+    }
+  ],
+  "outputs": [
+    {
+      "file": "model_overlay/test/traceflow_vs_anssi_test_rank__test__mean_attack_rank_curve.svg",
+      "sha256": "ddfa3117da1bb8926c7ea4882a709207dfbe80ff845b27ed05fc011e10ec2575"
+    }
+  ],
+  "_tfseal": "tfseal1:GccAI2lpxHNkjy9BdSNTRcio9A3GgouOySROnvGTuCs=:ROL0FMv26NuDyQP9oem3cCQ3CfvhKXcVWpG04LMQRZq9fZx/M3Rycj3dXcAIGSqaQWtT7xJc+u4MV/+6nH7YDA=="
+}

@@ -13,8 +13,8 @@ choices   what each run recorded (graph_manager/metric_catalog.py): the menus of
           panel's Done list.
 export    the runs as one graph job, written the way a job is written by hand:
           models:
-            # ASCAD_CNNbase on ascad, 100 epochs, batch 200, learning rate 1e-05 (batch fig10)
-            - fish_shadow        # Adam
+            # ASCAD_CNNbase on ascad, 100 epochs, batch 200, learning rate 1e-05 (batch <BATCH>)
+            - <RUN>              # Adam
           legend.labels the same values, source/metric/processes as chosen, a header comment
           above `- id:` saying what the figure is. The shared settings and what differs come
           from the runs' snapshots (their `sampled` sweep choices, dataset and model id; a
@@ -215,7 +215,7 @@ def differences(snapshots: Mapping[str, Mapping[str, Any]]) -> tuple[list[str], 
     between runs of one type stays an axis (the learning rate of two RMSprop runs beside Adam and
     SGD). A key with one value for each value of an axis follows from that axis and is no axis itself
     (the last layer's out_features from sca.leakage_model: 256 for ID, 9 for HW; the epochs that each
-    model_id of fig14 has)."""
+    model_id of a study has)."""
     picks = {name: _choices_of(s) for name, s in snapshots.items()}
     varying = _differing(picks)
     typed = {k.rsplit(".", 1)[0] for k in varying if k.endswith(".type")}
@@ -255,7 +255,7 @@ def label(values: Mapping[str, Any]) -> str:
 
 
 def shared_line(snapshot: Mapping[str, Any], varying: Sequence[str], batches: Sequence[str]) -> str:
-    """'ASCAD_CNNbase on ascad, 100 epochs, batch 200, learning rate 1e-05 (batch fig10)' without
+    """'ASCAD_CNNbase on ascad, 100 epochs, batch 200, learning rate 1e-05 (batch <BATCH>)' without
     the settings that differ (`varying`: the axes and every other key the runs do not share,
     differing())."""
     trainer = snapshot.get("trainer") or {}
@@ -265,6 +265,9 @@ def shared_line(snapshot: Mapping[str, Any], varying: Sequence[str], batches: Se
         parts.append(str(snapshot.get("model_id")))
     head = " on ".join(parts + ([str((snapshot.get("data") or {}).get("name"))] if "dataset" not in varying else []))
     facts = []
+    if snapshot.get("model_import"):          # a released model: its trainer keys are placeholders, nothing trained
+        tail = f" (batch {', '.join(batches)})" if batches else ""
+        return ", ".join([head, "a released model, imported (not trained)"]) + tail
     for key, text in (("trainer.epochs", f"{trainer.get('epochs')} epochs"),
                       ("trainer.batch_size", f"batch {trainer.get('batch_size')}"),
                       ("trainer.optimizer.learning_rate", f"learning rate {_show(optimizer.get('learning_rate'))}")):
@@ -356,6 +359,19 @@ def _metric_names(job: Mapping[str, Any]) -> set[str]:
     return {_LOGGED_BRACES.sub("", str(m)) for m in (raw if isinstance(raw, list) else [raw]) if m is not None}
 
 
+def _without_empty(value: Any) -> Any:
+    """A mapping without its empty values (None, "", [], {}), nested mappings included; lists kept as they are."""
+    if not isinstance(value, Mapping):
+        return value
+    out = {}
+    for key, item in value.items():
+        item = _without_empty(item)
+        if item in (None, "") or (isinstance(item, (list, dict)) and not item):
+            continue
+        out[key] = item
+    return out
+
+
 def _template(jobs: Sequence[Mapping[str, Any]], source: str, metric: str, relative: bool = False) -> dict[str, Any]:
     """The job a new one is styled like: the latest of the same metric (and source; a relative one
     first among the relative ones), else job 0."""
@@ -369,7 +385,18 @@ def _template(jobs: Sequence[Mapping[str, Any]], source: str, metric: str, relat
         if found:
             return copy.deepcopy(dict(found))
     zero = next((j for j in jobs if _int_id(j) == 0), None)
-    return copy.deepcopy(dict(zero or {"type": "model_overlay", "mode": "auto", "plot_type": "line"}))
+    # Job 0 of a new project is the blueprint's empty template: its empty values (null, "", [], {}) are
+    # dropped, so the graph manager's own defaults apply, and what a job needs to be drawn is filled in
+    # (a filled template keeps its own).
+    job = _without_empty(copy.deepcopy(dict(zero or {})))
+    for key, default in (("type", "model_overlay"), ("mode", "auto"), ("plot_type", "line")):
+        if job.get(key) in (None, ""):
+            job[key] = default
+    export = dict(job.get("export") or {})
+    if not export.get("formats"):
+        export["formats"] = ["svg"]
+        job["export"] = export
+    return job
 
 
 def _matching_job(project: Project, jobs: Sequence[Mapping[str, Any]], source: str, metric: str, process: str,
@@ -632,9 +659,9 @@ def new_job(project: Project, name: str) -> dict[str, Any]:
 
 
 # ── a study: the finished runs of a queue (or of the queues of one figure) as its graph jobs ──────────
-# A study is named by the part of a queue key before its first "_": fig14_cnnbest, fig14_vgg16 and
-# fig14_mlpbest are study fig14, fig26 is study fig26. Where a queue of that very name exists (fig10
-# beside fig10_optimizers), every queue is a study of its own. It exists once every queue of it is DONE (the
+# A study is named by the part of a queue key before its first "_": arch_cnnbest, arch_vgg16 and
+# arch_mlpbest are study arch, depth is study depth. Where a queue of that very name exists (lr
+# beside lr_optimizers), every queue is a study of its own. It exists once every queue of it is DONE (the
 # runs of its latest batch_id all DONE, as many as its sweep times its commands: the panel's
 # state.js queueStates): no job is made for a run that is not born. Its axes are what differs
 # between its runs (differences()); the legend axes are a figure's lines, every value of the other
@@ -657,8 +684,8 @@ def _queue_file(project: Project) -> Path:
 
 
 def study_name(queue: str, queues: Iterable[str] = ()) -> str:
-    """fig14_cnnbest -> fig14; a queue's own key when a queue is named by that stem (fig10_optimizers
-    beside fig10)."""
+    """arch_cnnbest -> arch; a queue's own key when a queue is named by that stem (lr_optimizers
+    beside lr)."""
     stem = str(queue).split("_", 1)[0]
     return str(queue) if stem != str(queue) and stem in set(map(str, queues)) else stem
 
@@ -694,8 +721,8 @@ def _started(r: Mapping[str, Any]) -> Optional[datetime]:
 
 def _taken_since(r: Mapping[str, Any], since: Optional[datetime]) -> bool:
     """A later execution of another queue trained the run again after `since` (this queue's batch start): its
-    start, sweep size and status are now that execution's (fig20's FORCE retraining fig24's haberdashery_flock:
-    total_trials 5). state.js takenSince does the same."""
+    start, sweep size and status are now that execution's (another queue's FORCE retraining
+    a run of this one: total_trials 5). state.js takenSince does the same."""
     started = _started(r)
     if since is None or started is None:
         return False
@@ -706,7 +733,7 @@ def _taken_since(r: Mapping[str, Any], since: Optional[datetime]) -> bool:
 def _trained_since(runs: Sequence[Mapping[str, Any]], batch_id: str) -> list[Mapping[str, Any]]:
     """The runs a queue's execution trained itself: started after its batch began (the UTC start in the
     batch id). A run it skipped as already DONE joined the batch but carries the sweep it was trained in
-    (fig10's ketchup_computer: 5 trials, from fig10_optimizers); [] when the id has no start."""
+    (a run of a 5-optimizer sweep of another queue: 5 trials); [] when the id has no start."""
     since = _batch_start(batch_id)
     if since is None:
         return []

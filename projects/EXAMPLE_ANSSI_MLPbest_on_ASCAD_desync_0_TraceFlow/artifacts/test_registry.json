@@ -1,0 +1,26 @@
+{
+  "f743095e": {
+    "model_name": "mlpbest_d0_TraceFlow",
+    "model_id": "ASCAD_MLPbest",
+    "status": "DONE",
+    "path": "EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow/artifacts/dev/generated_models/mlpbest_d0_TraceFlow",
+    "env": "dev",
+    "batches": [
+      "mlpbest_d0"
+    ],
+    "batch_ids": [
+      "mlpbest_d0-20261130T083448Z"
+    ],
+    "key_recovered": true,
+    "true_key": "224 (0xE0)",
+    "recovered_key": "224 (0xE0)",
+    "recovered_key_rank": 1,
+    "started_at": "2026-11-30T17:54:44+08:00",
+    "finished_at": "2026-11-30T17:54:46+08:00",
+    "key_recovery": "DONE",
+    "key_recovered_through": "MODEL",
+    "key_rank_reported": 1,
+    "attack_byte": 2
+  },
+  "_tfseal": "tfseal1:GccAI2lpxHNkjy9BdSNTRcio9A3GgouOySROnvGTuCs=:58ZwnN8UF6NwPnkdh3ek64diXUbSm/qhvUVfRlUb2FsU1uiSAIlswoyesULkEuWb+oT7lyqCMJDrauTMnNCpAQ=="
+}

@@ -4,8 +4,8 @@
 #
 # Validates top-level:
 #   project:
-#     - name: DLSCA_ASCAD
-#       root: "DLSCA_ASCAD/"
+#     - name: <PROJECT>
+#       root: "<PROJECT>/"
 #       overrides: {...}           # optional
 #       allocation: {...}          # optional
 #       hypotheses: [ {...}, ... ] # required non-empty

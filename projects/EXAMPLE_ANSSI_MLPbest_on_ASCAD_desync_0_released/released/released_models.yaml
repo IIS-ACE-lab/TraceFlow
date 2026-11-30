@@ -1,0 +1,22 @@
+# projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/released/released_models.yaml
+#
+# The model this example imports: ANSSI's MLPbest for ASCAD desync 0, one of the models Benadjila et al.
+# (JCEN 2020) released with the ASCAD database. It is not part of TraceFlow: released/fetch.py downloads it
+# from ANSSI's official data package (the member alone, with HTTP range requests, not the 4.4 GB zip) into
+# released/files/, and refuses it unless its SHA-256 is the one ANSSI publishes
+# (github.com/ANSSI-FR/ASCAD, ATMEGA_AES_v1/ATM_AES_v1_fixed_key/Readme.md).
+#
+# Plain `key: value` lines only: fetch.py reads this file with Python's standard library.
+
+source:
+  publisher: ANSSI (ANSSI-FR/ASCAD), BSD licence
+  readme: https://github.com/ANSSI-FR/ASCAD/blob/master/ATMEGA_AES_v1/ATM_AES_v1_fixed_key/Readme.md
+  archive_url: https://www.data.gouv.fr/api/1/datasets/r/e7ab6f9e-79bf-431f-a5ed-faf0ebe9b08e
+  archive_sha256: a6884faf97133f9397aeb1af247dc71ab7616f3c181190f127ea4c474a0ad72c
+
+models:
+  - name: mlp_best_desync0
+    member: ASCAD_data/ASCAD_trained_models/mlp_best_ascad_desync0_node200_layernb6_epochs200_classes256_batchsize100.h5
+    file: mlp_best_ascad_desync0_node200_layernb6_epochs200_classes256_batchsize100.h5
+    sha256: d97a6e0f742744d0854752fce506b4a0612e0b86d0ec81a1144aada4b6fb35a3
+    data: ascad

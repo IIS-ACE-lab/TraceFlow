@@ -99,18 +99,18 @@ def test_dry_run_deletes_nothing(tmp_path):
 def test_batch_deletion_removes_only_the_runs_of_that_batch(tmp_path):
     root = make_project(tmp_path / "P")
     registry = strip_seal(json.loads((root / "artifacts/run_registry.json").read_text()))
-    registry["h1"]["batches"] = ["fig26"]
-    registry["h2"]["batches"] = ["fig6"]
+    registry["h1"]["batches"] = ["peony"]
+    registry["h2"]["batches"] = ["freesia"]
     (root / "artifacts/run_registry.json").write_text(json.dumps(registry))
 
-    assert main(["--project-root", str(root), "--env", "dev", "--batch", "fig26", "--yes"]) == 0
+    assert main(["--project-root", str(root), "--env", "dev", "--batch", "peony", "--yes"]) == 0
     assert hashes(root) == ["h2", "h3"]
     assert hashes(root, "test_registry.json") == ["h2", "h3"]      # the test row follows its run
     assert not (root / "artifacts/dev/generated_models/alpha").exists()
     assert (root / "artifacts/dev/generated_models/beta").is_dir()
 
     # combined with --dataset, a run must match both
-    plan = DeletionPlan(root, "dev", [], ["ascad"], ["fig6"])
+    plan = DeletionPlan(root, "dev", [], ["ascad"], ["freesia"])
     assert plan.hashes == set()
     with pytest.raises(SystemExit, match="nothing recorded"):
         main(["--project-root", str(root), "--env", "dev", "--batch", "nope"])
@@ -119,14 +119,14 @@ def test_batch_deletion_removes_only_the_runs_of_that_batch(tmp_path):
 def test_json_dry_run_lists_the_selection_and_deletes_nothing(tmp_path, capsys):
     root = make_project(tmp_path / "P")
     registry = strip_seal(json.loads((root / "artifacts/run_registry.json").read_text()))
-    registry["h1"].update(batches=["fig26"], model_id="ASCAD_MLPbest", status="done")
+    registry["h1"].update(batches=["peony"], model_id="ASCAD_MLPbest", status="done")
     (root / "artifacts/run_registry.json").write_text(json.dumps(registry))
 
-    assert main(["--project-root", str(root), "--env", "dev", "--batch", "fig26", "--json"]) == 0
+    assert main(["--project-root", str(root), "--env", "dev", "--batch", "peony", "--json"]) == 0
     out = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     assert out["total_selected"] == 1 and out["env"] == "dev"
     assert out["selected"][0] == {"hash": "h1", "model_name": "alpha", "model_id": "ASCAD_MLPbest",
-                                  "dataset": "ascad", "status": "done", "batches": ["fig26"]}
+                                  "dataset": "ascad", "status": "done", "batches": ["peony"]}
     assert out["runs_per_env"] == {"dev": 2, "staging": 1}
     assert hashes(root) == ["h1", "h2", "h3"]                      # a dry run
     with pytest.raises(SystemExit, match="does not take --yes"):

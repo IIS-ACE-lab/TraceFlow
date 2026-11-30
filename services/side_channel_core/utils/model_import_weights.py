@@ -35,10 +35,12 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import tempfile
 from pathlib import Path
 from typing import Any, Mapping
 
+import h5py
 import numpy as np
 import torch
 
@@ -77,7 +79,20 @@ def load_released_keras(path: Path):
     keras = keras_module()
     with tempfile.TemporaryDirectory(prefix="traceflow_import_") as folder:
         link = Path(folder) / "released.h5"
-        os.symlink(Path(path).resolve(), link)
+        with h5py.File(path, "r") as f:
+            config = f.attrs["model_config"]
+        config = json.loads(config.decode() if isinstance(config, bytes) else config)
+        if isinstance(config.get("config"), list):  # Keras before 2.2.3 keeps a Sequential's layers as a bare list, which
+            shutil.copyfile(path, link)             # Keras 3 cannot read: the same file with the list under "layers"
+            layers, first = config["config"], config["config"][0]["config"]
+            shape = first.pop("batch_input_shape")  # and its input as an InputLayer: Keras 3 reads a Dense's own
+            first.pop("input_dim", None)            # batch_input_shape and input_dim as one more axis
+            config["config"] = {"name": "sequential", "layers": [
+                {"class_name": "InputLayer", "config": {"batch_shape": shape, "name": "input"}}, *layers]}
+            with h5py.File(link, "a") as f:
+                f.attrs["model_config"] = json.dumps(config)
+        else:
+            os.symlink(Path(path).resolve(), link)
         return keras.models.load_model(str(link), compile=False, safe_mode=True)
 
 
@@ -160,7 +175,7 @@ def keras_gate(released, model, loader, *, output_activation: str, data_format: 
         for batch in loader:
             x = (batch[0] if isinstance(batch, (list, tuple)) else batch).to(device)
             ours = torch.softmax(model(x), dim=1).detach().cpu().numpy().astype(np.float64)
-            x_released = x.permute(0, 2, 1) if data_format == "channels_last" else x
+            x_released = x.permute(0, 2, 1) if data_format == "channels_last" else x.squeeze(1) if data_format == "flat" else x
             with _keras_device(device):
                 out = released(x_released, training=False)
             theirs = torch.as_tensor(np.asarray(out.detach().cpu() if hasattr(out, "detach") else out))
@@ -183,6 +198,7 @@ def publish(cfg: Mapping[str, Any], model, *, gate: Mapping[str, Any], tensors: 
     """The imported weights as the run's final (only) checkpoint, its manifest and the import report."""
     from utils.atomic_io import atomic_write_text
     from utils.checkpoint_policy import checkpoint_paths, write_checkpoint_manifest
+    from utils.path_utils import portable_paths
     from utils.epoch_utils import _save_model_atomically
 
     record = _record(cfg)
@@ -201,7 +217,7 @@ def publish(cfg: Mapping[str, Any], model, *, gate: Mapping[str, Any], tensors: 
               "tensors_copied": tensors, "gate": dict(gate)}
     report.pop("weighted", None)
     out = paths.model_out_dir / f"{model_name}{REPORT_SUFFIX}"
-    atomic_write_text(out, json.dumps(report, indent=1) + "\n")
+    atomic_write_text(out, json.dumps(portable_paths(report), indent=1) + "\n")  # paths relative to the repository root
     return out
 
 

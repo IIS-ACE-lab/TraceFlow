@@ -161,6 +161,97 @@ def normalize_paths_for_dump(obj: Any, *, project_root: str | Path | None = None
 
 
 # ---------------------------------------------------------------------
+# Portable paths in run artifacts (relative to the repository root)
+# ---------------------------------------------------------------------
+# What a run writes names its files relative to the repository root, POSIX, so its folder can be moved to and
+# rebuilt on any machine and never shows the machine's folders or user name. The training container's checkout
+# (/app) stands for the repository root as well, so a container run and a host run write the same text.
+
+CONTAINER_ROOT = "/app"
+OUTSIDE_REPOSITORY = "<outside repository>"     # a file elsewhere: only its name follows the marker
+
+# An absolute path inside free text: starts with "/" after a space, quote, bracket, "=" or line start (never inside a
+# word, a URL's "//" or a relative path, nor after an earlier marker's ">"), has at least two parts ("/a/b": a lone
+# "/5000" in "@150 /5000" is a number, not a file) and runs to the next space or delimiter.
+_PATH_CHAR = r"[^\s'\"`<>|,;()\[\]{}]"
+_ABS_IN_TEXT = re.compile(r"(?<![\w.:/~>-])/" + _PATH_CHAR + r"+/" + _PATH_CHAR + r"+")
+
+
+def _repository_roots() -> list[str]:
+    """The prefixes that stand for the repository root: the detected root and the container's."""
+    roots = []
+    for root in (str(_get_workspace_root()), CONTAINER_ROOT):
+        root = root.replace("\\", "/").rstrip("/")
+        if root and root not in roots:
+            roots.append(root)
+    return roots
+
+
+def portable_path(path: str | os.PathLike) -> str:
+    """
+    One path as a run artifact records it: relative to the repository root, POSIX separators. A path under the
+    repository (or under the container's /app checkout) loses that prefix; the root itself is '.'; a relative
+    path is kept as it is; a path outside the repository becomes '<outside repository>/<its name>', never an
+    absolute path. resolve_portable() reads it back.
+    """
+    s = os.fspath(path).replace("\\", "/")
+    if not s.startswith("/"):
+        return s
+    for root in _repository_roots():
+        if s == root:
+            return "."
+        if s.startswith(root + "/"):
+            return s[len(root) + 1:]
+    return f"{OUTSIDE_REPOSITORY}/{Path(s).name}"
+
+
+def resolve_portable(path: str | os.PathLike) -> Path:
+    """
+    The file a recorded path names on this machine. A relative path is joined to the repository root; an absolute
+    one (an older run's) is taken as it is, except a container path (/app/...) that does not exist here, which is
+    the same file under this repository root. A '<outside repository>/...' entry is returned unchanged: it names
+    no file here.
+    """
+    s = os.fspath(path).replace("\\", "/")
+    if s.startswith(OUTSIDE_REPOSITORY):
+        return Path(s)
+    if s.startswith("/"):
+        root = _get_workspace_root()
+        if s.startswith(CONTAINER_ROOT + "/") and str(root) != CONTAINER_ROOT and not Path(s).exists():
+            return root / s[len(CONTAINER_ROOT) + 1:]
+        return Path(s)
+    return _get_workspace_root() / s
+
+
+def portable_text(text: str) -> str:
+    """Free text (a log record, a message) with each absolute path in it made portable (portable_path)."""
+    for root in _repository_roots():
+        text = re.sub(
+            r"(?<![\w.:/~>-])" + re.escape(root) + r"(/|(?!" + _PATH_CHAR + r"))",
+            lambda m: "" if m.group(1) == "/" else ".",
+            text,
+        )
+    return _ABS_IN_TEXT.sub(lambda m: portable_path(m.group(0)), text)
+
+
+def portable_paths(obj: Any) -> Any:
+    """A record (dict, list, tuple, nested) with every path in it portable: Path values by portable_path, strings
+    by portable_text (a string that is a path, or a message naming one). Keys and other values are unchanged."""
+    if isinstance(obj, dict):
+        return {k: portable_paths(v) for k, v in obj.items()}
+    if isinstance(obj, list):            # a list subclass (e.g. a YAML flow-style pair) keeps its type
+        items = [portable_paths(v) for v in obj]
+        return items if type(obj) is list else type(obj)(items)
+    if type(obj) is tuple:
+        return tuple(portable_paths(v) for v in obj)
+    if isinstance(obj, os.PathLike):
+        return portable_path(obj)
+    if isinstance(obj, str) and "/" in obj:
+        return portable_text(obj)
+    return obj
+
+
+# ---------------------------------------------------------------------
 # Routing rules
 # ---------------------------------------------------------------------
 

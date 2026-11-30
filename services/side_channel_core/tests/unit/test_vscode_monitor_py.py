@@ -55,16 +55,25 @@ def test_named_key_file_keeps_one_example_key():
     queue = """\
 # queue header
 
-# Fig. 2 settings
-fig2:
+# Queue A settings
+bluet:
   - make orchestrate MODEL_ID=A
-# Fig. 3 settings
-fig3:
+# Queue B settings
+clover:
   - make orchestrate MODEL_ID=B
 """
     out = empty_text(queue, named_keys=True)
     assert yaml.safe_load(out) == {"example": []}
-    assert "# queue header" in out and "Fig. 2" not in out and "Fig. 3" not in out
+    assert "# queue header" in out and "Queue A" not in out and "Queue B" not in out
+
+
+def test_empty_text_empties_a_block_list_written_in_its_keys_column():
+    """`betas:` then `- 0.9` in the key's column (as yaml.safe_dump writes it) gave a file that was not YAML."""
+    text = ("opt:\n  Adam:\n    betas:\n    - 0.9\n    - 0.999\n    eps: 1.0e-08\n"
+            "indented:\n  - 1   # kept comment\n  # a comment between items\n  - 2\nflow: [1, 2]\n")
+    out = empty_text(text)
+    assert yaml.safe_load(out) == {"opt": {"Adam": {"betas": [], "eps": None}}, "indented": [], "flow": []}
+    assert "indented:\n  []" in out and "flow: []" in out          # the other list styles as before
 
 
 DEFAULTS = {         # params.yaml settings a new project starts with (owner 2026-10-22, later)
@@ -109,7 +118,7 @@ def test_blueprint_files_start_a_project_with_every_key_empty_but_the_paths_and_
         data = yaml.safe_load((root / BLUEPRINT / name).read_text())
         filled = {p: v for p, v in leaves(data if data is not None else {}) if v not in (None, [], {})}
         if name == "params.yaml":
-            # the paths, metrics_cfg's numeric constants (owner 2026-10-22: no study's choice; DLSCA_ASCAD's) and
+            # the paths, metrics_cfg's numeric constants (owner 2026-10-22: no study's choice) and
             # the defaults every new project starts with (owner 2026-10-22, later)
             assert set(filled) == ({f"paths.{k}" for k in data["paths"]} | {f"metrics_cfg.{k}" for k in data["metrics_cfg"]}
                                    | {p for p in filled if p.split(".")[0] in DEFAULTS}), name
@@ -172,14 +181,13 @@ def test_metric_options_are_the_values_sca_metrics_reads():
     assert params_forms()["metric_options"]["top_k_accuracy"] == {"option": "k", "default": 5}
 
 
-def test_master_control_check_and_template():
+def test_master_control_check_and_template(tmp_path, monkeypatch):
     """check-master loads every project of master.yaml and resolves the timezone; project-template is
     blueprint/master_project.yaml under the name given, the same keys as a declared project's entry."""
-    from pathlib import Path
-
+    from services.side_channel_core.tests.fixtures import project as fixture_project
     from services.visualization.vscode_monitor.layout import MASTER, check_master, project_template
     from utils import config_schema
-    root = Path(__file__).resolve().parents[4]
+    root = fixture_project.install(monkeypatch, tmp_path)          # a master.yaml of the fixture projects
     master = yaml.safe_load((root / MASTER).read_text(encoding="utf-8"))
     out = check_master(root)
     assert out["errors"] == [] and set(out["projects"]) == {p["name"] for p in master["project"]}
@@ -200,7 +208,7 @@ def test_single_runs_are_make_orchestrate_lines_of_their_project():
         "make orchestrate ENV=dev PROJECT=Q DATASET=ascad MODEL_ID=A",
         "make orchestrate ENV=dev PROJECT=P DATASET=ascad MODEL_ID=A BATCH=x",
         "make orchestrate ENV=dev PROJECT=P DATASET=ascad",
-        "make experiment QUEUE=fig2",
+        "make experiment QUEUE=bluet",
         None,
     ]}, "P")
     assert [r["error"] == "" for r in runs] == [True, True, True, False, False, False, False]
@@ -277,13 +285,16 @@ _SMALL_CNN = [{"Conv1d": {"in_channels": 1, "out_channels": 4, "kernel_size": 3,
 
 
 @pytest.mark.parametrize("model_id", ["ASCAD_CNNbase", "ASCAD_CNNbest", "ASCAD_MLPbest", "ASCAD_VGG16"])
-def test_an_unsaved_layer_list_checks_like_the_saved_model(model_id):
+def test_an_unsaved_layer_list_checks_like_the_saved_model(model_id, tmp_path, monkeypatch):
+    from services.side_channel_core.tests.fixtures import project as fixture_project
     from services.side_channel_core.utils.config_loader import get_project_config
     from services.visualization.vscode_monitor import model_check
 
-    model = next(m for m in get_project_config("DLSCA_ASCAD", validate_data=False)["model"] if m["model_id"] == model_id)
-    saved = model_check.check("DLSCA_ASCAD", model_id)
-    unsaved = model_check.check_layers("DLSCA_ASCAD", model["architecture_args"]["layers"], model["architecture"])
+    fixture_project.install(monkeypatch, tmp_path)
+
+    model = next(m for m in get_project_config("ASCAD_FIXTURE", validate_data=False)["model"] if m["model_id"] == model_id)
+    saved = model_check.check("ASCAD_FIXTURE", model_id)
+    unsaved = model_check.check_layers("ASCAD_FIXTURE", model["architecture_args"]["layers"], model["architecture"])
     assert saved["error"] is None and saved.pop("fits") == ["ascad"] and {**saved, "model_id": None} == unsaved   # fits: the saved model's entry (one per trace length)
 
 
@@ -336,13 +347,12 @@ def test_the_packed_extension_holds_every_webview_file():
     assert webview <= set(FILES)
 
 
-def test_describe_gives_the_planner_the_framework_the_input_and_the_files_models():
+def test_describe_gives_the_planner_the_framework_the_input_and_the_files_models(tmp_path, monkeypatch):
+    from services.side_channel_core.tests.fixtures import project as fixture_project
     from services.visualization.vscode_monitor import model_check
 
-    from pathlib import Path
-
-    params = Path(__file__).resolve().parents[4] / "projects" / "DLSCA_ASCAD" / "config" / "params.yaml"
-    out = model_check.describe("DLSCA_ASCAD", str(params))
+    params = fixture_project.project_root(fixture_project.install(monkeypatch, tmp_path)) / "config" / "params.yaml"
+    out = model_check.describe("ASCAD_FIXTURE", str(params))
     assert out["framework"] in ("pytorch", "keras") and out["input"] == [1, 700] and out["dataset"]
     ids = [m["model_id"] for m in out["models"]]
     assert "ASCAD_CNNbase" in ids and ids == [m["model_id"] for m in yaml.safe_load(params.read_text())["model"]]
@@ -525,19 +535,24 @@ def test_describe_opens_visualise_on_the_entry_the_model_fits(monkeypatch, tmp_p
     assert model_check.describe("P", str(params))["dataset"] == "short", "Plan a Model: the first entry"
 
 
-def test_trials_stand_in_a_byte_when_the_file_leaves_the_attack_byte_empty(monkeypatch):
+def test_trials_stand_in_a_byte_when_the_file_leaves_the_attack_byte_empty(tmp_path, monkeypatch):
     """layout trials (the panel's and the status page's batch ETA): sca.attack_byte empty follows the data entry
     at the run's start; the sweep would refuse the file's empty list, so the listing stands in one byte (the
     trials need only epochs and passes). Refused, the panel had no trial counts and no batch ETA (2026-10-23)."""
+    from services.side_channel_core.tests.fixtures import project as fixture_project
     from utils import config_loader as loader
     from services.visualization.vscode_monitor import layout
 
     import copy
-    cfg = copy.deepcopy(loader.get_project_config("ZvW", validate_data=False))       # a real file: its sca block complete
+    fixture_project.install(monkeypatch, tmp_path)
+    cfg = copy.deepcopy(loader.get_project_config("ASCAD_FIXTURE", validate_data=False))   # a real file: its sca block complete
     cfg["sca"]["attack_byte"] = []
     cfg["seed"] = [42, 53, 64]
+    cfg["sca"]["leakage_model"] = ["ID"]                                 # one combination per seed
+    cfg["trainer"]["epochs"] = cfg["trainer"]["epochs"][:1]
+    cfg["cross_validation"]["enabled"] = False                           # one pass per trial
     monkeypatch.setattr(loader, "get_project_config", lambda *a, **k: cfg)
-    got = layout.trials("ZvW")["trials"]
+    got = layout.trials("ASCAD_FIXTURE")["trials"]
     epochs = cfg["trainer"]["epochs"][0]                                  # the file's own: it changes per queue
     assert [t["position"] for t in got] == [1, 2, 3] and all(t["epochs"] == epochs and t["passes"] == 1 for t in got)
     assert cfg["sca"]["attack_byte"] == []                                # the file's own list untouched

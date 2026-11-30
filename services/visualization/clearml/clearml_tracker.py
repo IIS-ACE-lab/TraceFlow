@@ -44,7 +44,7 @@ Typical usage
     tracker.upload_file("metrics_csv", csv_path)
     tracker.upload_object("epoch_metrics", metrics_dict)
     tracker.close()
-Authors: Shraddha Mishra
+Author: Shraddha Mishra
 """
 # services/visualization/clearml/clearml.py
 

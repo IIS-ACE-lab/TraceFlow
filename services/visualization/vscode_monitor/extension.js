@@ -31,8 +31,8 @@
  * showing the experiments params.yaml plans. Short ones (Draw, Find models,
  * Judge) run in the project's terminal and open their result beside the
  * panel once it is written; Test's test_registry.json opens likewise. Every
- * button's line first gives projects/ back to the user (sudo chown -R): the
- * container writes there as root.
+ * button's line first names a file under projects/ the user does not own
+ * (TraceFlow needs no sudo: the container writes there as the user).
  *
  * Author: Shraddha Mishra
  */
@@ -51,8 +51,10 @@ const M = require('./webview/menus');
 const PC = require('./webview/planner_core');      // Plan a Model: the model_id rule the page and the write share           // masterTier: Master Control's read-only and hash keys
 
 const GPU_MS = 5000;
+const TERMINAL_CLOSE_MS = 500;                            // a disposed terminal leaves vscode.window.terminals
+const ATTACH_SETTLE_MS = 1500;                            // a new terminal's shell reaches tmux attach
+const containerLogName = p => `TraceFlow · ${p.name} · container log`;
 const BUILD_LOG = 'logs/build_image.log';       // make build-image's output (Makefile BUILD_LOG)
-const NERDCTL = ['-n', 'nerdctl', '--namespace', 'default'];   // sudo -n: fails instead of asking
 const FIGURE_MS = 10000;
 const PLANNER_VIEW = 'traceflow.planner';     // the planner tab's viewType (package.json onWebviewPanel; its serializer)
 const CHOICES_KEY = 'traceflow.metricChoices';   // workspaceState: each Done run's metric menu, with the fingerprint of its files
@@ -494,7 +496,7 @@ class Panel {
       if (no) return this.sendTree(file, no);
     }
     try { fs.accessSync(file, fs.constants.W_OK); } catch (e) {
-      await bash(C.ownLine(true), this.root).catch(() => {});      // no terminal here: sudo -n, never a prompt
+      await bash(C.ownLine(), this.root).catch(() => {});          // no terminal here: it only names, never asks
     }
     const ordered = orderEdits(edits);
     let sha = String(m.sha || '');
@@ -1071,7 +1073,7 @@ class Panel {
       if (no) return this.sendTree(file, no);
     }
     try { fs.accessSync(file, fs.constants.W_OK); } catch (e) {
-      await bash(C.ownLine(true), this.root).catch(() => {});      // no terminal here: sudo -n, never a prompt
+      await bash(C.ownLine(), this.root).catch(() => {});          // no terminal here: it only names, never asks
     }
     const where = `${path.basename(file)} › ${(m.path || []).join(' › ')}`;
     let value = m.value == null ? undefined : String(m.value);
@@ -1842,21 +1844,21 @@ class Panel {
   }
 
   /**
-   * The stack's containers (`sudo -n nerdctl ps -a`, read only while the view shows) and whether an image
-   * build runs now. No password is asked: without passwordless sudo the row says so.
+   * The user's training containers (`podman ps -a`, rootless: no sudo; read only while the view shows)
+   * and whether an image build runs now.
    */
   pollDocker() {
     if (!this.view || !this.view.visible) return;
-    execFile('sudo', [...NERDCTL, 'ps', '-a', '--format', '{{.Names}}\t{{.Status}}\t{{.Image}}'], { timeout: 8000 }, (err, stdout, stderr) => {
+    execFile('podman', ['ps', '-a', '--format', '{{.Names}}\t{{.Status}}\t{{.Image}}'], { timeout: 8000 }, (err, stdout, stderr) => {
       this.docker.containers = err ? [] : S.containerHealth(stdout);
-      this.docker.error = err ? `nerdctl ps: ${String(stderr || err.message).trim().split('\n')[0]}` : '';
+      this.docker.error = err ? `podman ps: ${String(stderr || err.message).trim().split('\n')[0]}` : '';
     });
     this.builds().then(b => { this.docker.building = b.length > 0; });
   }
 
-  /** The running image builds: nerdctl processes (by name, not a command line merely mentioning it) with the word build. */
+  /** The user's running image builds: podman processes (by name, not a command line merely mentioning it) with the word build. */
   async builds() {
-    return (await output('pgrep', ['-a', 'nerdctl'])).split('\n').filter(l => l.split(/\s+/).includes('build'));
+    return (await output('pgrep', ['-a', '-u', String(process.getuid()), 'podman'])).split('\n').filter(l => l.split(/\s+/).includes('build'));
   }
 
   dockerState() {
@@ -1868,8 +1870,8 @@ class Panel {
 
   /**
    * Figures → Delete: remove a drawn graph job's output folder (graphs/jobs/job_<id>_…/) after one
-   * confirmation, so the job reads "not drawn" and Draw makes it afresh. A folder the container wrote
-   * as root is removed with sudo in a terminal.
+   * confirmation, so the job reads "not drawn" and Draw makes it afresh. A folder the user does not own
+   * (written by a container that once ran as root) is not removed: the panel names it for the administrator.
    */
   async deleteFigure(project, dir) {
     const p = this.project(project);
@@ -1886,7 +1888,8 @@ class Panel {
       fs.rmSync(dir, { recursive: true, force: true });
     } catch (e) {
       if (!/EACCES|EPERM/.test(String(e.code || e.message))) throw e;
-      this.terminal('TraceFlow · delete figure', `sudo rm -rf -- ${C.quote(dir)} && echo 'deleted ${path.basename(dir)}'`, true);
+      say.warn(`TraceFlow: ${path.basename(dir)} holds files ${os.userInfo().username} does not own (a container that once ran as root ` +
+        `wrote them): not deleted. The machine's administrator can give them back:\n\nchown -R ${process.getuid()}:${process.getgid()} ${dir}`);
     }
     this.pollFigures();
     return undefined;
@@ -1914,7 +1917,9 @@ ${names.slice(0, 12).join('\n')}${names.length > 12 ? '\n…' : ''}
       }
     }
     if (denied.length) {
-      this.terminal('TraceFlow · delete figures', `sudo rm -rf -- ${denied.map(C.quote).join(' ')} && echo 'deleted ${denied.length} figure folder(s)'`, true);
+      say.warn(`TraceFlow: ${denied.length} figure folder(s) hold files ${os.userInfo().username} does not own (a container that once ` +
+        `ran as root wrote them): not deleted. The machine's administrator can give them back:\n\n` +
+        denied.map(d => `chown -R ${process.getuid()}:${process.getgid()} ${d}`).join('\n'));
     }
     this.pollFigures();
     return undefined;
@@ -1973,15 +1978,15 @@ ${names.slice(0, 12).join('\n')}${names.length > 12 ? '\n…' : ''}
   }
 
   /**
-   * Kill build: stop the running `nerdctl … build` (and so the make that called it) in a terminal, where
-   * sudo may ask, after one confirmation.
+   * Kill build: stop the user's running `podman … build` (and so the make that called it) in a terminal,
+   * after one confirmation.
    */
   async dockerKillBuild() {
     const builds = await this.builds();
     this.docker.building = builds.length > 0;
     if (!builds.length) return say.info('TraceFlow: no image build runs.');
     const ok = await say.warn(
-      'Kill the image build? The nerdctl build gets SIGINT (SIGTERM after 5 s); make build-image fails, and ' +
+      'Kill the image build? The podman build gets SIGINT (then TERM, then KILL); make build-image fails, and ' +
       `so does the make that started it (orchestrate, experiment). The layers built so far stay in the build cache.\n\n${builds.join('\n')}`,
       { modal: true }, 'Kill build');
     if (ok !== 'Kill build') return undefined;
@@ -1992,8 +1997,8 @@ ${names.slice(0, 12).join('\n')}${names.length > 12 ? '\n…' : ''}
   }
 
   /**
-   * Docker tear down: make docker-teardown ENV=… in a terminal (sudo may ask there), after one
-   * confirmation. Refused while an experiment runs here or an image builds.
+   * Docker tear down: make docker-teardown ENV=… in a terminal, after one confirmation (rootless podman:
+   * only the user's containers, images and cache). Refused while an experiment runs here or an image builds.
    */
   async dockerTeardown() {
     await this.pollProcesses();
@@ -2001,31 +2006,31 @@ ${names.slice(0, 12).join('\n')}${names.length > 12 ? '\n…' : ''}
     const envs = [...new Set([...followed, 'dev', 'staging', 'prod'])];
     if (this.busy.length || this.docker.building) {
       // Something would block the tear down: say what, and offer to kill it first (make docker-teardown FORCE=1:
-      // the experiment's make and python, the image build and BuildKit's steps, the containers by force).
+      // the experiment's make and python, the image build and its build containers, the containers by force).
       const what = this.busy.length ? `an experiment is running on this machine:\n${this.busy.join('\n')}` : 'an image is building.';
       const force = await say.warn(`TraceFlow: not torn down: ${what}\n\nLet it finish, or force the tear down: the ` +
         'experiment and the build are killed first (the run is recorded FAILED when it beats again), then the stack is torn down.',
         { modal: true }, 'Force tear down');
       if (force !== 'Force tear down') return undefined;
-      const env = await choose('ENV for make docker-teardown FORCE=1?', 'The ENV picks the compose files the stack was started with.', envs);
+      const env = await choose('ENV for make docker-teardown FORCE=1?', 'The ENV the stack was started with (its image).', envs);
       if (!env) return undefined;
       this.terminal('TraceFlow · docker teardown', `cd ${C.quote(this.root)} && ${C.makeLine('docker-teardown', { ENV: env, FORCE: '1' })}`, true);
       this.docker.building = false;
       return undefined;
     }
     const env = await choose('ENV for make docker-teardown?',
-      'The ENV picks the compose files the stack was started with' +
+      'The ENV the stack was started with (its image)' +
       (followed.length ? ` (the panel follows ENV=${followed.join(', ')}).` : '.') +
       ' The next question lists what the tear down removes.', envs);
     if (!env) return undefined;
     const ok = await say.warn(
       `Tear down Docker (ENV=${env})? It frees the GPU, memory and disk the stack holds:\n\n` +
-      '1. make docker-clean: compose down -v and the orchestrator lock file\n' +
+      '1. make docker-clean: stop and remove the training container, the orchestrator lock file\n' +
       '2. remove every sidechannel* container and sidechannel:* image\n' +
-      '3. builder prune -af, image prune -f, volume prune -f\n' +
+      '3. image prune -f, volume prune -f, leftover build containers\n' +
       '4. empty deployment/docker/tmp/ and remove the build log\n\n' +
-      'The prunes act on the whole containerd namespace "default": other projects\' build cache, dangling ' +
-      'images and unused volumes go too. The next make orchestrate rebuilds the image.',
+      'Rootless podman: only your own images, volumes and build cache, nobody else\'s; your other ' +
+      'dangling images and unused volumes go too. The next make orchestrate rebuilds the image.',
       { modal: true }, 'Tear down');
     if (ok !== 'Tear down') return undefined;
     this.terminal('TraceFlow · docker teardown', `cd ${C.quote(this.root)} && ${C.makeLine('docker-teardown', { ENV: env })}`, true);
@@ -2052,7 +2057,7 @@ ${names.slice(0, 12).join('\n')}${names.length > 12 ? '\n…' : ''}
     this.busy = [...new Set(procs.map(p => p.cmd))];          // a trainer's DataLoader workers repeat its line
     this.polledBusy = true;
     // The tmux session holding each running make: walk its parents up to a pane's shell. Whoever
-    // started it (the panel's tf-<project>, or a session typed by hand such as fig26). The container's
+    // started it (the panel's tf-<project>, or a session typed by hand such as <QUEUE>). The container's
     // trainer has no tmux ancestor (its parent is containerd), so it never matches.
     const panes = {};
     for (const line of (await output('tmux', ['list-panes', '-a', '-F', '#{session_name}\t#{pane_pid}'])).split('\n').filter(Boolean)) {
@@ -2084,7 +2089,7 @@ ${names.slice(0, 12).join('\n')}${names.length > 12 ? '\n…' : ''}
   /**
    * The tmux session holding this run: the one whose make line names its batch (QUEUE=<b> or BATCH=<b>),
    * else this project's make (PROJECT=<name>), else any make, else a session following the container's
-   * log (nerdctl logs: the queue's own session after its make stream ended).
+   * log (podman logs: the queue's own session after its make stream ended).
    */
   runSessionFor(p, batches = (this.runBatches || {})[p.name] || []) {
     const all = this.runSessions || [];
@@ -2169,7 +2174,7 @@ ${names.slice(0, 12).join('\n')}${names.length > 12 ? '\n…' : ''}
   }
 
   runDir(project, run) {
-    // registry `path` is relative to projects/ (e.g. DLSCA_ASCAD/artifacts/dev/generated_models/<name>)
+    // registry `path` is relative to projects/ (e.g. <PROJECT>/artifacts/dev/generated_models/<name>)
     return run.path ? path.join(path.dirname(project.path), run.path)
       : path.join(project.artifacts, run.env || 'dev', 'generated_models', run.name);
   }
@@ -2494,6 +2499,7 @@ ${names.slice(0, 12).join('\n')}${names.length > 12 ? '\n…' : ''}
       name: p.name, env: follow.env, envSource: follow.source, path: p.path, configDir: p.config_dir, graphJobsDir: p.graph_jobs_dir, session,
       runSession: held ? held.session : null,
       runAttached: held ? held.attached : 0,
+      runViewing: (vscode.window.terminals || []).some(t => t.name === containerLogName(p)),   // no session: its log is open
       modelIds: p.model_ids, datasets: p.datasets,
       singleRuns: p.single_runs || [], singleRunsFile: p.single_runs_file || '',
       graphJobs: (p.graph_jobs || []).map(j => ({ id: j.id, metric: j.metric, source: j.source, processes: j.processes, models: j.models, runs: j.runs,
@@ -2708,8 +2714,8 @@ ${names.slice(0, 12).join('\n')}${names.length > 12 ? '\n…' : ''}
   async envFor(follow, what) {
     if (follow.env) return follow.env;
     const env = await choose(`ENV for ${what}?`,
-      'Nothing has run here yet, so there is no ENV to follow. Choose the one this command runs in: its compose ' +
-      'files, and the artifacts/<ENV>/ folder its runs write to.', ['dev', 'staging', 'prod']);
+      'Nothing has run here yet, so there is no ENV to follow. Choose the one this command runs in: its image ' +
+      '(the Dockerfile stage), and the artifacts/<ENV>/ folder its runs write to.', ['dev', 'staging', 'prod']);
     return env || '';
   }
 
@@ -2725,7 +2731,7 @@ ${names.slice(0, 12).join('\n')}${names.length > 12 ? '\n…' : ''}
         const envs = [follow.env, ...['dev', 'staging', 'prod'].filter(e => e !== follow.env)].filter(Boolean);
         const env = await choose('ENV for make orchestrate?',
           (follow.env ? `The panel follows ENV=${follow.env}, from ${follow.source}.` : 'Nothing has run here yet: there is no ENV to follow.') +
-          ' The ENV picks the compose files and the artifacts/<ENV>/ folder the runs write to.', envs);
+          ' The ENV picks the image (the Dockerfile stage) and the artifacts/<ENV>/ folder the runs write to.', envs);
         if (!env) return;
         vars.ENV = env;
         const model = await this.pick(p.model_ids, 'MODEL_ID (params.yaml model:)');
@@ -2797,27 +2803,36 @@ ${names.slice(0, 12).join('\n')}${names.length > 12 ? '\n…' : ''}
       case 'attach-run': {
         await this.pollProcesses();
         const s = this.runSessionFor(p);
-        if (s) return this.terminal(`TraceFlow · ${s.session}`, C.tmuxAttach(s.session), true);
+        if (s) {
+          this.terminal(`TraceFlow · ${s.session}`, C.tmuxAttach(s.session), true);
+          setTimeout(() => this.pollProcesses().then(() => this.tick()), ATTACH_SETTLE_MS);   // the button turns to Detach
+          return undefined;
+        }
         // No session holds the run (its make chain ended, e.g. interrupted): the container may still be
         // training, so Attach shows its live output instead (a stopped container ends the viewer at once).
         say.info(`TraceFlow: no tmux session holds ${p.name}'s experiment; ` +
           'showing the training container\'s live log instead.');
-        return this.terminal(`TraceFlow · ${p.name} · container log`, C.containerLogLine(), true);
+        return this.terminal(containerLogName(p), C.containerLogLine(), true);
       }
       case 'container-log':
         // The training container's live output, whoever started it and whether or not a session holds it.
-        return this.terminal(`TraceFlow · ${p.name} · container log`, C.containerLogLine(), true);
+        return this.terminal(containerLogName(p), C.containerLogLine(), true);
       case 'detach-run': {
         await this.pollProcesses();
         const s = this.runSessionFor(p);
         if (!s) {
-          const viewer = vscode.window.terminals.find(t => t.name === `TraceFlow · ${p.name} · container log`);
-          if (viewer) { viewer.dispose(); return say.info('TraceFlow: closed the container log; the training goes on.'); }
-          return say.info(`TraceFlow: no tmux session is running ${p.name}'s experiment.`);
+          // the log viewer only: Ctrl-C stops its podman logs, exit ends the shell, dispose takes the terminal
+          const left = await this.closeTerminals(containerLogName(p), ['\x03', 'exit']);
+          if (left === null) return say.info(`TraceFlow: no tmux session is running ${p.name}'s experiment.`);
+          if (left) say.warn(`TraceFlow: the container log terminal did not close (${left} left); the training goes on.`);
+          else say.info('TraceFlow: closed the container log; the training goes on.');
+          return this.tick();
         }
-        if (!s.attached) return say.info(`TraceFlow: ${s.session} is already detached.`);
-        await bash(`tmux detach-client -s ${C.word(s.session)}`, this.root);
-        say.info(`TraceFlow: detached ${s.session}; the run keeps going. Attach brings it back.`);
+        // No keys here: a Ctrl-C typed into a terminal still attached would reach the session's make.
+        if (s.attached) await bash(`tmux detach-client -s ${C.word(s.session)}`, this.root);
+        const left = await this.closeTerminals(`TraceFlow · ${s.session}`);
+        if (left) say.warn(`TraceFlow: detached ${s.session}, but its terminal did not close; the run keeps going.`);
+        else say.info(`TraceFlow: detached ${s.session}; the run keeps going. Attach brings it back.`);
         await this.pollProcesses();
         return this.tick();
       }
@@ -2927,7 +2942,7 @@ ${names.slice(0, 12).join('\n')}${names.length > 12 ? '\n…' : ''}
   /**
    * Terminate: stop the experiment itself, not only its viewer. First the tmux session holding its make
    * chain (else `make experiment` would start the queue's next command), then `make stack-down ENV=…`,
-   * which stops the training container. In a terminal: stack-down runs nerdctl through sudo.
+   * which stops the training container (rootless podman: no sudo).
    */
   async terminate(p, env) {
     await this.pollProcesses();
@@ -3268,6 +3283,19 @@ ${names.slice(0, 12).join('\n')}${names.length > 12 ? '\n…' : ''}
     if (!term) term = vscode.window.createTerminal({ name, cwd: this.root, hideFromUser: true, isTransient: true });
     term.show();
     term.sendText(line);
+  }
+
+  /** Close every terminal of this name (keys typed first); the number still open afterwards, null if there was none. */
+  async closeTerminals(name, keys = []) {
+    const named = () => (vscode.window.terminals || []).filter(t => t.name === name);
+    const found = named();
+    if (!found.length) return null;
+    for (const term of found) {
+      for (const key of keys) term.sendText(key, key.length > 1);
+      term.dispose();
+    }
+    await new Promise(done => setTimeout(done, TERMINAL_CLOSE_MS));
+    return named().length;
   }
 
   /** A file beside the panel's editor; a folder is revealed in the explorer instead. */

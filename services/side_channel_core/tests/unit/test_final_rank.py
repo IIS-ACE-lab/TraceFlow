@@ -168,3 +168,33 @@ def test_non_finite_score_is_rejected_with_a_hint():
     scores[3] = np.nan
     with pytest.raises(ValueError, match="rank_log_eps"):
         true_key_ranks(scores, TRUE_KEY, tie_break_rng(0), 1)
+
+
+def test_a_tied_endpoint_ranks_as_perform_attacks_ranks_it():
+    """The single-run curve's last point takes the endpoint stream's first draw, as perform_attacks does;
+    only a tied endpoint can differ, and an untied curve is unchanged (2026-11-23)."""
+    import torch
+    from sca.rank_curve import full_ranks_curve, tie_break_rng, true_key_ranks
+
+    n = 200
+    rng = np.random.default_rng(1)
+    meta = [{"plaintext": rng.integers(0, 256, 16, dtype=np.uint8), "key": np.zeros(16, np.uint8)} for _ in range(n)]
+    uniform = torch.full((n, 256), -np.log(256.0), dtype=torch.float64)          # every key tied
+    changed = 0
+    for seed in range(5):
+        stream = lambda: np.random.SeedSequence([seed, 1, 0x544945, 1])          # endpoint_tie_seed's layout
+        old = full_ranks_curve(uniform, meta, 2, step=1, leakage_model="ID", preds_are_log_probs=True,
+                               tie_break_seed=stream())
+        new = full_ranks_curve(uniform, meta, 2, step=1, leakage_model="ID", preds_are_log_probs=True,
+                               tie_break_seed=stream(), endpoint_tie_break_seed=stream())
+        end, ties = true_key_ranks(np.zeros((1, 256)), 0, tie_break_rng(stream()), n)   # perform_attacks' draw
+        assert int(new[-1, 1]) == int(end[0]) and int(ties[0]) == 256
+        assert np.array_equal(old[:-1], new[:-1])                                # only the endpoint moves
+        changed += int(old[-1, 1] != new[-1, 1])
+    assert changed > 0                                                           # the old draw disagreed
+
+    logits = torch.log_softmax(torch.from_numpy(rng.normal(size=(n, 256))), dim=1).to(torch.float64)
+    plain = full_ranks_curve(logits, meta, 2, step=10, leakage_model="ID", preds_are_log_probs=True, tie_break_seed=7)
+    with_end = full_ranks_curve(logits, meta, 2, step=10, leakage_model="ID", preds_are_log_probs=True,
+                                tie_break_seed=7, endpoint_tie_break_seed=7)
+    assert np.array_equal(plain, with_end)                                       # untied: unchanged

@@ -78,6 +78,7 @@ from src.sca.ascad_data_loader import (
 from src.sca.dataset_types import profiling_split_reproducible, resolved_variant
 from src.sca.leakage_models import get_num_classes, normalize_leakage_model
 from utils.dataloader_utils import _get_dataloader_cfg
+from utils import split_record
 from utils.seal import TamperedArtifactError, check as check_seal, seal_h5_file
 from utils.h5_utils import inspect_and_log_h5
 from utils.logger import get_logger
@@ -895,10 +896,13 @@ def _validate_parent_contract_against_runtime(
         raise SCASplitContractError("Parent contract variant is stale")
     if str(active.get("dataset_alias", "")) != _dataset_alias(data_cfg):
         raise SCASplitContractError("Parent contract dataset alias is stale")
-    expected_profiling = profiling_indices(data_cfg)     # profiling_range, or the rows its profiling_split trains on
-    # An unseeded profiling_split (random_state null) draws new rows on every call: the parent's own record of the
-    # rows it drew is checked instead (their count, order and range), never compared with a fresh draw.
+    # profiling_range, or the rows its profiling_split trains on: the run's recorded rows when it has them
+    # (utils/split_record.py), compared exactly. An unseeded profiling_split (random_state null) without a record
+    # draws new rows on every call: the parent's own rows are checked instead (their count, order and range).
     reproducible = profiling_split_reproducible(data_cfg)
+    expected_profiling = split_record.profiling_rows(cfg, data_cfg, lambda: profiling_indices(data_cfg),
+                                                     reproducible=reproducible, write=False)
+    reproducible = reproducible or split_record.has_profiling_rows(cfg)
     if int(active.get("profiling_count", -1)) != int(expected_profiling.size):
         raise SCASplitContractError("Parent profiling count does not match configuration")
     if int(active.get("attack_count", -1)) != attack_range[1] - attack_range[0]:

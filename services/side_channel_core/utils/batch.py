@@ -1,24 +1,24 @@
 # services/side_channel_core/utils/batch.py
 """
-Batches: a common label for the runs made together, e.g. for one figure.
+Batches: a common label for the runs made together, e.g. for one queue.
 
-    make experiment ENV=dev PROJECT=DLSCA_ASCAD QUEUE=fig6     # BATCH=fig6, one BATCH_ID
-    make orchestrate ... MODEL_ID=ASCAD_CNNbase BATCH=fig6     # by hand
-    make batch_label ENV=dev PROJECT=DLSCA_ASCAD BATCH=fig6    # label existing runs
+    make experiment ENV=dev PROJECT=<PROJECT> QUEUE=mlpbest_d0     # BATCH=mlpbest_d0, one BATCH_ID
+    make orchestrate ... MODEL_ID=ASCAD_MLPbest BATCH=mlpbest_d0   # by hand
+    make batch_label ENV=dev PROJECT=<PROJECT> BATCH=mlpbest_d0    # label existing runs
 
 A run's run_registry.json entry carries two lists (the source of truth; its
 test_registry.json entry and its run_map.jsonl record carry the same lists):
 
-    batches    the batch names it belongs to         ["fig5", "fig6"]
-    batch_ids  the executions it was part of         ["fig6-20261006T083000Z"]
+    batches    the batch names it belongs to         ["reference", "mlpbest_d0"]
+    batch_ids  the executions it was part of         ["mlpbest_d0-20261006T083000Z"]
 
 A run joins a batch when the batch trains it, and also when the batch finds it
-already DONE in its scope and skips it: the CNNbase reference run of Fig. 5 is
-then in batch fig6 as well. Neither list is part of the model hash. Find the
+already DONE in its scope and skips it: a reference run of another queue is
+then in this batch as well. Neither list is part of the model hash. Find the
 runs of a batch with make find_model and
 
     - path: batches
-      contains: fig6
+      contains: mlpbest_d0
 
 Author: Shraddha Mishra
 """
@@ -44,7 +44,7 @@ def _check(value: str, field: str) -> str:
     if not _NAME_RE.match(value):
         raise ValueError(
             f"{field}={value!r} is not a valid batch label: use letters, digits, '_', '.', '-' "
-            "(starting with a letter or digit), e.g. BATCH=fig6"
+            "(starting with a letter or digit), e.g. BATCH=mlpbest_d0"
         )
     return value
 

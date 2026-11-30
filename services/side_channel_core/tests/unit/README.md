@@ -9,9 +9,10 @@ PYTHONPATH="$PWD:$PWD/services/side_channel_core:$PWD/services/side_channel_core
   python -m pytest services/side_channel_core/tests/unit -q
 ```
 
-`CUDA_VISIBLE_DEVICES=` keeps the Keras tests on the CPU (with a GPU visible, five `test_framework_switch.py`
-cases fail on a cpu-vs-cuda device mismatch in the test). Tests that read `projects/DLSCA_ASCAD` skip what is
-not on the machine (a database, a finished run).
+The tests pass with or without a visible GPU: the tests that compare against Keras pin Keras to the CPU
+(`CUDA_VISIBLE_DEVICES=` hides the GPU from everything else, as `scripts/run_cicd.sh` does). No test reads `projects/`: a test
+that needs a project builds `ASCAD_FIXTURE` from `tests/fixtures/` in a temporary folder, with synthetic runs where
+it needs one. Tests that need a real database skip, with the reason, when it is not on the machine.
 
 ## Contents
 
@@ -31,4 +32,4 @@ not on the machine (a database, a finished run).
 The panel's JavaScript tests are in `services/visualization/vscode_monitor/test/` (node `--test`).
 
 ## Used by
-- `ci_cd/test.sh`; run by hand.
+- `scripts/run_cicd.sh unit`; or by hand.

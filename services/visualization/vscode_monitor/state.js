@@ -241,7 +241,7 @@ function batchStart(id) {
 /**
  * A run a later execution of another queue trained again after `since` (the start of this queue's latest
  * batch): its row's start, sweep size (total_trials), trial number and status are now that execution's
- * (fig20's FORCE retraining fig24's haberdashery_flock: total_trials 5, in_progress).
+ * (another queue's FORCE retraining a run of this one: total_trials 5, in_progress).
  */
 function takenSince(r, since) {
   return since != null && r.batchIds.some(id => {
@@ -268,7 +268,7 @@ function executionRuns(runs, key) {
 /**
  * Per queue key, the runs its latest execution makes: planned = its lines x the sweep size of its own runs, at
  * least one run per line; never what params.yaml plans now (it holds whichever queue was configured last:
- * fig20's five optimizers made fig5 8 x 5 = 40) and never a sweep another queue trained.
+ * one queue's five optimizers made another's 8 lines 8 x 5 = 40) and never a sweep another queue trained.
  */
 function queueStates(queues, registry, { perCommand: known = {} } = {}) {
   const runs = registryEntries(registry);
@@ -281,8 +281,8 @@ function queueStates(queues, registry, { perCommand: known = {} } = {}) {
     // the sweep size of one line, from this queue's own runs only: those this execution trained (started after
     // the batch began), else those the queue trained first in any execution (a retry that has trained nothing
     // yet: its interrupted runs). A run it skipped as DONE that another queue trained carries that queue's
-    // sweep (fig10's ketchup_computer: 5 trials, from fig10_optimizers), and a run another queue trained again
-    // later carries that queue's (fig24's haberdashery_flock under fig20: 5): neither sizes it.
+    // sweep (a run of a 5-optimizer sweep: 5 trials), and a run another queue trained again
+    // later carries that queue's (5 under a 5-optimizer FORCE): neither sizes it.
     const trained = since == null ? [] : held.filter(r => Date.parse(r.started) >= since);
     const origin = r => String(r.batchIds[0] || r.batches[0] || '');
     const own = held.filter(r => origin(r) === q.key || origin(r).startsWith(`${q.key}-`));
@@ -586,14 +586,16 @@ function snapFilter(rows, f, known = {}) {
 }
 
 /**
- * The image build's progress from logs/build_image.log (make build-image, buildkit --progress=plain):
- * a Dockerfile step is a `#<id> [<stage> <k>/<m>]` line, done when its id says DONE or CACHED. The total
- * is the steps of the stages seen so far (a later stage adds its own when it begins).
+ * The image build's progress from logs/build_image.log (make build-image). podman build: a Dockerfile step
+ * is a `[<stage>/<stages>] STEP <k>/<m>: …` line (`STEP <k>/<m>: …` for one stage), done at the `--> <id>`
+ * line after it; the image is committed (COMMIT) and tagged (Successfully tagged). A BuildKit log
+ * (`#<id> [<stage> <k>/<m>]`, DONE or CACHED) of an earlier build still reads. The total is the steps of
+ * the stages seen so far (a later stage adds its own when it begins).
  *   built     the log ends in `Build complete:`
  *   failed    an ERROR line
  *   building  the build process runs, or the log moved in the last 2 minutes
  *   stopped   neither (interrupted)
- * null without a log. ageS: seconds since the log was written; building: a `nerdctl build` runs now.
+ * null without a log. ageS: seconds since the log was written; building: a `podman build` runs now.
  */
 function buildProgress(text, { ageS = 0, building = false, nowMs = Date.now() } = {}) {
   if (!text) return null;
@@ -609,8 +611,22 @@ function buildProgress(text, { ageS = 0, building = false, nowMs = Date.now() } 
   let exportId = null;
   let exported = 0;                  // 0..2: layers exported, unpacked
   let current = '';                  // the step or export phase seen last and not done
+  let open = '';                     // podman: the step whose `--> <id>` line has not come yet
   for (const line of String(text).split('\n')) {
-    let m = line.match(/^#(\d+) \[(\S+)\s+(\d+)\/(\d+)\]\s*(.*)$/);
+    let m = line.match(/^(?:\[(\d+)\/\d+\] )?STEP (\d+)\/(\d+): (.*)$/);
+    if (m) {
+      if (open) done.add(open);
+      const stage = m[1] || '1';
+      const key = `${stage} ${m[2]}`;
+      totals.set(stage, Number(m[3]));
+      if (!labelOf.has(key)) labelOf.set(key, m[4].replace(/\s+/g, ' ').slice(0, 60));
+      open = key; current = `${key}/${m[3]} ${labelOf.get(key)}`.trim();
+      continue;
+    }
+    if (/^--> /.test(line)) { if (open) { done.add(open); open = ''; current = ''; } continue; }
+    if (/^COMMIT /.test(line)) { if (open) { done.add(open); open = ''; } exported = Math.max(exported, 1); current = 'committing the image'; continue; }
+    if (/^Successfully tagged /.test(line)) { exported = 2; current = ''; continue; }
+    m = line.match(/^#(\d+) \[(\S+)\s+(\d+)\/(\d+)\]\s*(.*)$/);
     if (m) {
       const key = `${m[2]} ${m[3]}`;
       stepOf.set(m[1], key); totals.set(m[2], Number(m[4]));
@@ -631,13 +647,13 @@ function buildProgress(text, { ageS = 0, building = false, nowMs = Date.now() } 
       if (stepOf.has(m[1])) { done.add(stepOf.get(m[1])); if (current.startsWith(`${stepOf.get(m[1])}/`)) current = ''; }
       continue;
     }
-    if (/^#\d+ ERROR\b|^ERROR:/.test(line)) failed = true;
+    if (/^#\d+ ERROR\b|^ERROR:|^Error: /.test(line)) failed = true;
   }
   const steps = [...totals.values()].reduce((a, b) => a + b, 0);
   const total = steps ? steps + 2 : 0;
   const complete = /^Build complete: /m.test(text);
   const killed = /^Build killed: /m.test(text);
-  const image = (String(text).match(/^Fast build .*=> (\S+)/m) || [])[1] || '';
+  const image = (String(text).match(/^(?:Fast|Image) build .*=> (\S+)/m) || [])[1] || '';
   const state = complete ? 'built' : killed && !building ? 'killed' : failed ? 'failed' : (building || ageS < 120) ? 'building' : 'stopped';
   const count = done.size + exported;
   const percent = complete ? 100 : total ? Math.min(99, Math.floor((100 * count) / total)) : 0;
@@ -646,7 +662,7 @@ function buildProgress(text, { ageS = 0, building = false, nowMs = Date.now() } 
 
 /**
  * The stack's containers (names starting sidechannel) from
- * `nerdctl ps -a --format '{{.Names}}\t{{.Status}}\t{{.Image}}'`: health running (Up), exited (code 0),
+ * `podman ps -a --format '{{.Names}}\t{{.Status}}\t{{.Image}}'`: health running (Up), exited (code 0),
  * failed (another exit code), restarting, or created.
  */
 function containerHealth(text) {

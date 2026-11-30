@@ -26,26 +26,26 @@ def _entry(name, status="DONE", env="dev", model_id="MLP1", **extra):
 
 def test_current_batch_reads_the_environment():
     assert current_batch({}) is None
-    assert current_batch({"BATCH": "fig6", "BATCH_ID": "fig6-20261006T083000Z"}) == ("fig6", "fig6-20261006T083000Z")
-    # by hand (make orchestrate BATCH=fig6): one id per orchestrator session
-    assert current_batch({"BATCH": "fig6", "ORCHESTRATOR_SESSION_ID": "20261006T083000Z-1"}) == (
-        "fig6", "fig6-20261006T083000Z-1")
-    for bad in ({"BATCH": "fig 6"}, {"BATCH": "-fig6"}, {"BATCH_ID": "x-1"}):
+    assert current_batch({"BATCH": "freesia", "BATCH_ID": "freesia-20261006T083000Z"}) == ("freesia", "freesia-20261006T083000Z")
+    # by hand (make orchestrate BATCH=freesia): one id per orchestrator session
+    assert current_batch({"BATCH": "freesia", "ORCHESTRATOR_SESSION_ID": "20261006T083000Z-1"}) == (
+        "freesia", "freesia-20261006T083000Z-1")
+    for bad in ({"BATCH": "fig 6"}, {"BATCH": "-freesia"}, {"BATCH_ID": "x-1"}):
         with pytest.raises(ValueError):
             current_batch(bad)
 
 
 def test_add_batch_keeps_every_batch_once():
     entry = {}
-    assert add_batch(entry, "fig5", "fig5-1") is True
-    assert add_batch(entry, "fig6", "fig6-1") is True
-    assert add_batch(entry, "fig6", "fig6-1") is False
-    assert entry == {"batches": ["fig5", "fig6"], "batch_ids": ["fig5-1", "fig6-1"]}
+    assert add_batch(entry, "erica", "erica-1") is True
+    assert add_batch(entry, "freesia", "freesia-1") is True
+    assert add_batch(entry, "freesia", "freesia-1") is False
+    assert entry == {"batches": ["erica", "freesia"], "batch_ids": ["erica-1", "freesia-1"]}
 
 
 @pytest.fixture
 def planner(tmp_path, monkeypatch):
-    """sweep_engine on a one-combination sweep planning mesh_chicken (abcd1234), DONE in batch fig5, under BATCH=fig6."""
+    """sweep_engine on a one-combination sweep planning mesh_chicken (abcd1234), DONE in batch erica, under BATCH=freesia."""
     from utils import sweep_engine
 
     base = {"trainer": {"optimizer": {"learning_rate": 0.001}}, "paths": {"artifacts_root": str(tmp_path / "run")}}
@@ -68,10 +68,10 @@ def planner(tmp_path, monkeypatch):
         monkeypatch.setattr(sweep_engine, name, fake)
     for var in ("MODELS", "MODEL_NAME", "SCC_SINGLE_RUN"):
         monkeypatch.delenv(var, raising=False)
-    monkeypatch.setenv("BATCH", "fig6")
-    monkeypatch.setenv("BATCH_ID", "fig6-20261006T083000Z")
+    monkeypatch.setenv("BATCH", "freesia")
+    monkeypatch.setenv("BATCH_ID", "freesia-20261006T083000Z")
     _write_registry(tmp_path, {
-        "abcd1234": _entry("mesh_chicken", batches=["fig5"], batch_ids=["fig5-20261001T080000Z"]),
+        "abcd1234": _entry("mesh_chicken", batches=["erica"], batch_ids=["erica-20261001T080000Z"]),
         "ffff0000": _entry("other_scope", model_id="CNN9"),
     })
 
@@ -84,17 +84,17 @@ def test_a_skipped_done_run_in_scope_joins_the_batch(tmp_path, planner):
     assert list(sweep_engine.get_pending_runs(cfg, tmp_path)) == []        # DONE: not trained again
 
     reg = _registry(tmp_path)
-    assert reg["abcd1234"]["batches"] == ["fig5", "fig6"]
-    assert reg["abcd1234"]["batch_ids"] == ["fig5-20261001T080000Z", "fig6-20261006T083000Z"]
+    assert reg["abcd1234"]["batches"] == ["erica", "freesia"]
+    assert reg["abcd1234"]["batch_ids"] == ["erica-20261001T080000Z", "freesia-20261006T083000Z"]
     assert "batches" not in reg["ffff0000"]                                # not in this scope
 
 
 def test_force_keeps_a_done_run_of_another_batch_unless_named(tmp_path, planner, monkeypatch):
-    """fig20's FORCE (2026-10-20) retrained fig24's haberdashery_flock: another figure's finished curve."""
+    """lupin's FORCE (2026-10-20) retrained oxlip's ember_badger: another queue's finished curve."""
     sweep_engine, cfg = planner
     assert list(sweep_engine.get_pending_runs(cfg, tmp_path, force=True)) == []
     assert _registry(tmp_path)["abcd1234"]["status"] == "DONE"
-    assert _registry(tmp_path)["abcd1234"]["batches"] == ["fig5", "fig6"]   # joins fig6 as a skipped DONE run
+    assert _registry(tmp_path)["abcd1234"]["batches"] == ["erica", "freesia"]   # joins freesia as a skipped DONE run
 
     monkeypatch.setenv("MODELS", "mesh_chicken")                            # named: retrained
     assert [h for h, *_ in sweep_engine.get_pending_runs(cfg, tmp_path, force=True)] == ["abcd1234"]
@@ -114,7 +114,7 @@ def test_a_name_is_written_into_the_map_only_when_its_run_is_decided(tmp_path, p
     that starts, not of a skipped one (five phantom names, audit 2026-10-23)."""
     sweep_engine, cfg = planner
     name_map = tmp_path / "artifacts" / "model_name_map.json"
-    _write_registry(tmp_path, {"abcd1234": _entry("mesh_chicken", status="DONE", batches=["fig6"])})
+    _write_registry(tmp_path, {"abcd1234": _entry("mesh_chicken", status="DONE", batches=["freesia"])})
     assert list(sweep_engine.get_pending_runs(cfg, tmp_path)) == []        # DONE: skipped, not decided
     assert not name_map.exists()
     _write_registry(tmp_path, {})
@@ -123,9 +123,9 @@ def test_a_name_is_written_into_the_map_only_when_its_run_is_decided(tmp_path, p
 
 
 def test_held_by_another_batch():
-    assert batch_mod.held_by_another_batch({"batches": ["fig24", "fig20"]}, ("fig20", "fig20-1"))
-    assert not batch_mod.held_by_another_batch({"batches": ["fig20"]}, ("fig20", "fig20-1"))
-    assert batch_mod.held_by_another_batch({"batches": ["fig20"]}, None)     # outside any batch: every label is another
+    assert batch_mod.held_by_another_batch({"batches": ["oxlip", "lupin"]}, ("lupin", "lupin-1"))
+    assert not batch_mod.held_by_another_batch({"batches": ["lupin"]}, ("lupin", "lupin-1"))
+    assert batch_mod.held_by_another_batch({"batches": ["lupin"]}, None)     # outside any batch: every label is another
     assert not batch_mod.held_by_another_batch({}, None)
 
 
@@ -139,12 +139,12 @@ def test_find_model_selects_a_batch_from_the_registry(tmp_path):
         json.dumps({"model_hash": h, "model_name": n, "env": "dev", "status": "DONE", "model_id": "M",
                     "path": f"artifacts/dev/generated_models/{n}", "sampled": {}}) + "\n" for h, n in runs.items()))
     _write_registry(root, {
-        "h1": _entry("ref", batches=["fig5", "fig6"]),
-        "h2": _entry("conv0", batches=["fig6"]),
+        "h1": _entry("ref", batches=["erica", "freesia"]),
+        "h2": _entry("conv0", batches=["freesia"]),
         "h3": _entry("unrelated"),
     })
     flt = tmp_path / "f.yaml"
-    flt.write_text(yaml.safe_dump({"model_filter": {"where": [{"path": "batches", "contains": "fig6"}]}}))
+    flt.write_text(yaml.safe_dump({"model_filter": {"where": [{"path": "batches", "contains": "freesia"}]}}))
 
     assert run_model_filter(flt, project="P", env="dev", projects_root=tmp_path)["models"] == ["ref", "conv0"]
 
@@ -155,15 +155,15 @@ def test_batch_label_labels_the_models_of_a_find_model_output(tmp_path, monkeypa
     out.write_text(yaml.safe_dump({"models": ["a", "b"], "details": [{"model_name": "a", "model_hash": "h1"}]}))
     monkeypatch.setattr(batch_mod, "utc_stamp", lambda: "20261006T090000Z")
 
-    assert label_models(tmp_path, batch="fig6", env="dev") == [("h1", "a"), ("h2", "b")]
+    assert label_models(tmp_path, batch="freesia", env="dev") == [("h1", "a"), ("h2", "b")]
     reg = _registry(tmp_path)
-    assert reg["h1"]["batches"] == ["fig6"] and reg["h1"]["batch_ids"] == ["fig6-label-20261006T090000Z"]
-    assert reg["h2"]["batches"] == ["fig6"] and "batches" not in reg["h3"]
+    assert reg["h1"]["batches"] == ["freesia"] and reg["h1"]["batch_ids"] == ["freesia-label-20261006T090000Z"]
+    assert reg["h2"]["batches"] == ["freesia"] and "batches" not in reg["h3"]
 
     out.write_text(yaml.safe_dump({"models": ["a", "nobody"]}))
     with pytest.raises(ValueError, match="nobody"):
-        label_models(tmp_path, batch="fig7", env="dev")
-    assert "fig7" not in _registry(tmp_path)["h1"]["batches"]             # nothing written
+        label_models(tmp_path, batch="gorse", env="dev")
+    assert "gorse" not in _registry(tmp_path)["h1"]["batches"]             # nothing written
 
 
 def _run_map(root, records):
@@ -189,35 +189,35 @@ def test_stamp_labels_the_test_entry_and_the_run_map_record_too(tmp_path):
                          "path": f"artifacts/dev/generated_models/{n}", "sampled": {}}
                         for h, n in (("h1", "a"), ("h2", "b"))])
 
-    assert stamp_registry(tmp_path, ["h1", "h2", "h3"], batch=("fig6", "fig6-1")) == ["h1", "h2", "h3"]
+    assert stamp_registry(tmp_path, ["h1", "h2", "h3"], batch=("freesia", "freesia-1")) == ["h1", "h2", "h3"]
 
     tests = json.loads((tmp_path / "artifacts" / "test_registry.json").read_text())
     for h in ("h1", "h2"):                                     # every entry, not only the first
-        assert tests[h]["batches"] == ["fig6"] and tests[h]["batch_ids"] == ["fig6-1"]
+        assert tests[h]["batches"] == ["freesia"] and tests[h]["batch_ids"] == ["freesia-1"]
     assert "h3" not in tests                                   # no test entry is invented
     records = _run_map_latest(tmp_path)
     for h in ("h1", "h2"):
-        assert records[h]["batches"] == ["fig6"] and records[h]["batch_ids"] == ["fig6-1"]
+        assert records[h]["batches"] == ["freesia"] and records[h]["batch_ids"] == ["freesia-1"]
 
 
 def test_entries_written_later_copy_the_batches_of_run_registry(tmp_path):
     from utils.run_map import upsert_run_map_entry
     from utils.test_registry import update_test_status
 
-    _write_registry(tmp_path, {"h1": _entry("a", status="in_progress", batches=["fig5", "fig6"],
-                                            batch_ids=["fig5-1", "fig6-1"])})
+    _write_registry(tmp_path, {"h1": _entry("a", status="in_progress", batches=["erica", "freesia"],
+                                            batch_ids=["erica-1", "freesia-1"])})
 
     update_test_status(tmp_path, model_id="h1", new_status="queued", env="dev")
     upsert_run_map_entry(tmp_path, model_hash="h1", model_name="a", model_id="MLP1", sampled={},
                          status="IN_PROGRESS", env="dev", run_dir="artifacts/dev/generated_models/a")
 
     tests = json.loads((tmp_path / "artifacts" / "test_registry.json").read_text())
-    assert tests["h1"]["batches"] == ["fig5", "fig6"] and tests["h1"]["batch_ids"] == ["fig5-1", "fig6-1"]
+    assert tests["h1"]["batches"] == ["erica", "freesia"] and tests["h1"]["batch_ids"] == ["erica-1", "freesia-1"]
     rec = _run_map_latest(tmp_path)["h1"]
-    assert rec["batches"] == ["fig5", "fig6"] and rec["batch_ids"] == ["fig5-1", "fig6-1"]
+    assert rec["batches"] == ["erica", "freesia"] and rec["batch_ids"] == ["erica-1", "freesia-1"]
 
 
-@pytest.mark.parametrize("asked", ["fig7|fig6|pig7", ["fig7", "fig6", "pig7"]])
+@pytest.mark.parametrize("asked", ["gorse|freesia|pig7", ["gorse", "freesia", "pig7"]])
 def test_contains_takes_alternatives_in_the_written_order(tmp_path, caplog, asked):
     import logging
 
@@ -230,10 +230,10 @@ def test_contains_takes_alternatives_in_the_written_order(tmp_path, caplog, aske
         json.dumps({"model_hash": h, "model_name": n, "env": "dev", "status": "DONE", "model_id": "M",
                     "path": f"artifacts/dev/generated_models/{n}", "sampled": {}}) + "\n" for h, n in runs.items()))
     _write_registry(root, {
-        "h1": _entry("ref", batches=["fig5", "fig6"]),
-        "h2": _entry("conv0", batches=["fig6"]),
-        "h3": _entry("filt16", batches=["fig7"]),
-        "h4": _entry("other", batches=["fig9"]),
+        "h1": _entry("ref", batches=["erica", "freesia"]),
+        "h2": _entry("conv0", batches=["freesia"]),
+        "h3": _entry("filt16", batches=["gorse"]),
+        "h4": _entry("other", batches=["heather"]),
     })
     flt = tmp_path / "f.yaml"
     flt.write_text(yaml.safe_dump({"model_filter": {"where": [{"path": "batches", "contains": asked}]}}))
@@ -241,7 +241,7 @@ def test_contains_takes_alternatives_in_the_written_order(tmp_path, caplog, aske
     with caplog.at_level(logging.WARNING, logger="ModelFilter"):
         out = run_model_filter(flt, project="P", env="dev", projects_root=tmp_path)
 
-    assert out["models"] == ["filt16", "ref", "conv0"]          # fig7 first, as written
+    assert out["models"] == ["filt16", "ref", "conv0"]          # gorse first, as written
     assert any("pig7" in m and "matched no run" in m for m in caplog.messages)
 
 
@@ -256,7 +256,7 @@ def test_the_run_folder_is_made_under_the_project_root_only_for_the_run_that_sta
     monkeypatch.setattr(sweep_engine, "get_project_config", lambda name: dict(base))
     monkeypatch.setattr(sweep_engine, "generate_param_combinations", lambda c: iter([dict(base)]))
     elsewhere = tmp_path / "elsewhere"; elsewhere.mkdir(); monkeypatch.chdir(elsewhere)
-    _write_registry(tmp_path, {"abcd1234": _entry("mesh_chicken", status="DONE", batches=["fig6"])})
+    _write_registry(tmp_path, {"abcd1234": _entry("mesh_chicken", status="DONE", batches=["freesia"])})
     assert list(sweep_engine.get_pending_runs(cfg, tmp_path)) == []                        # skipped: no folder
     assert not (tmp_path / "artifacts" / "dev").exists() and not (elsewhere / "artifacts").exists()
     _write_registry(tmp_path, {})

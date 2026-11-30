@@ -9,8 +9,7 @@ model_architectures/
 ├── multi_test.py        # MultiTest small test network
 ├── public_cnn_1d.py     # 1-D ResNet50_1D and InceptionV3_1D (ASCAD paper baselines)
 ├── resnet.py            # BasicBlock1D, ResNet1D (registered as ResNetV1)
-├── README.md            # this file
-└── README.pdf           # old rendered README
+└── README.md            # this file
 ```
 
 ## Used by

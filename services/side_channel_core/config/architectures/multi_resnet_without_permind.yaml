@@ -1,0 +1,6 @@
+# config/architectures/multi_resnet_without_permind.yaml
+model:
+  layers:
+    - MultiResNetNoPermind:
+        in_channels: 1
+        depth:       19

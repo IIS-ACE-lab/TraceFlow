@@ -34,9 +34,9 @@ def test_a_device_the_system_does_not_run_on_is_refused(tmp_path):
 def test_a_manifest_written_in_the_container_names_the_same_run_file_on_the_host(tmp_path):
     from utils.checkpoint_policy import _same_run_file
 
-    host = tmp_path / "checkout" / "projects" / "ZvW" / "artifacts" / "dev" / "generated_models" / "a" / "model" / "a.pt"
-    assert _same_run_file(Path("/app/projects/ZvW/artifacts/dev/generated_models/a/model/a.pt"), host)
-    assert not _same_run_file(Path("/app/projects/ZvW/artifacts/dev/generated_models/b/model/a.pt"), host)   # another run
+    host = tmp_path / "checkout" / "projects" / "MY_PROJECT" / "artifacts" / "dev" / "generated_models" / "a" / "model" / "a.pt"
+    assert _same_run_file(Path("/app/projects/MY_PROJECT/artifacts/dev/generated_models/a/model/a.pt"), host)
+    assert not _same_run_file(Path("/app/projects/MY_PROJECT/artifacts/dev/generated_models/b/model/a.pt"), host)   # another run
     assert not _same_run_file(Path("/app/projects/P/artifacts/dev/generated_models/a/model/a.pt"), host)     # another project
     assert not _same_run_file(Path("/app/x/a.pt"), tmp_path / "x" / "a.pt")                               # no projects folder
 
@@ -44,10 +44,10 @@ def test_a_manifest_written_in_the_container_names_the_same_run_file_on_the_host
 def test_the_host_test_still_checks_the_checkpoint_sha256(tmp_path):
     from utils.checkpoint_policy import CheckpointPolicyError, _verify_manifest_checkpoint
 
-    run = tmp_path / "projects" / "ZvW" / "artifacts" / "dev" / "generated_models" / "a" / "model"
+    run = tmp_path / "projects" / "MY_PROJECT" / "artifacts" / "dev" / "generated_models" / "a" / "model"
     run.mkdir(parents=True)
     ckpt = run / "a.pt"
     ckpt.write_bytes(b"weights")
-    named = Path("/app/projects/ZvW/artifacts/dev/generated_models/a/model/a.pt")
+    named = Path("/app/projects/MY_PROJECT/artifacts/dev/generated_models/a/model/a.pt")
     with pytest.raises(CheckpointPolicyError):
         _verify_manifest_checkpoint(path=named, expected_path=ckpt, expected_sha256="0" * 64, field="final checkpoint")

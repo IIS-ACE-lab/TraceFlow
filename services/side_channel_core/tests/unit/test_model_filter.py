@@ -218,12 +218,12 @@ def test_ticked_conditions_are_written_as_by_hand_and_the_rest_of_the_file_stays
     from services.model_filter.model_filter import write_where
 
     path = tmp_path / "model_filter.yaml"
-    path.write_text("# my filter\nmodel_filter:\n  match: all   # every condition\n  where:\n    - path: batches\n      contains: fig6\n"
+    path.write_text("# my filter\nmodel_filter:\n  match: all   # every condition\n  where:\n    - path: batches\n      contains: freesia\n"
                     "    # - path: trainer.epochs\n    #   in: [10]\n")
-    write_where(path, [{"path": "batches", "contains": "fig26"}, {"path": "trainer.epochs", "in": [100, 200]},
+    write_where(path, [{"path": "batches", "contains": "peony"}, {"path": "trainer.epochs", "in": [100, 200]},
                        {"path": "trainer.optimizer.learning_rate", "between": [1e-6, 1e-3]}])
     assert path.read_text() == ("# my filter\nmodel_filter:\n  match: all   # every condition\n  where:\n"
-                                "    - path: batches\n      contains: fig26\n    - path: trainer.epochs\n      in: [100, 200]\n"
+                                "    - path: batches\n      contains: peony\n    - path: trainer.epochs\n      in: [100, 200]\n"
                                 "    - path: trainer.optimizer.learning_rate\n      between: [1.0e-06, 0.001]\n"
                                 "    # - path: trainer.epochs\n    #   in: [10]\n")
     assert load_filter_config(path)["where"][1] == {"path": "trainer.epochs", "op": "in", "value": [100, 200], "quantifier": "any"}

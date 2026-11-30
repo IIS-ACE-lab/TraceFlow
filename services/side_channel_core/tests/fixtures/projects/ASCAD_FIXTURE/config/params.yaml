@@ -1,0 +1,1263 @@
+# A test fixture.
+deep_learning:
+  framework: "keras"
+
+  pytorch:
+    grad_clip_norm:
+    weight_init: "xavier_uniform"
+    weight_init_args:
+      gain: 1.0
+    bias_init: "zeros"
+    bias_init_args: {}
+    optimizer_args:
+      RMSprop:
+        alpha: 0.99
+        eps: 1.0e-8
+        momentum: 0.0
+        centered: false
+      Adam:
+        betas: [0.9, 0.999]
+        eps: 1.0e-8
+      Adagrad:
+        eps: 1.0e-10
+        initial_accumulator_value: 0.0
+      Adadelta:
+        rho: 0.9
+        eps: 1.0e-6
+      SGD:
+        momentum: 0.0
+
+  keras:
+    grad_clip_norm:
+    weight_init: "glorot_uniform"
+    weight_init_args: {}
+    bias_init: "zeros"
+    bias_init_args: {}
+    optimizer_args:
+      RMSprop:
+        rho: 0.9
+        epsilon: 1.0e-16
+        momentum: 0.0
+        centered: false
+      Adam:
+        beta_1: 0.9
+        beta_2: 0.999
+        epsilon: 1.0e-8
+      Adagrad:
+        initial_accumulator_value: 0.0
+        epsilon: 1.0e-16
+      Adadelta:
+        rho: 0.95
+        epsilon: 1.0e-8
+      SGD:
+        momentum: 0.0
+
+seed: 42
+device: "cuda"
+num_workers:
+    train: 4
+    val: 1
+
+monitor_interval: 1
+
+dataloader:
+  pin_memory: true
+  persistent_workers: true
+  prefetch_factor: 4
+  drop_last_train: false
+
+sca:
+  attack_byte: []
+  leakage_model: ["ID", "HW"]
+
+  candidate_ranking:
+    mode: [top_k]
+    top_k: [5]
+  key_enumeration:
+    enabled: false
+    stop_on_success:
+    mode:
+    modes:
+      local_hamming:
+        top_k: []
+        hamming_radius: []
+        local_budget: []
+      neighbour_sweep:
+        hamming_radius: []
+      support_weighted:
+        top_k: []
+        hamming_radius: []
+        local_budget: []
+
+evaluation:
+  validation:
+    checkpointing: false
+    judge_log: true
+  test:
+    load_model: final_epoch
+
+cross_validation:
+  enabled: true
+  n_folds: 10
+  strategy: k_fold
+
+  shuffle: true
+  report_aggregate: true
+  partition_seed:
+  refit:
+    enabled: false
+
+perform_attack:
+  enabled: true
+  validation:
+    attack_times: 1
+    shuffle: false
+    attack_distribution: full_population
+  test:
+    attack_times: 0
+    shuffle: false
+    attack_distribution: full_population
+  attack_step: [1]
+  ge_thresholds: 1
+
+validation:
+  rank_eval_interval: 1
+  rank_step: [1]
+
+key_recovery_reporting:
+  enabled: true
+  log_validation: true
+  log_test: true
+  save_validation_reports: true
+  save_test_report: true
+  recovery_rank: 1
+  require_stable_recovery: true
+  top_k_candidates: 5
+  include_score_margin: true
+  key_display: full
+data:
+  - name: ascad
+    type: ASCADf
+    generate_data_out: true
+    debug_h5_inspect: True
+    show_contract: true
+    require_contract: true
+    database: "services/side_channel_core/data/ASCAD/ATMEGA_AES_v1/ATM_AES_v1_fixed_key/ASCAD_data/ASCAD_databases/ASCAD.h5"
+    profiling_desync: 0
+    attack_desync:    0
+
+    profiling_range: [0, 50000]
+    profiling_split: {enabled: false}
+
+    attack_range:    [0, 10000]
+    test_range:       [0, 10000]
+    validation_range: [0, 2000]
+
+    target_range: [0, 700]
+
+    trace_normalization:
+      mode: none
+      eps: 1.0e-8
+
+  - name: ascad_desync100
+    type: ASCADf
+    generate_data_out: true
+    debug_h5_inspect: True
+    show_contract: true
+    require_contract: true
+    database: "services/side_channel_core/data/ASCAD/ATMEGA_AES_v1/ATM_AES_v1_fixed_key/ASCAD_data/ASCAD_databases/ASCAD_desync100.h5"
+    profiling_desync: 0
+    attack_desync:    0
+    profiling_range: [0, 50000]
+    profiling_split: {enabled: false}
+    attack_range:    [0, 10000]
+    validation_range: [0, 2000]
+    test_range:       [0, 10000]
+    target_range: [0, 700]
+    trace_normalization:
+      mode: none
+      eps: 1.0e-8
+
+  - name: ascad_desync100_raw
+    type: ASCADf
+    generate_data_out: true
+    debug_h5_inspect: True
+    show_contract: true
+    require_contract: true
+    database: "services/side_channel_core/data/ASCAD/ATMEGA_AES_v1/ATM_AES_v1_fixed_key/ASCAD_data/ASCAD_databases/ATMega8515_raw_traces.h5"
+    profiling_desync: 99
+    attack_desync:    99
+    profiling_range: [0, 50000]
+    profiling_split: {enabled: false}
+    attack_range:    [50000, 60000]
+    validation_range: [0, 2000]
+    test_range:       [0, 10000]
+    target_range: [45400, 46100]
+    trace_window_verified_by_attack_byte:
+      2: true
+    trace_normalization:
+      mode: none
+      eps: 1.0e-8
+
+metrics_cfg:
+  ce_eps: 1.0e-12
+  rank_log_eps: 1.0e-40
+  preds_are_probs: false
+  lm_enabled: false
+  strict_prob_check: true
+  prob_atol: 1.0e-3
+  prob_rtol: 1.0e-3
+
+model:
+
+  - model_id: "ASCAD_CNNbest"
+    architecture: "CNN"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Conv1d: {in_channels: 1, out_channels: 64, kernel_size: 11, stride: 1, padding: 5}
+        - BatchNorm1d: {num_features: 64, activation: "relu"}
+        - Pooling: {dim: 1, type: "avg", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 64, out_channels: 128, kernel_size: 11, stride: 1, padding: 5}
+        - BatchNorm1d: {num_features: 128, activation: "relu"}
+        - Pooling: {dim: 1, type: "avg", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 128, out_channels: 256, kernel_size: 11, stride: 1, padding: 5}
+        - BatchNorm1d: {num_features: 256, activation: "relu"}
+        - Pooling: {dim: 1, type: "avg", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 256, out_channels: 512, kernel_size: 11, stride: 1, padding: 5}
+        - BatchNorm1d: {num_features: 512, activation: "relu"}
+        - Pooling: {dim: 1, type: "avg", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 512, out_channels: 512, kernel_size: 11, stride: 1, padding: 5}
+        - BatchNorm1d: {num_features: 512, activation: "relu"}
+        - Pooling: {dim: 1, type: "avg", kernel_size: 2, stride: 2}
+        - Flatten: {}
+        - Linear: {in_features: 10752, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: "auto"}
+
+  - model_id: "ASCAD_CNNbase"
+    architecture: "CNN"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Conv1d: {in_channels: 1, out_channels: 64, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 64, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 64, out_channels: 128, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 128, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 128, out_channels: 256, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 256, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 256, out_channels: 512, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 512, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Flatten: {}
+        - Linear: {in_features: 22016, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: "auto"}
+
+  - model_id: "ASCAD_VGG16"
+    architecture: "CNN"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Conv1d: {in_channels: 1, out_channels: 64, kernel_size: 3, stride: 1, padding: 1, activation: "relu"}
+        - Conv1d: {in_channels: 64, out_channels: 64, kernel_size: 3, stride: 1, padding: 1, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 64, out_channels: 128, kernel_size: 3, stride: 1, padding: 1, activation: "relu"}
+        - Conv1d: {in_channels: 128, out_channels: 128, kernel_size: 3, stride: 1, padding: 1, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 128, out_channels: 256, kernel_size: 3, stride: 1, padding: 1, activation: "relu"}
+        - Conv1d: {in_channels: 256, out_channels: 256, kernel_size: 3, stride: 1, padding: 1, activation: "relu"}
+        - Conv1d: {in_channels: 256, out_channels: 256, kernel_size: 3, stride: 1, padding: 1, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 256, out_channels: 512, kernel_size: 3, stride: 1, padding: 1, activation: "relu"}
+        - Conv1d: {in_channels: 512, out_channels: 512, kernel_size: 3, stride: 1, padding: 1, activation: "relu"}
+        - Conv1d: {in_channels: 512, out_channels: 512, kernel_size: 3, stride: 1, padding: 1, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 512, out_channels: 512, kernel_size: 3, stride: 1, padding: 1, activation: "relu"}
+        - Conv1d: {in_channels: 512, out_channels: 512, kernel_size: 3, stride: 1, padding: 1, activation: "relu"}
+        - Conv1d: {in_channels: 512, out_channels: 512, kernel_size: 3, stride: 1, padding: 1, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Flatten: {}
+        - Linear: {in_features: 10752, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: "auto"}
+
+  - model_id: "ASCAD_CNNbase_blocks2"
+    architecture: "CNN"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Conv1d: {in_channels: 1, out_channels: 64, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 64, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 64, out_channels: 128, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 128, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Flatten: {}
+        - Linear: {in_features: 22400, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: "auto"}
+
+  - model_id: "ASCAD_CNNbase_blocks3"
+    architecture: "CNN"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Conv1d: {in_channels: 1, out_channels: 64, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 64, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 64, out_channels: 128, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 128, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 128, out_channels: 256, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 256, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Flatten: {}
+        - Linear: {in_features: 22272, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: "auto"}
+
+  - model_id: "ASCAD_CNNbase_blocks5"
+    architecture: "CNN"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Conv1d: {in_channels: 1, out_channels: 64, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 64, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 64, out_channels: 128, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 128, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 128, out_channels: 256, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 256, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 256, out_channels: 512, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 512, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 512, out_channels: 512, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 512, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Flatten: {}
+        - Linear: {in_features: 10752, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: "auto"}
+
+  - model_id: "ASCAD_CNNbase_conv0"
+    architecture: "CNN"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Flatten: {}
+        - Linear: {in_features: 43, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: "auto"}
+
+  - model_id: "ASCAD_CNNbase_conv2"
+    architecture: "CNN"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Conv1d: {in_channels: 1, out_channels: 64, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 64, activation: "relu"}
+        - Conv1d: {in_channels: 64, out_channels: 64, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 64, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 64, out_channels: 128, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 128, activation: "relu"}
+        - Conv1d: {in_channels: 128, out_channels: 128, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 128, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 128, out_channels: 256, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 256, activation: "relu"}
+        - Conv1d: {in_channels: 256, out_channels: 256, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 256, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 256, out_channels: 512, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 512, activation: "relu"}
+        - Conv1d: {in_channels: 512, out_channels: 512, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 512, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Flatten: {}
+        - Linear: {in_features: 22016, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: "auto"}
+
+  - model_id: "ASCAD_CNNbase_conv3"
+    architecture: "CNN"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Conv1d: {in_channels: 1, out_channels: 64, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 64, activation: "relu"}
+        - Conv1d: {in_channels: 64, out_channels: 64, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 64, activation: "relu"}
+        - Conv1d: {in_channels: 64, out_channels: 64, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 64, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 64, out_channels: 128, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 128, activation: "relu"}
+        - Conv1d: {in_channels: 128, out_channels: 128, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 128, activation: "relu"}
+        - Conv1d: {in_channels: 128, out_channels: 128, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 128, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 128, out_channels: 256, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 256, activation: "relu"}
+        - Conv1d: {in_channels: 256, out_channels: 256, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 256, activation: "relu"}
+        - Conv1d: {in_channels: 256, out_channels: 256, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 256, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 256, out_channels: 512, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 512, activation: "relu"}
+        - Conv1d: {in_channels: 512, out_channels: 512, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 512, activation: "relu"}
+        - Conv1d: {in_channels: 512, out_channels: 512, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 512, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Flatten: {}
+        - Linear: {in_features: 22016, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: "auto"}
+
+  - model_id: "ASCAD_CNNbase_filters16"
+    architecture: "CNN"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Conv1d: {in_channels: 1, out_channels: 16, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 16, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 16, out_channels: 32, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 32, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 32, out_channels: 64, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 64, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 64, out_channels: 128, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 128, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Flatten: {}
+        - Linear: {in_features: 5504, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: "auto"}
+
+  - model_id: "ASCAD_CNNbase_filters32"
+    architecture: "CNN"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Conv1d: {in_channels: 1, out_channels: 32, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 32, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 32, out_channels: 64, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 64, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 64, out_channels: 128, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 128, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 128, out_channels: 256, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 256, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Flatten: {}
+        - Linear: {in_features: 11008, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: "auto"}
+
+  - model_id: "ASCAD_CNNbase_filters128"
+    architecture: "CNN"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Conv1d: {in_channels: 1, out_channels: 128, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 128, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 128, out_channels: 256, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 256, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 256, out_channels: 512, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 512, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 512, out_channels: 512, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 512, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Flatten: {}
+        - Linear: {in_features: 22016, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: "auto"}
+
+  - model_id: "ASCAD_CNNbase_kernel6"
+    architecture: "CNN"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Conv1d: {in_channels: 1, out_channels: 64, kernel_size: 6, stride: 1, padding: "same"}
+        - BatchNorm1d: {num_features: 64, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 64, out_channels: 128, kernel_size: 6, stride: 1, padding: "same"}
+        - BatchNorm1d: {num_features: 128, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 128, out_channels: 256, kernel_size: 6, stride: 1, padding: "same"}
+        - BatchNorm1d: {num_features: 256, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 256, out_channels: 512, kernel_size: 6, stride: 1, padding: "same"}
+        - BatchNorm1d: {num_features: 512, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Flatten: {}
+        - Linear: {in_features: 22016, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: "auto"}
+
+  - model_id: "ASCAD_CNNbase_kernel11"
+    architecture: "CNN"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Conv1d: {in_channels: 1, out_channels: 64, kernel_size: 11, stride: 1, padding: 5}
+        - BatchNorm1d: {num_features: 64, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 64, out_channels: 128, kernel_size: 11, stride: 1, padding: 5}
+        - BatchNorm1d: {num_features: 128, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 128, out_channels: 256, kernel_size: 11, stride: 1, padding: 5}
+        - BatchNorm1d: {num_features: 256, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 256, out_channels: 512, kernel_size: 11, stride: 1, padding: 5}
+        - BatchNorm1d: {num_features: 512, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Flatten: {}
+        - Linear: {in_features: 22016, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: "auto"}
+
+  - model_id: "ASCAD_CNNbase_dense0"
+    architecture: "CNN"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Conv1d: {in_channels: 1, out_channels: 64, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 64, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 64, out_channels: 128, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 128, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 128, out_channels: 256, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 256, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 256, out_channels: 512, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 512, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Flatten: {}
+        - Linear: {in_features: 22016, out_features: "auto"}
+
+  - model_id: "ASCAD_CNNbase_dense1"
+    architecture: "CNN"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Conv1d: {in_channels: 1, out_channels: 64, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 64, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 64, out_channels: 128, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 128, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 128, out_channels: 256, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 256, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 256, out_channels: 512, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 512, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Flatten: {}
+        - Linear: {in_features: 22016, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: "auto"}
+
+  - model_id: "ASCAD_CNNbase_dense3"
+    architecture: "CNN"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Conv1d: {in_channels: 1, out_channels: 64, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 64, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 64, out_channels: 128, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 128, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 128, out_channels: 256, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 256, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 256, out_channels: 512, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 512, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Flatten: {}
+        - Linear: {in_features: 22016, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: "auto"}
+
+  - model_id: "ASCAD_CNNbase_sigmoid"
+    architecture: "CNN"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Conv1d: {in_channels: 1, out_channels: 64, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 64, activation: "sigmoid"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 64, out_channels: 128, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 128, activation: "sigmoid"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 128, out_channels: 256, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 256, activation: "sigmoid"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 256, out_channels: 512, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 512, activation: "sigmoid"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Flatten: {}
+        - Linear: {in_features: 22016, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: "auto"}
+
+  - model_id: "ASCAD_CNNbase_tanh"
+    architecture: "CNN"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Conv1d: {in_channels: 1, out_channels: 64, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 64, activation: "tanh"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 64, out_channels: 128, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 128, activation: "tanh"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 128, out_channels: 256, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 256, activation: "tanh"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 256, out_channels: 512, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 512, activation: "tanh"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Flatten: {}
+        - Linear: {in_features: 22016, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: "auto"}
+
+  - model_id: "ASCAD_CNNbase_avgpool"
+    architecture: "CNN"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Conv1d: {in_channels: 1, out_channels: 64, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 64, activation: "relu"}
+        - Pooling: {dim: 1, type: "avg", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 64, out_channels: 128, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 128, activation: "relu"}
+        - Pooling: {dim: 1, type: "avg", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 128, out_channels: 256, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 256, activation: "relu"}
+        - Pooling: {dim: 1, type: "avg", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 256, out_channels: 512, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 512, activation: "relu"}
+        - Pooling: {dim: 1, type: "avg", kernel_size: 2, stride: 2}
+        - Flatten: {}
+        - Linear: {in_features: 22016, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: "auto"}
+
+  - model_id: "ASCAD_CNNbase_validpad"
+    architecture: "CNN"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Conv1d: {in_channels: 1, out_channels: 64, kernel_size: 3, stride: 1, padding: 0}
+        - BatchNorm1d: {num_features: 64, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 64, out_channels: 128, kernel_size: 3, stride: 1, padding: 0}
+        - BatchNorm1d: {num_features: 128, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 128, out_channels: 256, kernel_size: 3, stride: 1, padding: 0}
+        - BatchNorm1d: {num_features: 256, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 256, out_channels: 512, kernel_size: 3, stride: 1, padding: 0}
+        - BatchNorm1d: {num_features: 512, activation: "relu"}
+        - Pooling: {dim: 1, type: "max", kernel_size: 2, stride: 2}
+        - Flatten: {}
+        - Linear: {in_features: 20992, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: "auto"}
+
+  - model_id: "ASCAD_CNNbase_stridepool"
+    architecture: "CNN"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Conv1d: {in_channels: 1, out_channels: 64, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 64, activation: "relu"}
+        - Pooling: {dim: 1, type: "stride", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 64, out_channels: 128, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 128, activation: "relu"}
+        - Pooling: {dim: 1, type: "stride", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 128, out_channels: 256, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 256, activation: "relu"}
+        - Pooling: {dim: 1, type: "stride", kernel_size: 2, stride: 2}
+        - Conv1d: {in_channels: 256, out_channels: 512, kernel_size: 3, stride: 1, padding: 1}
+        - BatchNorm1d: {num_features: 512, activation: "relu"}
+        - Pooling: {dim: 1, type: "stride", kernel_size: 2, stride: 2}
+        - Flatten: {}
+        - Linear: {in_features: 22016, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: 4096, activation: "relu"}
+        - Linear: {in_features: 4096, out_features: "auto"}
+
+  - model_id: "ASCAD_ResNet50"
+    architecture: "CNN"
+    architecture_args:
+      strict_graph_args: true
+      nodes:
+        - {name: "stem_pad", type: "ZeroPad1d", inputs: ["input"], params: {padding: [2, 3]}}
+        - {name: "stem_conv", type: "Conv1d", inputs: ["stem_pad"], params: {in_channels: 1, out_channels: 64, kernel_size: 7, stride: 2}}
+        - {name: "stem_bn", type: "BatchNorm1d", inputs: ["stem_conv"], params: {num_features: 64, activation: "relu"}}
+        - {name: "stem_pool", type: "Pooling", inputs: ["stem_bn"], params: {dim: 1, type: "max", kernel_size: 3, stride: 2}}
+        - {name: "s2a_conv1", type: "Conv1d", inputs: ["stem_pool"], params: {in_channels: 64, out_channels: 64, kernel_size: 1, stride: 1}}
+        - {name: "s2a_bn1", type: "BatchNorm1d", inputs: ["s2a_conv1"], params: {num_features: 64, activation: "relu"}}
+        - {name: "s2a_conv2", type: "Conv1d", inputs: ["s2a_bn1"], params: {in_channels: 64, out_channels: 64, kernel_size: 3, padding: 1}}
+        - {name: "s2a_bn2", type: "BatchNorm1d", inputs: ["s2a_conv2"], params: {num_features: 64, activation: "relu"}}
+        - {name: "s2a_conv3", type: "Conv1d", inputs: ["s2a_bn2"], params: {in_channels: 64, out_channels: 256, kernel_size: 1}}
+        - {name: "s2a_bn3", type: "BatchNorm1d", inputs: ["s2a_conv3"], params: {num_features: 256}}
+        - {name: "s2a_short", type: "Conv1d", inputs: ["stem_pool"], params: {in_channels: 64, out_channels: 256, kernel_size: 1, stride: 1}}
+        - {name: "s2a_short_bn", type: "BatchNorm1d", inputs: ["s2a_short"], params: {num_features: 256}}
+        - {name: "s2a_add", type: "Add", inputs: ["s2a_bn3", "s2a_short_bn"], params: {activation: "relu"}}
+        - {name: "s2b_conv1", type: "Conv1d", inputs: ["s2a_add"], params: {in_channels: 256, out_channels: 64, kernel_size: 1, stride: 1}}
+        - {name: "s2b_bn1", type: "BatchNorm1d", inputs: ["s2b_conv1"], params: {num_features: 64, activation: "relu"}}
+        - {name: "s2b_conv2", type: "Conv1d", inputs: ["s2b_bn1"], params: {in_channels: 64, out_channels: 64, kernel_size: 3, padding: 1}}
+        - {name: "s2b_bn2", type: "BatchNorm1d", inputs: ["s2b_conv2"], params: {num_features: 64, activation: "relu"}}
+        - {name: "s2b_conv3", type: "Conv1d", inputs: ["s2b_bn2"], params: {in_channels: 64, out_channels: 256, kernel_size: 1}}
+        - {name: "s2b_bn3", type: "BatchNorm1d", inputs: ["s2b_conv3"], params: {num_features: 256}}
+        - {name: "s2b_add", type: "Add", inputs: ["s2b_bn3", "s2a_add"], params: {activation: "relu"}}
+        - {name: "s2c_conv1", type: "Conv1d", inputs: ["s2b_add"], params: {in_channels: 256, out_channels: 64, kernel_size: 1, stride: 1}}
+        - {name: "s2c_bn1", type: "BatchNorm1d", inputs: ["s2c_conv1"], params: {num_features: 64, activation: "relu"}}
+        - {name: "s2c_conv2", type: "Conv1d", inputs: ["s2c_bn1"], params: {in_channels: 64, out_channels: 64, kernel_size: 3, padding: 1}}
+        - {name: "s2c_bn2", type: "BatchNorm1d", inputs: ["s2c_conv2"], params: {num_features: 64, activation: "relu"}}
+        - {name: "s2c_conv3", type: "Conv1d", inputs: ["s2c_bn2"], params: {in_channels: 64, out_channels: 256, kernel_size: 1}}
+        - {name: "s2c_bn3", type: "BatchNorm1d", inputs: ["s2c_conv3"], params: {num_features: 256}}
+        - {name: "s2c_add", type: "Add", inputs: ["s2c_bn3", "s2b_add"], params: {activation: "relu"}}
+        - {name: "s3a_conv1", type: "Conv1d", inputs: ["s2c_add"], params: {in_channels: 256, out_channels: 128, kernel_size: 1, stride: 2}}
+        - {name: "s3a_bn1", type: "BatchNorm1d", inputs: ["s3a_conv1"], params: {num_features: 128, activation: "relu"}}
+        - {name: "s3a_conv2", type: "Conv1d", inputs: ["s3a_bn1"], params: {in_channels: 128, out_channels: 128, kernel_size: 3, padding: 1}}
+        - {name: "s3a_bn2", type: "BatchNorm1d", inputs: ["s3a_conv2"], params: {num_features: 128, activation: "relu"}}
+        - {name: "s3a_conv3", type: "Conv1d", inputs: ["s3a_bn2"], params: {in_channels: 128, out_channels: 512, kernel_size: 1}}
+        - {name: "s3a_bn3", type: "BatchNorm1d", inputs: ["s3a_conv3"], params: {num_features: 512}}
+        - {name: "s3a_short", type: "Conv1d", inputs: ["s2c_add"], params: {in_channels: 256, out_channels: 512, kernel_size: 1, stride: 2}}
+        - {name: "s3a_short_bn", type: "BatchNorm1d", inputs: ["s3a_short"], params: {num_features: 512}}
+        - {name: "s3a_add", type: "Add", inputs: ["s3a_bn3", "s3a_short_bn"], params: {activation: "relu"}}
+        - {name: "s3b_conv1", type: "Conv1d", inputs: ["s3a_add"], params: {in_channels: 512, out_channels: 128, kernel_size: 1, stride: 1}}
+        - {name: "s3b_bn1", type: "BatchNorm1d", inputs: ["s3b_conv1"], params: {num_features: 128, activation: "relu"}}
+        - {name: "s3b_conv2", type: "Conv1d", inputs: ["s3b_bn1"], params: {in_channels: 128, out_channels: 128, kernel_size: 3, padding: 1}}
+        - {name: "s3b_bn2", type: "BatchNorm1d", inputs: ["s3b_conv2"], params: {num_features: 128, activation: "relu"}}
+        - {name: "s3b_conv3", type: "Conv1d", inputs: ["s3b_bn2"], params: {in_channels: 128, out_channels: 512, kernel_size: 1}}
+        - {name: "s3b_bn3", type: "BatchNorm1d", inputs: ["s3b_conv3"], params: {num_features: 512}}
+        - {name: "s3b_add", type: "Add", inputs: ["s3b_bn3", "s3a_add"], params: {activation: "relu"}}
+        - {name: "s3c_conv1", type: "Conv1d", inputs: ["s3b_add"], params: {in_channels: 512, out_channels: 128, kernel_size: 1, stride: 1}}
+        - {name: "s3c_bn1", type: "BatchNorm1d", inputs: ["s3c_conv1"], params: {num_features: 128, activation: "relu"}}
+        - {name: "s3c_conv2", type: "Conv1d", inputs: ["s3c_bn1"], params: {in_channels: 128, out_channels: 128, kernel_size: 3, padding: 1}}
+        - {name: "s3c_bn2", type: "BatchNorm1d", inputs: ["s3c_conv2"], params: {num_features: 128, activation: "relu"}}
+        - {name: "s3c_conv3", type: "Conv1d", inputs: ["s3c_bn2"], params: {in_channels: 128, out_channels: 512, kernel_size: 1}}
+        - {name: "s3c_bn3", type: "BatchNorm1d", inputs: ["s3c_conv3"], params: {num_features: 512}}
+        - {name: "s3c_add", type: "Add", inputs: ["s3c_bn3", "s3b_add"], params: {activation: "relu"}}
+        - {name: "s3d_conv1", type: "Conv1d", inputs: ["s3c_add"], params: {in_channels: 512, out_channels: 128, kernel_size: 1, stride: 1}}
+        - {name: "s3d_bn1", type: "BatchNorm1d", inputs: ["s3d_conv1"], params: {num_features: 128, activation: "relu"}}
+        - {name: "s3d_conv2", type: "Conv1d", inputs: ["s3d_bn1"], params: {in_channels: 128, out_channels: 128, kernel_size: 3, padding: 1}}
+        - {name: "s3d_bn2", type: "BatchNorm1d", inputs: ["s3d_conv2"], params: {num_features: 128, activation: "relu"}}
+        - {name: "s3d_conv3", type: "Conv1d", inputs: ["s3d_bn2"], params: {in_channels: 128, out_channels: 512, kernel_size: 1}}
+        - {name: "s3d_bn3", type: "BatchNorm1d", inputs: ["s3d_conv3"], params: {num_features: 512}}
+        - {name: "s3d_add", type: "Add", inputs: ["s3d_bn3", "s3c_add"], params: {activation: "relu"}}
+        - {name: "s4a_conv1", type: "Conv1d", inputs: ["s3d_add"], params: {in_channels: 512, out_channels: 256, kernel_size: 1, stride: 2}}
+        - {name: "s4a_bn1", type: "BatchNorm1d", inputs: ["s4a_conv1"], params: {num_features: 256, activation: "relu"}}
+        - {name: "s4a_conv2", type: "Conv1d", inputs: ["s4a_bn1"], params: {in_channels: 256, out_channels: 256, kernel_size: 3, padding: 1}}
+        - {name: "s4a_bn2", type: "BatchNorm1d", inputs: ["s4a_conv2"], params: {num_features: 256, activation: "relu"}}
+        - {name: "s4a_conv3", type: "Conv1d", inputs: ["s4a_bn2"], params: {in_channels: 256, out_channels: 1024, kernel_size: 1}}
+        - {name: "s4a_bn3", type: "BatchNorm1d", inputs: ["s4a_conv3"], params: {num_features: 1024}}
+        - {name: "s4a_short", type: "Conv1d", inputs: ["s3d_add"], params: {in_channels: 512, out_channels: 1024, kernel_size: 1, stride: 2}}
+        - {name: "s4a_short_bn", type: "BatchNorm1d", inputs: ["s4a_short"], params: {num_features: 1024}}
+        - {name: "s4a_add", type: "Add", inputs: ["s4a_bn3", "s4a_short_bn"], params: {activation: "relu"}}
+        - {name: "s4b_conv1", type: "Conv1d", inputs: ["s4a_add"], params: {in_channels: 1024, out_channels: 256, kernel_size: 1, stride: 1}}
+        - {name: "s4b_bn1", type: "BatchNorm1d", inputs: ["s4b_conv1"], params: {num_features: 256, activation: "relu"}}
+        - {name: "s4b_conv2", type: "Conv1d", inputs: ["s4b_bn1"], params: {in_channels: 256, out_channels: 256, kernel_size: 3, padding: 1}}
+        - {name: "s4b_bn2", type: "BatchNorm1d", inputs: ["s4b_conv2"], params: {num_features: 256, activation: "relu"}}
+        - {name: "s4b_conv3", type: "Conv1d", inputs: ["s4b_bn2"], params: {in_channels: 256, out_channels: 1024, kernel_size: 1}}
+        - {name: "s4b_bn3", type: "BatchNorm1d", inputs: ["s4b_conv3"], params: {num_features: 1024}}
+        - {name: "s4b_add", type: "Add", inputs: ["s4b_bn3", "s4a_add"], params: {activation: "relu"}}
+        - {name: "s4c_conv1", type: "Conv1d", inputs: ["s4b_add"], params: {in_channels: 1024, out_channels: 256, kernel_size: 1, stride: 1}}
+        - {name: "s4c_bn1", type: "BatchNorm1d", inputs: ["s4c_conv1"], params: {num_features: 256, activation: "relu"}}
+        - {name: "s4c_conv2", type: "Conv1d", inputs: ["s4c_bn1"], params: {in_channels: 256, out_channels: 256, kernel_size: 3, padding: 1}}
+        - {name: "s4c_bn2", type: "BatchNorm1d", inputs: ["s4c_conv2"], params: {num_features: 256, activation: "relu"}}
+        - {name: "s4c_conv3", type: "Conv1d", inputs: ["s4c_bn2"], params: {in_channels: 256, out_channels: 1024, kernel_size: 1}}
+        - {name: "s4c_bn3", type: "BatchNorm1d", inputs: ["s4c_conv3"], params: {num_features: 1024}}
+        - {name: "s4c_add", type: "Add", inputs: ["s4c_bn3", "s4b_add"], params: {activation: "relu"}}
+        - {name: "s4d_conv1", type: "Conv1d", inputs: ["s4c_add"], params: {in_channels: 1024, out_channels: 256, kernel_size: 1, stride: 1}}
+        - {name: "s4d_bn1", type: "BatchNorm1d", inputs: ["s4d_conv1"], params: {num_features: 256, activation: "relu"}}
+        - {name: "s4d_conv2", type: "Conv1d", inputs: ["s4d_bn1"], params: {in_channels: 256, out_channels: 256, kernel_size: 3, padding: 1}}
+        - {name: "s4d_bn2", type: "BatchNorm1d", inputs: ["s4d_conv2"], params: {num_features: 256, activation: "relu"}}
+        - {name: "s4d_conv3", type: "Conv1d", inputs: ["s4d_bn2"], params: {in_channels: 256, out_channels: 1024, kernel_size: 1}}
+        - {name: "s4d_bn3", type: "BatchNorm1d", inputs: ["s4d_conv3"], params: {num_features: 1024}}
+        - {name: "s4d_add", type: "Add", inputs: ["s4d_bn3", "s4c_add"], params: {activation: "relu"}}
+        - {name: "s4e_conv1", type: "Conv1d", inputs: ["s4d_add"], params: {in_channels: 1024, out_channels: 256, kernel_size: 1, stride: 1}}
+        - {name: "s4e_bn1", type: "BatchNorm1d", inputs: ["s4e_conv1"], params: {num_features: 256, activation: "relu"}}
+        - {name: "s4e_conv2", type: "Conv1d", inputs: ["s4e_bn1"], params: {in_channels: 256, out_channels: 256, kernel_size: 3, padding: 1}}
+        - {name: "s4e_bn2", type: "BatchNorm1d", inputs: ["s4e_conv2"], params: {num_features: 256, activation: "relu"}}
+        - {name: "s4e_conv3", type: "Conv1d", inputs: ["s4e_bn2"], params: {in_channels: 256, out_channels: 1024, kernel_size: 1}}
+        - {name: "s4e_bn3", type: "BatchNorm1d", inputs: ["s4e_conv3"], params: {num_features: 1024}}
+        - {name: "s4e_add", type: "Add", inputs: ["s4e_bn3", "s4d_add"], params: {activation: "relu"}}
+        - {name: "s4f_conv1", type: "Conv1d", inputs: ["s4e_add"], params: {in_channels: 1024, out_channels: 256, kernel_size: 1, stride: 1}}
+        - {name: "s4f_bn1", type: "BatchNorm1d", inputs: ["s4f_conv1"], params: {num_features: 256, activation: "relu"}}
+        - {name: "s4f_conv2", type: "Conv1d", inputs: ["s4f_bn1"], params: {in_channels: 256, out_channels: 256, kernel_size: 3, padding: 1}}
+        - {name: "s4f_bn2", type: "BatchNorm1d", inputs: ["s4f_conv2"], params: {num_features: 256, activation: "relu"}}
+        - {name: "s4f_conv3", type: "Conv1d", inputs: ["s4f_bn2"], params: {in_channels: 256, out_channels: 1024, kernel_size: 1}}
+        - {name: "s4f_bn3", type: "BatchNorm1d", inputs: ["s4f_conv3"], params: {num_features: 1024}}
+        - {name: "s4f_add", type: "Add", inputs: ["s4f_bn3", "s4e_add"], params: {activation: "relu"}}
+        - {name: "s5a_conv1", type: "Conv1d", inputs: ["s4f_add"], params: {in_channels: 1024, out_channels: 512, kernel_size: 1, stride: 2}}
+        - {name: "s5a_bn1", type: "BatchNorm1d", inputs: ["s5a_conv1"], params: {num_features: 512, activation: "relu"}}
+        - {name: "s5a_conv2", type: "Conv1d", inputs: ["s5a_bn1"], params: {in_channels: 512, out_channels: 512, kernel_size: 3, padding: 1}}
+        - {name: "s5a_bn2", type: "BatchNorm1d", inputs: ["s5a_conv2"], params: {num_features: 512, activation: "relu"}}
+        - {name: "s5a_conv3", type: "Conv1d", inputs: ["s5a_bn2"], params: {in_channels: 512, out_channels: 2048, kernel_size: 1}}
+        - {name: "s5a_bn3", type: "BatchNorm1d", inputs: ["s5a_conv3"], params: {num_features: 2048}}
+        - {name: "s5a_short", type: "Conv1d", inputs: ["s4f_add"], params: {in_channels: 1024, out_channels: 2048, kernel_size: 1, stride: 2}}
+        - {name: "s5a_short_bn", type: "BatchNorm1d", inputs: ["s5a_short"], params: {num_features: 2048}}
+        - {name: "s5a_add", type: "Add", inputs: ["s5a_bn3", "s5a_short_bn"], params: {activation: "relu"}}
+        - {name: "s5b_conv1", type: "Conv1d", inputs: ["s5a_add"], params: {in_channels: 2048, out_channels: 512, kernel_size: 1, stride: 1}}
+        - {name: "s5b_bn1", type: "BatchNorm1d", inputs: ["s5b_conv1"], params: {num_features: 512, activation: "relu"}}
+        - {name: "s5b_conv2", type: "Conv1d", inputs: ["s5b_bn1"], params: {in_channels: 512, out_channels: 512, kernel_size: 3, padding: 1}}
+        - {name: "s5b_bn2", type: "BatchNorm1d", inputs: ["s5b_conv2"], params: {num_features: 512, activation: "relu"}}
+        - {name: "s5b_conv3", type: "Conv1d", inputs: ["s5b_bn2"], params: {in_channels: 512, out_channels: 2048, kernel_size: 1}}
+        - {name: "s5b_bn3", type: "BatchNorm1d", inputs: ["s5b_conv3"], params: {num_features: 2048}}
+        - {name: "s5b_add", type: "Add", inputs: ["s5b_bn3", "s5a_add"], params: {activation: "relu"}}
+        - {name: "s5c_conv1", type: "Conv1d", inputs: ["s5b_add"], params: {in_channels: 2048, out_channels: 512, kernel_size: 1, stride: 1}}
+        - {name: "s5c_bn1", type: "BatchNorm1d", inputs: ["s5c_conv1"], params: {num_features: 512, activation: "relu"}}
+        - {name: "s5c_conv2", type: "Conv1d", inputs: ["s5c_bn1"], params: {in_channels: 512, out_channels: 512, kernel_size: 3, padding: 1}}
+        - {name: "s5c_bn2", type: "BatchNorm1d", inputs: ["s5c_conv2"], params: {num_features: 512, activation: "relu"}}
+        - {name: "s5c_conv3", type: "Conv1d", inputs: ["s5c_bn2"], params: {in_channels: 512, out_channels: 2048, kernel_size: 1}}
+        - {name: "s5c_bn3", type: "BatchNorm1d", inputs: ["s5c_conv3"], params: {num_features: 2048}}
+        - {name: "s5c_add", type: "Add", inputs: ["s5c_bn3", "s5b_add"], params: {activation: "relu"}}
+        - {name: "gap", type: "Pooling", inputs: ["s5c_add"], params: {dim: 1, type: "global_avg"}}
+        - {name: "flatten", type: "Flatten", inputs: ["gap"]}
+        - {name: "fc", type: "Linear", inputs: ["flatten"], params: {in_features: 2048, out_features: "auto"}}
+      outputs: ["fc"]
+
+  - model_id: "ASCAD_InceptionV3"
+    architecture: "CNN"
+    architecture_args:
+      strict_graph_args: true
+      nodes:
+        - {name: "stem1", type: "Conv1d", inputs: ["input"], params: {in_channels: 1, out_channels: 32, kernel_size: 3, stride: 2, bias: false}}
+        - {name: "stem1_bn", type: "BatchNorm1d", inputs: ["stem1"], params: {num_features: 32, scale: false, activation: "relu"}}
+        - {name: "stem2", type: "Conv1d", inputs: ["stem1_bn"], params: {in_channels: 32, out_channels: 32, kernel_size: 3, bias: false}}
+        - {name: "stem2_bn", type: "BatchNorm1d", inputs: ["stem2"], params: {num_features: 32, scale: false, activation: "relu"}}
+        - {name: "stem3", type: "Conv1d", inputs: ["stem2_bn"], params: {in_channels: 32, out_channels: 64, kernel_size: 3, padding: 1, bias: false}}
+        - {name: "stem3_bn", type: "BatchNorm1d", inputs: ["stem3"], params: {num_features: 64, scale: false, activation: "relu"}}
+        - {name: "stem_pool1", type: "Pooling", inputs: ["stem3_bn"], params: {dim: 1, type: "max", kernel_size: 3, stride: 2}}
+        - {name: "stem4", type: "Conv1d", inputs: ["stem_pool1"], params: {in_channels: 64, out_channels: 80, kernel_size: 1, bias: false}}
+        - {name: "stem4_bn", type: "BatchNorm1d", inputs: ["stem4"], params: {num_features: 80, scale: false, activation: "relu"}}
+        - {name: "stem5", type: "Conv1d", inputs: ["stem4_bn"], params: {in_channels: 80, out_channels: 192, kernel_size: 3, bias: false}}
+        - {name: "stem5_bn", type: "BatchNorm1d", inputs: ["stem5"], params: {num_features: 192, scale: false, activation: "relu"}}
+        - {name: "stem_pool2", type: "Pooling", inputs: ["stem5_bn"], params: {dim: 1, type: "max", kernel_size: 3, stride: 2}}
+        - {name: "mixed0_b1", type: "Conv1d", inputs: ["stem_pool2"], params: {in_channels: 192, out_channels: 64, kernel_size: 1, bias: false}}
+        - {name: "mixed0_b1_bn", type: "BatchNorm1d", inputs: ["mixed0_b1"], params: {num_features: 64, scale: false, activation: "relu"}}
+        - {name: "mixed0_b5a", type: "Conv1d", inputs: ["stem_pool2"], params: {in_channels: 192, out_channels: 48, kernel_size: 1, bias: false}}
+        - {name: "mixed0_b5a_bn", type: "BatchNorm1d", inputs: ["mixed0_b5a"], params: {num_features: 48, scale: false, activation: "relu"}}
+        - {name: "mixed0_b5b", type: "Conv1d", inputs: ["mixed0_b5a_bn"], params: {in_channels: 48, out_channels: 64, kernel_size: 5, padding: 2, bias: false}}
+        - {name: "mixed0_b5b_bn", type: "BatchNorm1d", inputs: ["mixed0_b5b"], params: {num_features: 64, scale: false, activation: "relu"}}
+        - {name: "mixed0_b3a", type: "Conv1d", inputs: ["stem_pool2"], params: {in_channels: 192, out_channels: 64, kernel_size: 1, bias: false}}
+        - {name: "mixed0_b3a_bn", type: "BatchNorm1d", inputs: ["mixed0_b3a"], params: {num_features: 64, scale: false, activation: "relu"}}
+        - {name: "mixed0_b3b", type: "Conv1d", inputs: ["mixed0_b3a_bn"], params: {in_channels: 64, out_channels: 96, kernel_size: 3, padding: 1, bias: false}}
+        - {name: "mixed0_b3b_bn", type: "BatchNorm1d", inputs: ["mixed0_b3b"], params: {num_features: 96, scale: false, activation: "relu"}}
+        - {name: "mixed0_b3c", type: "Conv1d", inputs: ["mixed0_b3b_bn"], params: {in_channels: 96, out_channels: 96, kernel_size: 3, padding: 1, bias: false}}
+        - {name: "mixed0_b3c_bn", type: "BatchNorm1d", inputs: ["mixed0_b3c"], params: {num_features: 96, scale: false, activation: "relu"}}
+        - {name: "mixed0_pool", type: "Pooling", inputs: ["stem_pool2"], params: {dim: 1, type: "avg", kernel_size: 3, stride: 1, padding: 1, count_include_pad: false}}
+        - {name: "mixed0_bp", type: "Conv1d", inputs: ["mixed0_pool"], params: {in_channels: 192, out_channels: 32, kernel_size: 1, bias: false}}
+        - {name: "mixed0_bp_bn", type: "BatchNorm1d", inputs: ["mixed0_bp"], params: {num_features: 32, scale: false, activation: "relu"}}
+        - {name: "mixed0", type: "Concatenate", inputs: ["mixed0_b1_bn", "mixed0_b5b_bn", "mixed0_b3c_bn", "mixed0_bp_bn"]}
+        - {name: "mixed1_b1", type: "Conv1d", inputs: ["mixed0"], params: {in_channels: 256, out_channels: 64, kernel_size: 1, bias: false}}
+        - {name: "mixed1_b1_bn", type: "BatchNorm1d", inputs: ["mixed1_b1"], params: {num_features: 64, scale: false, activation: "relu"}}
+        - {name: "mixed1_b5a", type: "Conv1d", inputs: ["mixed0"], params: {in_channels: 256, out_channels: 48, kernel_size: 1, bias: false}}
+        - {name: "mixed1_b5a_bn", type: "BatchNorm1d", inputs: ["mixed1_b5a"], params: {num_features: 48, scale: false, activation: "relu"}}
+        - {name: "mixed1_b5b", type: "Conv1d", inputs: ["mixed1_b5a_bn"], params: {in_channels: 48, out_channels: 64, kernel_size: 5, padding: 2, bias: false}}
+        - {name: "mixed1_b5b_bn", type: "BatchNorm1d", inputs: ["mixed1_b5b"], params: {num_features: 64, scale: false, activation: "relu"}}
+        - {name: "mixed1_b3a", type: "Conv1d", inputs: ["mixed0"], params: {in_channels: 256, out_channels: 64, kernel_size: 1, bias: false}}
+        - {name: "mixed1_b3a_bn", type: "BatchNorm1d", inputs: ["mixed1_b3a"], params: {num_features: 64, scale: false, activation: "relu"}}
+        - {name: "mixed1_b3b", type: "Conv1d", inputs: ["mixed1_b3a_bn"], params: {in_channels: 64, out_channels: 96, kernel_size: 3, padding: 1, bias: false}}
+        - {name: "mixed1_b3b_bn", type: "BatchNorm1d", inputs: ["mixed1_b3b"], params: {num_features: 96, scale: false, activation: "relu"}}
+        - {name: "mixed1_b3c", type: "Conv1d", inputs: ["mixed1_b3b_bn"], params: {in_channels: 96, out_channels: 96, kernel_size: 3, padding: 1, bias: false}}
+        - {name: "mixed1_b3c_bn", type: "BatchNorm1d", inputs: ["mixed1_b3c"], params: {num_features: 96, scale: false, activation: "relu"}}
+        - {name: "mixed1_pool", type: "Pooling", inputs: ["mixed0"], params: {dim: 1, type: "avg", kernel_size: 3, stride: 1, padding: 1, count_include_pad: false}}
+        - {name: "mixed1_bp", type: "Conv1d", inputs: ["mixed1_pool"], params: {in_channels: 256, out_channels: 64, kernel_size: 1, bias: false}}
+        - {name: "mixed1_bp_bn", type: "BatchNorm1d", inputs: ["mixed1_bp"], params: {num_features: 64, scale: false, activation: "relu"}}
+        - {name: "mixed1", type: "Concatenate", inputs: ["mixed1_b1_bn", "mixed1_b5b_bn", "mixed1_b3c_bn", "mixed1_bp_bn"]}
+        - {name: "mixed2_b1", type: "Conv1d", inputs: ["mixed1"], params: {in_channels: 288, out_channels: 64, kernel_size: 1, bias: false}}
+        - {name: "mixed2_b1_bn", type: "BatchNorm1d", inputs: ["mixed2_b1"], params: {num_features: 64, scale: false, activation: "relu"}}
+        - {name: "mixed2_b5a", type: "Conv1d", inputs: ["mixed1"], params: {in_channels: 288, out_channels: 48, kernel_size: 1, bias: false}}
+        - {name: "mixed2_b5a_bn", type: "BatchNorm1d", inputs: ["mixed2_b5a"], params: {num_features: 48, scale: false, activation: "relu"}}
+        - {name: "mixed2_b5b", type: "Conv1d", inputs: ["mixed2_b5a_bn"], params: {in_channels: 48, out_channels: 64, kernel_size: 5, padding: 2, bias: false}}
+        - {name: "mixed2_b5b_bn", type: "BatchNorm1d", inputs: ["mixed2_b5b"], params: {num_features: 64, scale: false, activation: "relu"}}
+        - {name: "mixed2_b3a", type: "Conv1d", inputs: ["mixed1"], params: {in_channels: 288, out_channels: 64, kernel_size: 1, bias: false}}
+        - {name: "mixed2_b3a_bn", type: "BatchNorm1d", inputs: ["mixed2_b3a"], params: {num_features: 64, scale: false, activation: "relu"}}
+        - {name: "mixed2_b3b", type: "Conv1d", inputs: ["mixed2_b3a_bn"], params: {in_channels: 64, out_channels: 96, kernel_size: 3, padding: 1, bias: false}}
+        - {name: "mixed2_b3b_bn", type: "BatchNorm1d", inputs: ["mixed2_b3b"], params: {num_features: 96, scale: false, activation: "relu"}}
+        - {name: "mixed2_b3c", type: "Conv1d", inputs: ["mixed2_b3b_bn"], params: {in_channels: 96, out_channels: 96, kernel_size: 3, padding: 1, bias: false}}
+        - {name: "mixed2_b3c_bn", type: "BatchNorm1d", inputs: ["mixed2_b3c"], params: {num_features: 96, scale: false, activation: "relu"}}
+        - {name: "mixed2_pool", type: "Pooling", inputs: ["mixed1"], params: {dim: 1, type: "avg", kernel_size: 3, stride: 1, padding: 1, count_include_pad: false}}
+        - {name: "mixed2_bp", type: "Conv1d", inputs: ["mixed2_pool"], params: {in_channels: 288, out_channels: 64, kernel_size: 1, bias: false}}
+        - {name: "mixed2_bp_bn", type: "BatchNorm1d", inputs: ["mixed2_bp"], params: {num_features: 64, scale: false, activation: "relu"}}
+        - {name: "mixed2", type: "Concatenate", inputs: ["mixed2_b1_bn", "mixed2_b5b_bn", "mixed2_b3c_bn", "mixed2_bp_bn"]}
+        - {name: "mixed3_b3", type: "Conv1d", inputs: ["mixed2"], params: {in_channels: 288, out_channels: 384, kernel_size: 3, stride: 2, bias: false}}
+        - {name: "mixed3_b3_bn", type: "BatchNorm1d", inputs: ["mixed3_b3"], params: {num_features: 384, scale: false, activation: "relu"}}
+        - {name: "mixed3_bda", type: "Conv1d", inputs: ["mixed2"], params: {in_channels: 288, out_channels: 64, kernel_size: 1, bias: false}}
+        - {name: "mixed3_bda_bn", type: "BatchNorm1d", inputs: ["mixed3_bda"], params: {num_features: 64, scale: false, activation: "relu"}}
+        - {name: "mixed3_bdb", type: "Conv1d", inputs: ["mixed3_bda_bn"], params: {in_channels: 64, out_channels: 96, kernel_size: 3, padding: 1, bias: false}}
+        - {name: "mixed3_bdb_bn", type: "BatchNorm1d", inputs: ["mixed3_bdb"], params: {num_features: 96, scale: false, activation: "relu"}}
+        - {name: "mixed3_bdc", type: "Conv1d", inputs: ["mixed3_bdb_bn"], params: {in_channels: 96, out_channels: 96, kernel_size: 3, stride: 2, bias: false}}
+        - {name: "mixed3_bdc_bn", type: "BatchNorm1d", inputs: ["mixed3_bdc"], params: {num_features: 96, scale: false, activation: "relu"}}
+        - {name: "mixed3_pool", type: "Pooling", inputs: ["mixed2"], params: {dim: 1, type: "max", kernel_size: 3, stride: 2}}
+        - {name: "mixed3", type: "Concatenate", inputs: ["mixed3_b3_bn", "mixed3_bdc_bn", "mixed3_pool"]}
+        - {name: "mixed4_b1", type: "Conv1d", inputs: ["mixed3"], params: {in_channels: 768, out_channels: 192, kernel_size: 1, bias: false}}
+        - {name: "mixed4_b1_bn", type: "BatchNorm1d", inputs: ["mixed4_b1"], params: {num_features: 192, scale: false, activation: "relu"}}
+        - {name: "mixed4_b7a", type: "Conv1d", inputs: ["mixed3"], params: {in_channels: 768, out_channels: 128, kernel_size: 1, bias: false}}
+        - {name: "mixed4_b7a_bn", type: "BatchNorm1d", inputs: ["mixed4_b7a"], params: {num_features: 128, scale: false, activation: "relu"}}
+        - {name: "mixed4_b7b", type: "Conv1d", inputs: ["mixed4_b7a_bn"], params: {in_channels: 128, out_channels: 128, kernel_size: 7, padding: 3, bias: false}}
+        - {name: "mixed4_b7b_bn", type: "BatchNorm1d", inputs: ["mixed4_b7b"], params: {num_features: 128, scale: false, activation: "relu"}}
+        - {name: "mixed4_b7c", type: "Conv1d", inputs: ["mixed4_b7b_bn"], params: {in_channels: 128, out_channels: 192, kernel_size: 7, padding: 3, bias: false}}
+        - {name: "mixed4_b7c_bn", type: "BatchNorm1d", inputs: ["mixed4_b7c"], params: {num_features: 192, scale: false, activation: "relu"}}
+        - {name: "mixed4_bda", type: "Conv1d", inputs: ["mixed3"], params: {in_channels: 768, out_channels: 128, kernel_size: 1, bias: false}}
+        - {name: "mixed4_bda_bn", type: "BatchNorm1d", inputs: ["mixed4_bda"], params: {num_features: 128, scale: false, activation: "relu"}}
+        - {name: "mixed4_bdb", type: "Conv1d", inputs: ["mixed4_bda_bn"], params: {in_channels: 128, out_channels: 128, kernel_size: 7, padding: 3, bias: false}}
+        - {name: "mixed4_bdb_bn", type: "BatchNorm1d", inputs: ["mixed4_bdb"], params: {num_features: 128, scale: false, activation: "relu"}}
+        - {name: "mixed4_bdc", type: "Conv1d", inputs: ["mixed4_bdb_bn"], params: {in_channels: 128, out_channels: 128, kernel_size: 7, padding: 3, bias: false}}
+        - {name: "mixed4_bdc_bn", type: "BatchNorm1d", inputs: ["mixed4_bdc"], params: {num_features: 128, scale: false, activation: "relu"}}
+        - {name: "mixed4_bdd", type: "Conv1d", inputs: ["mixed4_bdc_bn"], params: {in_channels: 128, out_channels: 128, kernel_size: 7, padding: 3, bias: false}}
+        - {name: "mixed4_bdd_bn", type: "BatchNorm1d", inputs: ["mixed4_bdd"], params: {num_features: 128, scale: false, activation: "relu"}}
+        - {name: "mixed4_bde", type: "Conv1d", inputs: ["mixed4_bdd_bn"], params: {in_channels: 128, out_channels: 192, kernel_size: 7, padding: 3, bias: false}}
+        - {name: "mixed4_bde_bn", type: "BatchNorm1d", inputs: ["mixed4_bde"], params: {num_features: 192, scale: false, activation: "relu"}}
+        - {name: "mixed4_pool", type: "Pooling", inputs: ["mixed3"], params: {dim: 1, type: "avg", kernel_size: 3, stride: 1, padding: 1, count_include_pad: false}}
+        - {name: "mixed4_bp", type: "Conv1d", inputs: ["mixed4_pool"], params: {in_channels: 768, out_channels: 192, kernel_size: 1, bias: false}}
+        - {name: "mixed4_bp_bn", type: "BatchNorm1d", inputs: ["mixed4_bp"], params: {num_features: 192, scale: false, activation: "relu"}}
+        - {name: "mixed4", type: "Concatenate", inputs: ["mixed4_b1_bn", "mixed4_b7c_bn", "mixed4_bde_bn", "mixed4_bp_bn"]}
+        - {name: "mixed5_b1", type: "Conv1d", inputs: ["mixed4"], params: {in_channels: 768, out_channels: 192, kernel_size: 1, bias: false}}
+        - {name: "mixed5_b1_bn", type: "BatchNorm1d", inputs: ["mixed5_b1"], params: {num_features: 192, scale: false, activation: "relu"}}
+        - {name: "mixed5_b7a", type: "Conv1d", inputs: ["mixed4"], params: {in_channels: 768, out_channels: 160, kernel_size: 1, bias: false}}
+        - {name: "mixed5_b7a_bn", type: "BatchNorm1d", inputs: ["mixed5_b7a"], params: {num_features: 160, scale: false, activation: "relu"}}
+        - {name: "mixed5_b7b", type: "Conv1d", inputs: ["mixed5_b7a_bn"], params: {in_channels: 160, out_channels: 160, kernel_size: 7, padding: 3, bias: false}}
+        - {name: "mixed5_b7b_bn", type: "BatchNorm1d", inputs: ["mixed5_b7b"], params: {num_features: 160, scale: false, activation: "relu"}}
+        - {name: "mixed5_b7c", type: "Conv1d", inputs: ["mixed5_b7b_bn"], params: {in_channels: 160, out_channels: 192, kernel_size: 7, padding: 3, bias: false}}
+        - {name: "mixed5_b7c_bn", type: "BatchNorm1d", inputs: ["mixed5_b7c"], params: {num_features: 192, scale: false, activation: "relu"}}
+        - {name: "mixed5_bda", type: "Conv1d", inputs: ["mixed4"], params: {in_channels: 768, out_channels: 160, kernel_size: 1, bias: false}}
+        - {name: "mixed5_bda_bn", type: "BatchNorm1d", inputs: ["mixed5_bda"], params: {num_features: 160, scale: false, activation: "relu"}}
+        - {name: "mixed5_bdb", type: "Conv1d", inputs: ["mixed5_bda_bn"], params: {in_channels: 160, out_channels: 160, kernel_size: 7, padding: 3, bias: false}}
+        - {name: "mixed5_bdb_bn", type: "BatchNorm1d", inputs: ["mixed5_bdb"], params: {num_features: 160, scale: false, activation: "relu"}}
+        - {name: "mixed5_bdc", type: "Conv1d", inputs: ["mixed5_bdb_bn"], params: {in_channels: 160, out_channels: 160, kernel_size: 7, padding: 3, bias: false}}
+        - {name: "mixed5_bdc_bn", type: "BatchNorm1d", inputs: ["mixed5_bdc"], params: {num_features: 160, scale: false, activation: "relu"}}
+        - {name: "mixed5_bdd", type: "Conv1d", inputs: ["mixed5_bdc_bn"], params: {in_channels: 160, out_channels: 160, kernel_size: 7, padding: 3, bias: false}}
+        - {name: "mixed5_bdd_bn", type: "BatchNorm1d", inputs: ["mixed5_bdd"], params: {num_features: 160, scale: false, activation: "relu"}}
+        - {name: "mixed5_bde", type: "Conv1d", inputs: ["mixed5_bdd_bn"], params: {in_channels: 160, out_channels: 192, kernel_size: 7, padding: 3, bias: false}}
+        - {name: "mixed5_bde_bn", type: "BatchNorm1d", inputs: ["mixed5_bde"], params: {num_features: 192, scale: false, activation: "relu"}}
+        - {name: "mixed5_pool", type: "Pooling", inputs: ["mixed4"], params: {dim: 1, type: "avg", kernel_size: 3, stride: 1, padding: 1, count_include_pad: false}}
+        - {name: "mixed5_bp", type: "Conv1d", inputs: ["mixed5_pool"], params: {in_channels: 768, out_channels: 192, kernel_size: 1, bias: false}}
+        - {name: "mixed5_bp_bn", type: "BatchNorm1d", inputs: ["mixed5_bp"], params: {num_features: 192, scale: false, activation: "relu"}}
+        - {name: "mixed5", type: "Concatenate", inputs: ["mixed5_b1_bn", "mixed5_b7c_bn", "mixed5_bde_bn", "mixed5_bp_bn"]}
+        - {name: "mixed6_b1", type: "Conv1d", inputs: ["mixed5"], params: {in_channels: 768, out_channels: 192, kernel_size: 1, bias: false}}
+        - {name: "mixed6_b1_bn", type: "BatchNorm1d", inputs: ["mixed6_b1"], params: {num_features: 192, scale: false, activation: "relu"}}
+        - {name: "mixed6_b7a", type: "Conv1d", inputs: ["mixed5"], params: {in_channels: 768, out_channels: 160, kernel_size: 1, bias: false}}
+        - {name: "mixed6_b7a_bn", type: "BatchNorm1d", inputs: ["mixed6_b7a"], params: {num_features: 160, scale: false, activation: "relu"}}
+        - {name: "mixed6_b7b", type: "Conv1d", inputs: ["mixed6_b7a_bn"], params: {in_channels: 160, out_channels: 160, kernel_size: 7, padding: 3, bias: false}}
+        - {name: "mixed6_b7b_bn", type: "BatchNorm1d", inputs: ["mixed6_b7b"], params: {num_features: 160, scale: false, activation: "relu"}}
+        - {name: "mixed6_b7c", type: "Conv1d", inputs: ["mixed6_b7b_bn"], params: {in_channels: 160, out_channels: 192, kernel_size: 7, padding: 3, bias: false}}
+        - {name: "mixed6_b7c_bn", type: "BatchNorm1d", inputs: ["mixed6_b7c"], params: {num_features: 192, scale: false, activation: "relu"}}
+        - {name: "mixed6_bda", type: "Conv1d", inputs: ["mixed5"], params: {in_channels: 768, out_channels: 160, kernel_size: 1, bias: false}}
+        - {name: "mixed6_bda_bn", type: "BatchNorm1d", inputs: ["mixed6_bda"], params: {num_features: 160, scale: false, activation: "relu"}}
+        - {name: "mixed6_bdb", type: "Conv1d", inputs: ["mixed6_bda_bn"], params: {in_channels: 160, out_channels: 160, kernel_size: 7, padding: 3, bias: false}}
+        - {name: "mixed6_bdb_bn", type: "BatchNorm1d", inputs: ["mixed6_bdb"], params: {num_features: 160, scale: false, activation: "relu"}}
+        - {name: "mixed6_bdc", type: "Conv1d", inputs: ["mixed6_bdb_bn"], params: {in_channels: 160, out_channels: 160, kernel_size: 7, padding: 3, bias: false}}
+        - {name: "mixed6_bdc_bn", type: "BatchNorm1d", inputs: ["mixed6_bdc"], params: {num_features: 160, scale: false, activation: "relu"}}
+        - {name: "mixed6_bdd", type: "Conv1d", inputs: ["mixed6_bdc_bn"], params: {in_channels: 160, out_channels: 160, kernel_size: 7, padding: 3, bias: false}}
+        - {name: "mixed6_bdd_bn", type: "BatchNorm1d", inputs: ["mixed6_bdd"], params: {num_features: 160, scale: false, activation: "relu"}}
+        - {name: "mixed6_bde", type: "Conv1d", inputs: ["mixed6_bdd_bn"], params: {in_channels: 160, out_channels: 192, kernel_size: 7, padding: 3, bias: false}}
+        - {name: "mixed6_bde_bn", type: "BatchNorm1d", inputs: ["mixed6_bde"], params: {num_features: 192, scale: false, activation: "relu"}}
+        - {name: "mixed6_pool", type: "Pooling", inputs: ["mixed5"], params: {dim: 1, type: "avg", kernel_size: 3, stride: 1, padding: 1, count_include_pad: false}}
+        - {name: "mixed6_bp", type: "Conv1d", inputs: ["mixed6_pool"], params: {in_channels: 768, out_channels: 192, kernel_size: 1, bias: false}}
+        - {name: "mixed6_bp_bn", type: "BatchNorm1d", inputs: ["mixed6_bp"], params: {num_features: 192, scale: false, activation: "relu"}}
+        - {name: "mixed6", type: "Concatenate", inputs: ["mixed6_b1_bn", "mixed6_b7c_bn", "mixed6_bde_bn", "mixed6_bp_bn"]}
+        - {name: "mixed7_b1", type: "Conv1d", inputs: ["mixed6"], params: {in_channels: 768, out_channels: 192, kernel_size: 1, bias: false}}
+        - {name: "mixed7_b1_bn", type: "BatchNorm1d", inputs: ["mixed7_b1"], params: {num_features: 192, scale: false, activation: "relu"}}
+        - {name: "mixed7_b7a", type: "Conv1d", inputs: ["mixed6"], params: {in_channels: 768, out_channels: 192, kernel_size: 1, bias: false}}
+        - {name: "mixed7_b7a_bn", type: "BatchNorm1d", inputs: ["mixed7_b7a"], params: {num_features: 192, scale: false, activation: "relu"}}
+        - {name: "mixed7_b7b", type: "Conv1d", inputs: ["mixed7_b7a_bn"], params: {in_channels: 192, out_channels: 192, kernel_size: 7, padding: 3, bias: false}}
+        - {name: "mixed7_b7b_bn", type: "BatchNorm1d", inputs: ["mixed7_b7b"], params: {num_features: 192, scale: false, activation: "relu"}}
+        - {name: "mixed7_b7c", type: "Conv1d", inputs: ["mixed7_b7b_bn"], params: {in_channels: 192, out_channels: 192, kernel_size: 7, padding: 3, bias: false}}
+        - {name: "mixed7_b7c_bn", type: "BatchNorm1d", inputs: ["mixed7_b7c"], params: {num_features: 192, scale: false, activation: "relu"}}
+        - {name: "mixed7_bda", type: "Conv1d", inputs: ["mixed6"], params: {in_channels: 768, out_channels: 192, kernel_size: 1, bias: false}}
+        - {name: "mixed7_bda_bn", type: "BatchNorm1d", inputs: ["mixed7_bda"], params: {num_features: 192, scale: false, activation: "relu"}}
+        - {name: "mixed7_bdb", type: "Conv1d", inputs: ["mixed7_bda_bn"], params: {in_channels: 192, out_channels: 192, kernel_size: 7, padding: 3, bias: false}}
+        - {name: "mixed7_bdb_bn", type: "BatchNorm1d", inputs: ["mixed7_bdb"], params: {num_features: 192, scale: false, activation: "relu"}}
+        - {name: "mixed7_bdc", type: "Conv1d", inputs: ["mixed7_bdb_bn"], params: {in_channels: 192, out_channels: 192, kernel_size: 7, padding: 3, bias: false}}
+        - {name: "mixed7_bdc_bn", type: "BatchNorm1d", inputs: ["mixed7_bdc"], params: {num_features: 192, scale: false, activation: "relu"}}
+        - {name: "mixed7_bdd", type: "Conv1d", inputs: ["mixed7_bdc_bn"], params: {in_channels: 192, out_channels: 192, kernel_size: 7, padding: 3, bias: false}}
+        - {name: "mixed7_bdd_bn", type: "BatchNorm1d", inputs: ["mixed7_bdd"], params: {num_features: 192, scale: false, activation: "relu"}}
+        - {name: "mixed7_bde", type: "Conv1d", inputs: ["mixed7_bdd_bn"], params: {in_channels: 192, out_channels: 192, kernel_size: 7, padding: 3, bias: false}}
+        - {name: "mixed7_bde_bn", type: "BatchNorm1d", inputs: ["mixed7_bde"], params: {num_features: 192, scale: false, activation: "relu"}}
+        - {name: "mixed7_pool", type: "Pooling", inputs: ["mixed6"], params: {dim: 1, type: "avg", kernel_size: 3, stride: 1, padding: 1, count_include_pad: false}}
+        - {name: "mixed7_bp", type: "Conv1d", inputs: ["mixed7_pool"], params: {in_channels: 768, out_channels: 192, kernel_size: 1, bias: false}}
+        - {name: "mixed7_bp_bn", type: "BatchNorm1d", inputs: ["mixed7_bp"], params: {num_features: 192, scale: false, activation: "relu"}}
+        - {name: "mixed7", type: "Concatenate", inputs: ["mixed7_b1_bn", "mixed7_b7c_bn", "mixed7_bde_bn", "mixed7_bp_bn"]}
+        - {name: "mixed8_b3a", type: "Conv1d", inputs: ["mixed7"], params: {in_channels: 768, out_channels: 192, kernel_size: 1, bias: false}}
+        - {name: "mixed8_b3a_bn", type: "BatchNorm1d", inputs: ["mixed8_b3a"], params: {num_features: 192, scale: false, activation: "relu"}}
+        - {name: "mixed8_b3b", type: "Conv1d", inputs: ["mixed8_b3a_bn"], params: {in_channels: 192, out_channels: 320, kernel_size: 3, stride: 2, bias: false}}
+        - {name: "mixed8_b3b_bn", type: "BatchNorm1d", inputs: ["mixed8_b3b"], params: {num_features: 320, scale: false, activation: "relu"}}
+        - {name: "mixed8_b7a", type: "Conv1d", inputs: ["mixed7"], params: {in_channels: 768, out_channels: 192, kernel_size: 1, bias: false}}
+        - {name: "mixed8_b7a_bn", type: "BatchNorm1d", inputs: ["mixed8_b7a"], params: {num_features: 192, scale: false, activation: "relu"}}
+        - {name: "mixed8_b7b", type: "Conv1d", inputs: ["mixed8_b7a_bn"], params: {in_channels: 192, out_channels: 192, kernel_size: 7, padding: 3, bias: false}}
+        - {name: "mixed8_b7b_bn", type: "BatchNorm1d", inputs: ["mixed8_b7b"], params: {num_features: 192, scale: false, activation: "relu"}}
+        - {name: "mixed8_b7c", type: "Conv1d", inputs: ["mixed8_b7b_bn"], params: {in_channels: 192, out_channels: 192, kernel_size: 7, padding: 3, bias: false}}
+        - {name: "mixed8_b7c_bn", type: "BatchNorm1d", inputs: ["mixed8_b7c"], params: {num_features: 192, scale: false, activation: "relu"}}
+        - {name: "mixed8_b7d", type: "Conv1d", inputs: ["mixed8_b7c_bn"], params: {in_channels: 192, out_channels: 192, kernel_size: 3, stride: 2, bias: false}}
+        - {name: "mixed8_b7d_bn", type: "BatchNorm1d", inputs: ["mixed8_b7d"], params: {num_features: 192, scale: false, activation: "relu"}}
+        - {name: "mixed8_pool", type: "Pooling", inputs: ["mixed7"], params: {dim: 1, type: "max", kernel_size: 3, stride: 2}}
+        - {name: "mixed8", type: "Concatenate", inputs: ["mixed8_b3b_bn", "mixed8_b7d_bn", "mixed8_pool"]}
+        - {name: "mixed9_b1", type: "Conv1d", inputs: ["mixed8"], params: {in_channels: 1280, out_channels: 320, kernel_size: 1, bias: false}}
+        - {name: "mixed9_b1_bn", type: "BatchNorm1d", inputs: ["mixed9_b1"], params: {num_features: 320, scale: false, activation: "relu"}}
+        - {name: "mixed9_b3", type: "Conv1d", inputs: ["mixed8"], params: {in_channels: 1280, out_channels: 384, kernel_size: 1, bias: false}}
+        - {name: "mixed9_b3_bn", type: "BatchNorm1d", inputs: ["mixed9_b3"], params: {num_features: 384, scale: false, activation: "relu"}}
+        - {name: "mixed9_b3a", type: "Conv1d", inputs: ["mixed9_b3_bn"], params: {in_channels: 384, out_channels: 384, kernel_size: 3, padding: 1, bias: false}}
+        - {name: "mixed9_b3a_bn", type: "BatchNorm1d", inputs: ["mixed9_b3a"], params: {num_features: 384, scale: false, activation: "relu"}}
+        - {name: "mixed9_b3b", type: "Conv1d", inputs: ["mixed9_b3_bn"], params: {in_channels: 384, out_channels: 384, kernel_size: 3, padding: 1, bias: false}}
+        - {name: "mixed9_b3b_bn", type: "BatchNorm1d", inputs: ["mixed9_b3b"], params: {num_features: 384, scale: false, activation: "relu"}}
+        - {name: "mixed9_bda", type: "Conv1d", inputs: ["mixed8"], params: {in_channels: 1280, out_channels: 448, kernel_size: 1, bias: false}}
+        - {name: "mixed9_bda_bn", type: "BatchNorm1d", inputs: ["mixed9_bda"], params: {num_features: 448, scale: false, activation: "relu"}}
+        - {name: "mixed9_bdb", type: "Conv1d", inputs: ["mixed9_bda_bn"], params: {in_channels: 448, out_channels: 384, kernel_size: 3, padding: 1, bias: false}}
+        - {name: "mixed9_bdb_bn", type: "BatchNorm1d", inputs: ["mixed9_bdb"], params: {num_features: 384, scale: false, activation: "relu"}}
+        - {name: "mixed9_bdc", type: "Conv1d", inputs: ["mixed9_bdb_bn"], params: {in_channels: 384, out_channels: 384, kernel_size: 3, padding: 1, bias: false}}
+        - {name: "mixed9_bdc_bn", type: "BatchNorm1d", inputs: ["mixed9_bdc"], params: {num_features: 384, scale: false, activation: "relu"}}
+        - {name: "mixed9_bdd", type: "Conv1d", inputs: ["mixed9_bdb_bn"], params: {in_channels: 384, out_channels: 384, kernel_size: 3, padding: 1, bias: false}}
+        - {name: "mixed9_bdd_bn", type: "BatchNorm1d", inputs: ["mixed9_bdd"], params: {num_features: 384, scale: false, activation: "relu"}}
+        - {name: "mixed9_pool", type: "Pooling", inputs: ["mixed8"], params: {dim: 1, type: "avg", kernel_size: 3, stride: 1, padding: 1, count_include_pad: false}}
+        - {name: "mixed9_bp", type: "Conv1d", inputs: ["mixed9_pool"], params: {in_channels: 1280, out_channels: 192, kernel_size: 1, bias: false}}
+        - {name: "mixed9_bp_bn", type: "BatchNorm1d", inputs: ["mixed9_bp"], params: {num_features: 192, scale: false, activation: "relu"}}
+        - {name: "mixed9", type: "Concatenate", inputs: ["mixed9_b1_bn", "mixed9_b3a_bn", "mixed9_b3b_bn", "mixed9_bdc_bn", "mixed9_bdd_bn", "mixed9_bp_bn"]}
+        - {name: "mixed10_b1", type: "Conv1d", inputs: ["mixed9"], params: {in_channels: 2048, out_channels: 320, kernel_size: 1, bias: false}}
+        - {name: "mixed10_b1_bn", type: "BatchNorm1d", inputs: ["mixed10_b1"], params: {num_features: 320, scale: false, activation: "relu"}}
+        - {name: "mixed10_b3", type: "Conv1d", inputs: ["mixed9"], params: {in_channels: 2048, out_channels: 384, kernel_size: 1, bias: false}}
+        - {name: "mixed10_b3_bn", type: "BatchNorm1d", inputs: ["mixed10_b3"], params: {num_features: 384, scale: false, activation: "relu"}}
+        - {name: "mixed10_b3a", type: "Conv1d", inputs: ["mixed10_b3_bn"], params: {in_channels: 384, out_channels: 384, kernel_size: 3, padding: 1, bias: false}}
+        - {name: "mixed10_b3a_bn", type: "BatchNorm1d", inputs: ["mixed10_b3a"], params: {num_features: 384, scale: false, activation: "relu"}}
+        - {name: "mixed10_b3b", type: "Conv1d", inputs: ["mixed10_b3_bn"], params: {in_channels: 384, out_channels: 384, kernel_size: 3, padding: 1, bias: false}}
+        - {name: "mixed10_b3b_bn", type: "BatchNorm1d", inputs: ["mixed10_b3b"], params: {num_features: 384, scale: false, activation: "relu"}}
+        - {name: "mixed10_bda", type: "Conv1d", inputs: ["mixed9"], params: {in_channels: 2048, out_channels: 448, kernel_size: 1, bias: false}}
+        - {name: "mixed10_bda_bn", type: "BatchNorm1d", inputs: ["mixed10_bda"], params: {num_features: 448, scale: false, activation: "relu"}}
+        - {name: "mixed10_bdb", type: "Conv1d", inputs: ["mixed10_bda_bn"], params: {in_channels: 448, out_channels: 384, kernel_size: 3, padding: 1, bias: false}}
+        - {name: "mixed10_bdb_bn", type: "BatchNorm1d", inputs: ["mixed10_bdb"], params: {num_features: 384, scale: false, activation: "relu"}}
+        - {name: "mixed10_bdc", type: "Conv1d", inputs: ["mixed10_bdb_bn"], params: {in_channels: 384, out_channels: 384, kernel_size: 3, padding: 1, bias: false}}
+        - {name: "mixed10_bdc_bn", type: "BatchNorm1d", inputs: ["mixed10_bdc"], params: {num_features: 384, scale: false, activation: "relu"}}
+        - {name: "mixed10_bdd", type: "Conv1d", inputs: ["mixed10_bdb_bn"], params: {in_channels: 384, out_channels: 384, kernel_size: 3, padding: 1, bias: false}}
+        - {name: "mixed10_bdd_bn", type: "BatchNorm1d", inputs: ["mixed10_bdd"], params: {num_features: 384, scale: false, activation: "relu"}}
+        - {name: "mixed10_pool", type: "Pooling", inputs: ["mixed9"], params: {dim: 1, type: "avg", kernel_size: 3, stride: 1, padding: 1, count_include_pad: false}}
+        - {name: "mixed10_bp", type: "Conv1d", inputs: ["mixed10_pool"], params: {in_channels: 2048, out_channels: 192, kernel_size: 1, bias: false}}
+        - {name: "mixed10_bp_bn", type: "BatchNorm1d", inputs: ["mixed10_bp"], params: {num_features: 192, scale: false, activation: "relu"}}
+        - {name: "mixed10", type: "Concatenate", inputs: ["mixed10_b1_bn", "mixed10_b3a_bn", "mixed10_b3b_bn", "mixed10_bdc_bn", "mixed10_bdd_bn", "mixed10_bp_bn"]}
+        - {name: "gap", type: "Pooling", inputs: ["mixed10"], params: {dim: 1, type: "global_avg"}}
+        - {name: "flatten", type: "Flatten", inputs: ["gap"]}
+        - {name: "fc", type: "Linear", inputs: ["flatten"], params: {in_features: 2048, out_features: "auto"}}
+      outputs: ["fc"]
+
+  - model_id: "ASCAD_MLPbase"
+    architecture: "MLP"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Flatten: {}
+        - Linear: {in_features: 700, out_features: 200, activation: "relu"}
+        - Linear: {in_features: 200, out_features: 200, activation: "relu"}
+        - Linear: {in_features: 200, out_features: 200, activation: "relu"}
+        - Linear: {in_features: 200, out_features: 200, activation: "relu"}
+        - Linear: {in_features: 200, out_features: 200, activation: "relu"}
+        - Linear: {in_features: 200, out_features: "auto"}
+
+  - model_id: "ASCAD_MLPbest"
+    architecture: "MLP"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Flatten: {}
+        - Linear: {in_features: 700, out_features: 200, activation: "relu"}
+        - Linear: {in_features: 200, out_features: 200, activation: "relu"}
+        - Linear: {in_features: 200, out_features: 200, activation: "relu"}
+        - Linear: {in_features: 200, out_features: 200, activation: "relu"}
+        - Linear: {in_features: 200, out_features: 200, activation: "relu"}
+        - Linear: {in_features: 200, out_features: "auto"}
+
+  - model_id: "ASCAD_MLP_tanh"
+    architecture: "MLP"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Flatten: {}
+        - Linear: {in_features: 700, out_features: 200, activation: "tanh"}
+        - Linear: {in_features: 200, out_features: 200, activation: "tanh"}
+        - Linear: {in_features: 200, out_features: 200, activation: "tanh"}
+        - Linear: {in_features: 200, out_features: 200, activation: "tanh"}
+        - Linear: {in_features: 200, out_features: 200, activation: "tanh"}
+        - Linear: {in_features: 200, out_features: "auto"}
+
+  - model_id: "ASCAD_MLP_sigmoid"
+    architecture: "MLP"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Flatten: {}
+        - Linear: {in_features: 700, out_features: 200, activation: "sigmoid"}
+        - Linear: {in_features: 200, out_features: 200, activation: "sigmoid"}
+        - Linear: {in_features: 200, out_features: 200, activation: "sigmoid"}
+        - Linear: {in_features: 200, out_features: 200, activation: "sigmoid"}
+        - Linear: {in_features: 200, out_features: 200, activation: "sigmoid"}
+        - Linear: {in_features: 200, out_features: "auto"}
+
+  - model_id: "ASCAD_MLP_softsign"
+    architecture: "MLP"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Flatten: {}
+        - Linear: {in_features: 700, out_features: 200, activation: "softsign"}
+        - Linear: {in_features: 200, out_features: 200, activation: "softsign"}
+        - Linear: {in_features: 200, out_features: 200, activation: "softsign"}
+        - Linear: {in_features: 200, out_features: 200, activation: "softsign"}
+        - Linear: {in_features: 200, out_features: 200, activation: "softsign"}
+        - Linear: {in_features: 200, out_features: "auto"}
+
+  - model_id: "ASCAD_MLP_softplus"
+    architecture: "MLP"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Flatten: {}
+        - Linear: {in_features: 700, out_features: 200, activation: "softplus"}
+        - Linear: {in_features: 200, out_features: 200, activation: "softplus"}
+        - Linear: {in_features: 200, out_features: 200, activation: "softplus"}
+        - Linear: {in_features: 200, out_features: 200, activation: "softplus"}
+        - Linear: {in_features: 200, out_features: 200, activation: "softplus"}
+        - Linear: {in_features: 200, out_features: "auto"}
+
+  - model_id: "ASCAD_MLP_softmax"
+    architecture: "MLP"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Flatten: {}
+        - Linear: {in_features: 700, out_features: 200, activation: "softmax"}
+        - Linear: {in_features: 200, out_features: 200, activation: "softmax"}
+        - Linear: {in_features: 200, out_features: 200, activation: "softmax"}
+        - Linear: {in_features: 200, out_features: 200, activation: "softmax"}
+        - Linear: {in_features: 200, out_features: 200, activation: "softmax"}
+        - Linear: {in_features: 200, out_features: "auto"}
+
+  - model_id: "ASCAD_MLP_linear"
+    architecture: "MLP"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Flatten: {}
+        - Linear: {in_features: 700, out_features: 200, activation: "linear"}
+        - Linear: {in_features: 200, out_features: 200, activation: "linear"}
+        - Linear: {in_features: 200, out_features: 200, activation: "linear"}
+        - Linear: {in_features: 200, out_features: 200, activation: "linear"}
+        - Linear: {in_features: 200, out_features: 200, activation: "linear"}
+        - Linear: {in_features: 200, out_features: "auto"}
+
+  - model_id: "ASCAD_MLP_hard_sigmoid"
+    architecture: "MLP"
+    architecture_args:
+      strict_graph_args: true
+      layers:
+        - Flatten: {}
+        - Linear: {in_features: 700, out_features: 200, activation: "hard_sigmoid"}
+        - Linear: {in_features: 200, out_features: 200, activation: "hard_sigmoid"}
+        - Linear: {in_features: 200, out_features: 200, activation: "hard_sigmoid"}
+        - Linear: {in_features: 200, out_features: 200, activation: "hard_sigmoid"}
+        - Linear: {in_features: 200, out_features: 200, activation: "hard_sigmoid"}
+        - Linear: {in_features: 200, out_features: "auto"}
+
+  - model_id: "ASCAD_SNN"
+    architecture: "MLP"
+    architecture_args:
+      strict_graph_args: true
+      weight_init:
+        pytorch: {name: "normal", args: {mean: 0.0, std: 1.0}}
+        keras: {name: "random_normal", args: {mean: 0.0, stddev: 1.0}}
+      layers:
+        - Flatten: {}
+        - Linear: {in_features: 700, out_features: 200, activation: "selu"}
+        - Linear: {in_features: 200, out_features: 200, activation: "selu"}
+        - Linear: {in_features: 200, out_features: 200, activation: "selu"}
+        - Linear: {in_features: 200, out_features: 200, activation: "selu"}
+        - Linear: {in_features: 200, out_features: 200, activation: "selu"}
+        - Linear: {in_features: 200, out_features: "auto"}
+
+trainer:
+  early_stopping:
+    enabled: false
+    monitor_metric: guessing_entropy
+    patience: 7
+    min_delta: 0.0
+
+  epochs: [20, 50, 100, 200, 400, 600, 800]
+
+  batch_size: [100]
+  precision: default
+  loss:
+    type: CrossEntropyLoss
+    args:
+      reduction: mean
+      from_logits: false
+      label_smoothing:
+
+  optimizer:
+    - type: RMSprop
+      learning_rate: [1.0e-5]
+      scheduler:
+        type: none
+
+      weight_decay: 0.0
+
+  evaluation:
+    output_transformation:
+      type: Softmax
+      args:
+        dim:
+
+metrics_to_log:
+
+  - mean_attack_rank_curve
+  - mean_accuracy
+
+  - mean_fit_time_{s}
+  - training_objective
+  - validation_objective
+
+paths:
+  artifacts_root:   "artifacts/{{env}}/generated_models/{{model_name}}"
+  data_out:         "artifacts/{{env}}/generated_models/{{model_name}}/data/{{dataset_alias}}.h5"
+  test_data:        "artifacts/{{env}}/generated_models/{{model_name}}/data/test.h5"
+  model_out:        "artifacts/{{env}}/generated_models/{{model_name}}/model"
+  logs:             "artifacts/{{env}}/generated_models/{{model_name}}/logs"
+  model_graphs:     "artifacts/{{env}}/generated_models/{{model_name}}/graphs"
+  checkpoints:      "artifacts/{{env}}/generated_models/{{model_name}}/checkpoints"
+  params_out:       "artifacts/{{env}}/generated_models/{{model_name}}/config/{{model_name}}_params.yaml"
+  device:       "artifacts/{{env}}/generated_models/{{model_name}}"
+  data:             "artifacts/{{env}}/generated_models/{{model_name}}/data"
+  metrics:          "artifacts/{{env}}/generated_models/{{model_name}}/metrics/attack_metrics"
+  cross_validation: "artifacts/{{env}}/generated_models/{{model_name}}/cross_validation"
+  key_recovery:     "artifacts/{{env}}/generated_models/{{model_name}}/metrics/key_recovery"
+  test:             "artifacts/{{env}}/generated_models/{{model_name}}/test"
+  generated_models: "artifacts/{{env}}/generated_models"
+  tmux_logs:        "artifacts/{{env}}/tmux_logs"
+  model_preview:    "artifacts/{{env}}/model_preview"
+  params:           "config/params.yaml"
+  graphs:           "graphs"

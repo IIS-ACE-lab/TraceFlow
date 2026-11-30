@@ -201,9 +201,9 @@ test('EXPERIMENT SETTINGS: a search kept across a reload asks for every file aga
 test('FIND MODEL: every field the runs hold, grouped by where the filter finds it, ticked to a condition', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-pf-'));
   const file = path.join(dir, 'model_filter.yaml');
-  fs.writeFileSync(file, 'model_filter:\n  match: all\n  status: DONE\n  where:\n    - path: batches\n      contains: fig26\n');
-  const data = { runs: 3, operators: [], where: [{ path: 'batches', contains: 'fig26' }], fields: [
-    { path: 'batches', source: 'registry', kind: 'list', runs: 3, varies: true, values: ['fig20', 'fig26'], more: 0 },
+  fs.writeFileSync(file, 'model_filter:\n  match: all\n  status: DONE\n  where:\n    - path: batches\n      contains: peony\n');
+  const data = { runs: 3, operators: [], where: [{ path: 'batches', contains: 'peony' }], fields: [
+    { path: 'batches', source: 'registry', kind: 'list', runs: 3, varies: true, values: ['lupin', 'peony'], more: 0 },
     { path: 'trainer.epochs', source: 'sweep', kind: 'number', runs: 3, varies: true, values: [20, 50, 100], more: 0 },
     { path: 'data.name', source: 'snapshot', kind: 'text', runs: 3, varies: true, values: ['ascad'], more: 0 }] };
   const first = render(file, [['model_filter']]);
@@ -213,7 +213,7 @@ test('FIND MODEL: every field the runs hold, grouped by where the filter finds i
   assert.match(html, /<button data-findmodels="P" data-file="[^"]*model_filter.yaml"[^>]*>Find Models \(1 ticked\)<\/button>/);
   assert.doesNotMatch(html, /Find models<\/button>/);                                          // the old button: gone
   assert.match(html, /<summary[^>]*>Registry <small[^>]*>1 fields, 1 differ between runs · 1 ticked<\/small><\/summary>/);
-  assert.match(html, /<div class="field mfrow on"><input type="checkbox" data-mfcheck="batches" checked><span class="readonly mf-path"[^>]*>batches<\/span><select class="val mf-op" data-mfop="0"[^>]*><option value="contains" selected[^>]*>contains<\/option><option value="count"[^>]*>count<\/option><option value="exists"[^>]*>exists<\/option><\/select><select class="val" data-mfsel="1" data-mfi="0"><option value="0">fig20<\/option><option value="1" selected>fig26<\/option><\/select><\/div>/);
+  assert.match(html, /<div class="field mfrow on"><input type="checkbox" data-mfcheck="batches" checked><span class="readonly mf-path"[^>]*>batches<\/span><select class="val mf-op" data-mfop="0"[^>]*><option value="contains" selected[^>]*>contains<\/option><option value="count"[^>]*>count<\/option><option value="exists"[^>]*>exists<\/option><\/select><select class="val" data-mfsel="1" data-mfi="0"><option value="0">lupin<\/option><option value="1" selected>peony<\/option><\/select><\/div>/);
   assert.match(html, /<div class="field mfrow varies"><input type="checkbox" data-mfcheck="trainer.epochs"><span class="readonly mf-path"[^>]*>trainer.epochs<\/span><small class="note mf-vals">20, 50, 100<\/small><\/div>/);
   assert.match(html, /<summary[^>]*>Snapshot <small[^>]*>1 fields, 1 differ between runs<\/small><\/summary><\/details>/);  // closed: not drawn
 });
@@ -432,7 +432,7 @@ test('QUEUES: Set Params and Set Queue open that file\'s form under Experiment S
   const file = path.join(dir, 'params.yaml');
   const queue = path.join(dir, 'experiment_queue.yaml');
   fs.writeFileSync(file, 'seed: 42\n');
-  fs.writeFileSync(queue, 'fig2:\n  - make orchestrate ENV=dev PROJECT=P DATASET=ascad MODEL_ID=A\n');
+  fs.writeFileSync(queue, 'bluet:\n  - make orchestrate ENV=dev PROJECT=P DATASET=ascad MODEL_ID=A\n');
   const configs = [{ file: 'params.yaml', path: file }, { file: 'experiment_queue.yaml', path: queue }];
   const r = render(file, [], [], { open: { 'p:P': true, 'q:P': true } }, { configs });
   assert.match(r.html, /<button data-setconfig="[^"]*params.yaml" data-project="P"[^>]*>Set Params<\/button><button data-setconfig="[^"]*experiment_queue.yaml" data-project="P"[^>]*>Set Queue<\/button>/);
@@ -494,14 +494,14 @@ test('Housekeeping: ENV, MODEL_ID, DATASET, STATUS, BATCH are menus of the runs\
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-'));
   const file = path.join(dir, 'params.yaml');
   fs.writeFileSync(file, 'seed: 42\n');
-  const housekeeping = { runs: [], total: 2, error: '', note: '', filters: { MODEL_ID: 'OLD_CNN', BATCH: 'fig2,fig24' },
-    options: { ENV: ['dev', 'staging', 'prod'], MODEL_ID: ['MLP', 'OLD_CNN'], DATASET: ['ascad'], STATUS: ['done', 'failed'], BATCH: ['fig2', 'fig24'] } };
+  const housekeeping = { runs: [], total: 2, error: '', note: '', filters: { MODEL_ID: 'OLD_CNN', BATCH: 'bluet,oxlip' },
+    options: { ENV: ['dev', 'staging', 'prod'], MODEL_ID: ['MLP', 'OLD_CNN'], DATASET: ['ascad'], STATUS: ['done', 'failed'], BATCH: ['bluet', 'oxlip'] } };
   const { html } = render(file, [], [], { open: { 'p:P': true, 'h:P': true } }, { housekeeping });
   for (const k of ['ENV', 'MODEL_ID', 'DATASET', 'STATUS', 'BATCH']) assert.match(html, new RegExp(`<select data-delfilter="P\\|${k}"><option value=""`));
   for (const k of ['NAME', 'PARAM']) assert.match(html, new RegExp(`<input data-delfilter="P\\|${k}"`));
   assert.match(html, /<select data-delfilter="P\|MODEL_ID"><option value="">any<\/option><option value="MLP">MLP<\/option><option value="OLD_CNN" selected>OLD_CNN<\/option><\/select>/);
   // a typed list of alternatives (an older filter) stays chosen, as its own entry
-  assert.match(html, /<select data-delfilter="P\|BATCH"><option value="">any<\/option><option value="fig2,fig24" selected>fig2,fig24<\/option>/);
+  assert.match(html, /<select data-delfilter="P\|BATCH"><option value="">any<\/option><option value="bluet,oxlip" selected>bluet,oxlip<\/option>/);
   assert.match(html, /<select data-delfilter="P\|ENV"><option value="" selected>any<\/option>/);
 });
 
@@ -911,20 +911,20 @@ test('the share icon (top right) opens the status page settings: Start / Stop, t
   r.post({ type: 'share-toggle' });                                    // the title line's button
   assert.deepEqual({ ...r.sent.at(-1) }, { type: 'status-open' });
   assert.match(r.now(), /Reading the status page…/);
-  r.post({ type: 'status-page', running: false, enabled: true, why: '', host: '192.168.88.2', port: 8765, auto: true, session: 'tf-status', note: '', error: '',
-    shares: [{ name: 'Professor', created: '2026-10-21T12:00:00+00:00', link: 'http://192.168.88.2:8765/?t=abc', qr: '<svg class="segno"></svg>' }] });
+  r.post({ type: 'status-page', running: false, enabled: true, why: '', host: '192.0.2.10', port: 8765, auto: true, session: 'tf-status', note: '', error: '',
+    shares: [{ name: 'Professor', created: '2026-10-21T12:00:00+00:00', link: 'http://192.0.2.10:8765/?t=abc', qr: '<svg class="segno"></svg>' }] });
   const html = r.now();
   assert.match(html, /<span class="light grey"><\/span>not serving <button data-statusstart="1" title="serve the page on port 8765: make status_share in tmux session tf-status/);
   // the address (found by itself, no host in master.yaml) and the port, read-only (no menu), with helper text
   assert.doesNotMatch(html, /data-statushost/);
   assert.match(html, /<div class="field"><span class="lbl">Port<\/span><span class="readonly" title="master\.yaml status_share\.port: edit it there by hand">8765<\/span><\/div>/);
-  assert.doesNotMatch(html.replace(/<details class="person".*?<\/details>/g, ''), /192\.168\.88\.2/, 'the address only inside each person\'s link');
+  assert.doesNotMatch(html.replace(/<details class="person".*?<\/details>/g, ''), /192\.0\.2\.10/, 'the address only inside each person\'s link');
   // each person a panel of their own: name, date, × at the right end; inside only their QR code and link (click: open here; ⧉: copy)
   const person = (html.match(/<details class="person" data-key="share:Professor" open>(.*?)<\/details>/) || [])[1] || '';
   assert.match(person, /^<summary[^>]*><b>Professor<\/b><small>2026-10-21<\/small><button class="x" data-statusremove="Professor" title="withdraw Professor(?:'|&#39;)s link[^"]*">×<\/button><\/summary>/);
-  assert.match(person, /<div class="qr"[^>]*><svg class="segno"><\/svg><\/div><div class="linkrow"><button class="link" data-statusvisit="http:\/\/192\.168\.88\.2:8765\/\?t=abc" title="open Professor(?:'|&#39;)s link in your browser \(VS Code forwards the port over this session\); ⧉ copies it, to send it">Click to share or open in external browser<\/button><button class="copy" data-statuscopy="http:\/\/192\.168\.88\.2:8765\/\?t=abc" data-name="Professor" title="copy Professor(?:'|&#39;)s link, to send it">⧉<\/button><\/div>$/);
-  click({ statusvisit: 'http://192.168.88.2:8765/?t=abc' });
-  assert.deepEqual({ ...r.sent.at(-1) }, { type: 'status-visit', link: 'http://192.168.88.2:8765/?t=abc' });
+  assert.match(person, /<div class="qr"[^>]*><svg class="segno"><\/svg><\/div><div class="linkrow"><button class="link" data-statusvisit="http:\/\/192\.0\.2\.10:8765\/\?t=abc" title="open Professor(?:'|&#39;)s link in your browser \(VS Code forwards the port over this session\); ⧉ copies it, to send it">Click to share or open in external browser<\/button><button class="copy" data-statuscopy="http:\/\/192\.0\.2\.10:8765\/\?t=abc" data-name="Professor" title="copy Professor(?:'|&#39;)s link, to send it">⧉<\/button><\/div>$/);
+  click({ statusvisit: 'http://192.0.2.10:8765/?t=abc' });
+  assert.deepEqual({ ...r.sent.at(-1) }, { type: 'status-visit', link: 'http://192.0.2.10:8765/?t=abc' });
   assert.doesNotMatch(person, /data-statusname|share-help/, 'Add a person and the instructions are outside the people panels');
   assert.match(html, /<div class="people">.*<\/div><div class="field addperson">.*<ul class="share-help">/);
   assert.match(html, /<li><b>Home screen:<\/b> iPhone: Safari or Chrome → Share → Add to Home Screen \(Chrome: iOS 16\.4 or later\)/);
@@ -937,9 +937,9 @@ test('the share icon (top right) opens the status page settings: Start / Stop, t
   assert.deepEqual({ ...r.sent.at(-1) }, { type: 'status-remove', name: 'Professor' });
   r.on.keydown({ target: { dataset: { statusname: '1' }, value: ' Student ' }, key: 'Enter', preventDefault: () => {} });
   assert.deepEqual({ ...r.sent.at(-1) }, { type: 'status-add', name: 'Student' });
-  r.post({ type: 'status-page', running: true, enabled: true, why: '', host: '10.0.0.5', port: 8765, auto: false, session: 'tf-status', shares: [], note: '' });
-  assert.doesNotMatch(r.now(), /10\.0\.0\.5/, 'not shown');
-  r.post({ type: 'status-page', running: true, enabled: true, why: '', host: '192.168.88.2', port: 8765, auto: true, session: 'tf-status', shares: [], note: '' });
+  r.post({ type: 'status-page', running: true, enabled: true, why: '', host: '192.0.2.5', port: 8765, auto: false, session: 'tf-status', shares: [], note: '' });
+  assert.doesNotMatch(r.now(), /192\.0\.2\.5/, 'not shown');
+  r.post({ type: 'status-page', running: true, enabled: true, why: '', host: '192.0.2.10', port: 8765, auto: true, session: 'tf-status', shares: [], note: '' });
   assert.match(r.now(), /<span class="light green"><\/span>serving on port 8765 <button data-statusstop="1"/);
   // off in master.yaml (absent, or enabled: false): it says why; no Start
   r.post({ type: 'status-page', running: false, enabled: false, why: 'master.yaml has no status_share block: the status page is off (optional)', shares: [] });
@@ -1094,45 +1094,45 @@ test('a project folder master.yaml does not declare is listed: master.yaml integ
 test('experiment_queue.yaml: an empty queue is a line like any other (its key, 0 CMD, × at the end) with a row of menus to fill; a choice stages the line as a row; no "+ add" box', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-q-'));
   const file = path.join(dir, 'experiment_queue.yaml');
-  fs.writeFileSync(file, 'fig1: []\nfig2:\n  - make orchestrate ENV=dev PROJECT=P DATASET=ascad MODEL_ID=M\n');
-  const { html } = render(file, [['fig1'], ['fig2']]);
-  assert.match(html, /<summary[^>]*>fig1 <small>0 CMD<\/small><span class="end"><button class="x" data-delentry="queue" data-name="fig1" data-path="\[&quot;fig1&quot;\]"[^>]*>×<\/button><\/span><\/summary>/);
-  assert.match(html, /<summary[^>]*>fig2 <small>1 CMD<\/small><span class="end"><button class="x" data-delentry="queue" data-name="fig2"/);
-  assert.match(html, /<button class="qadd" data-qadd="1" data-path="\[&quot;fig1&quot;\]" data-value="make orchestrate ENV=dev PROJECT=P"[^>]*>\+<\/button>/);
-  assert.doesNotMatch(html, /placeholder="\+ add"|data-op="add" data-path="\[&quot;fig1&quot;\]"/, 'no "+ add" box');
+  fs.writeFileSync(file, 'aster: []\nbluet:\n  - make orchestrate ENV=dev PROJECT=P DATASET=ascad MODEL_ID=M\n');
+  const { html } = render(file, [['aster'], ['bluet']]);
+  assert.match(html, /<summary[^>]*>aster <small>0 CMD<\/small><span class="end"><button class="x" data-delentry="queue" data-name="aster" data-path="\[&quot;aster&quot;\]"[^>]*>×<\/button><\/span><\/summary>/);
+  assert.match(html, /<summary[^>]*>bluet <small>1 CMD<\/small><span class="end"><button class="x" data-delentry="queue" data-name="bluet"/);
+  assert.match(html, /<button class="qadd" data-qadd="1" data-path="\[&quot;aster&quot;\]" data-value="make orchestrate ENV=dev PROJECT=P"[^>]*>\+<\/button>/);
+  assert.doesNotMatch(html, /placeholder="\+ add"|data-op="add" data-path="\[&quot;aster&quot;\]"/, 'no "+ add" box');
   // the empty queue's row to fill: ENV and PROJECT chosen, DATASET and MODEL_ID (none)
-  const draft = html.match(/<div class="field qline draft" data-draftline="1" data-path="\[&quot;fig1&quot;\]"[^>]*><span class="qfix">make orchestrate<\/span>([^]*?)<\/div>/);
+  const draft = html.match(/<div class="field qline draft" data-draftline="1" data-path="\[&quot;aster&quot;\]"[^>]*><span class="qfix">make orchestrate<\/span>([^]*?)<\/div>/);
   assert.ok(draft, 'a row to fill');
   assert.match(draft[1], /ENV=<select class="val" data-qvar="ENV">[^]*?<option value="dev" selected>dev<\/option>/);
   assert.match(draft[1], /PROJECT=<select class="val" data-qvar="PROJECT">[^]*?<option value="P" selected>P<\/option>/);
   assert.match(draft[1], /DATASET=<select class="val" data-qvar="DATASET"><option value="" selected>\(none\)<\/option>/);
-  assert.match(draft[1], /<button class="x" data-nodraft="\[&quot;fig1&quot;\]" title="no line: the queue stays empty \(\+ adds one\)">×<\/button>$/, '× at its end, as on every line');
+  assert.match(draft[1], /<button class="x" data-nodraft="\[&quot;aster&quot;\]" title="no line: the queue stays empty \(\+ adds one\)">×<\/button>$/, '× at its end, as on every line');
   // a choice in it stages the line, drawn as a row of menus (dirty) with × that drops it; the queue's line counts it
-  const r = render(file, [['fig1'], ['fig2']], [], {}, { datasets: ['ascad'], modelIds: ['M'] });
+  const r = render(file, [['aster'], ['bluet']], [], {}, { datasets: ['ascad'], modelIds: ['M'] });
   const form = { dataset: { file, sha: 's', project: 'P' } };
-  const row = { dataset: { draftline: '1', path: JSON.stringify(['fig1']) }, closest: s => (s === '.form' ? form : null),
+  const row = { dataset: { draftline: '1', path: JSON.stringify(['aster']) }, closest: s => (s === '.form' ? form : null),
     querySelectorAll: () => [{ dataset: { qvar: 'ENV' }, value: 'dev' }, { dataset: { qvar: 'PROJECT' }, value: 'P' },
       { dataset: { qvar: 'DATASET' }, value: 'ascad' }, { dataset: { qvar: 'MODEL_ID' }, value: '' }] };
   r.on.change({ target: { dataset: { qvar: 'DATASET' }, value: 'ascad', blur: () => {}, closest: s => (s === '.qline' ? row : s === '.form' ? form : null) } });
-  assert.match(r.now(), /<summary[^>]*>fig1 <small>1 CMD<\/small>/);
-  const stagedRow = r.now().match(/<div class="field qline dirty" data-staged="(add\|[^"]*)" data-path="\[&quot;fig1&quot;\]"><span class="qfix">make orchestrate<\/span>([^]*?)<button class="x" data-unstage="\1"[^>]*>×<\/button><\/div>/);
+  assert.match(r.now(), /<summary[^>]*>aster <small>1 CMD<\/small>/);
+  const stagedRow = r.now().match(/<div class="field qline dirty" data-staged="(add\|[^"]*)" data-path="\[&quot;aster&quot;\]"><span class="qfix">make orchestrate<\/span>([^]*?)<button class="x" data-unstage="\1"[^>]*>×<\/button><\/div>/);
   assert.ok(stagedRow, 'the staged line as a row');
   assert.match(stagedRow[2], /DATASET=<select class="val" data-qvar="DATASET">[^]*?<option value="ascad" selected>/);
   assert.doesNotMatch(r.now(), /qline draft|class="item added/);
   assert.match(r.now(), /1 unsaved change/);
   // the row to fill's × folds it away; + still adds a line
-  const q2 = render(file, [['fig1']]);
-  q2.on.click({ preventDefault: () => {}, target: { closest: sel => (sel === 'button' ? { dataset: { nodraft: '["fig1"]' }, closest: () => null } : null) } });
+  const q2 = render(file, [['aster']]);
+  q2.on.click({ preventDefault: () => {}, target: { closest: sel => (sel === 'button' ? { dataset: { nodraft: '["aster"]' }, closest: () => null } : null) } });
   assert.doesNotMatch(q2.now(), /qline draft/);
-  assert.match(q2.now(), /<button class="qadd" data-qadd="1" data-path="\[&quot;fig1&quot;\]"/);
+  assert.match(q2.now(), /<button class="qadd" data-qadd="1" data-path="\[&quot;aster&quot;\]"/);
   // its menus change the addition; OK writes the line
-  const srow = { dataset: { staged: stagedRow[1].replace(/&quot;/g, '"'), path: JSON.stringify(['fig1']) }, closest: s => (s === '.form' ? form : null),
+  const srow = { dataset: { staged: stagedRow[1].replace(/&quot;/g, '"'), path: JSON.stringify(['aster']) }, closest: s => (s === '.form' ? form : null),
     querySelectorAll: () => [{ dataset: { qvar: 'ENV' }, value: 'prod' }, { dataset: { qvar: 'PROJECT' }, value: 'P' },
       { dataset: { qvar: 'DATASET' }, value: 'ascad' }, { dataset: { qvar: 'MODEL_ID' }, value: 'M' }] };
   r.on.change({ target: { dataset: { qvar: 'ENV' }, value: 'prod', blur: () => {}, closest: s => (s === '.qline' ? srow : s === '.form' ? form : null) } });
   r.on.click({ preventDefault: () => {}, target: { closest: sel => (sel === 'button' ? { dataset: { apply: '1' }, closest: s => (s === '.form' ? form : null) } : null) } });
   const ok = r.sent.filter(m => m.type === 'apply').at(-1);
-  assert.equal(JSON.stringify(ok.edits.map(e => [e.op, e.path, e.value])), JSON.stringify([['add', ['fig1'], 'make orchestrate ENV=prod PROJECT=P DATASET=ascad MODEL_ID=M']]));
+  assert.equal(JSON.stringify(ok.edits.map(e => [e.op, e.path, e.value])), JSON.stringify([['add', ['aster'], 'make orchestrate ENV=prod PROJECT=P DATASET=ascad MODEL_ID=M']]));
 });
 
 test('trainer.early_stopping is a block: enabled a true / false menu, monitor_metric the monitor menu with its hint; key_enumeration.modes shows the chosen mode only', () => {

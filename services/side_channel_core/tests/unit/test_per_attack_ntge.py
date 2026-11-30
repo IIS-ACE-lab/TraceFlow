@@ -1,7 +1,7 @@
 # services/side_channel_core/tests/unit/test_per_attack_ntge.py
 """per_attack_traces_to_ge_1: the papers' N̄tGE (Zaid Sect. 5: 100 attacks, each with its own NtGE, averaged),
 apart from traces_to_ge_1, the stable crossing of the mean curve; and η_t, the learning rate at iteration or epoch t, the optimizer's rate
-written into the train row (the record of a schedule, D1a of projects/ZvW)."""
+written into the train row (the record of a schedule)."""
 import numpy as np
 import pytest
 import torch

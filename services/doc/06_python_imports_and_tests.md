@@ -33,11 +33,17 @@ One file: append its path, e.g.
 
 ## 6.3 `make lint` prints many import errors
 
-The `lint` target never fails the build (`; true`). Run pylint with the
-`PYTHONPATH` above for meaningful results.
+`make lint ENV=dev` runs pylint without the `PYTHONPATH` above and never fails the build (`; true`). Run
+pylint with that `PYTHONPATH` for meaningful results:
+
+```bash
+PYTHONPATH="$PWD:$PWD/services/side_channel_core:$PWD/services/side_channel_core/src" \
+  pylint --recursive=y services/side_channel_core/src services/side_channel_core/utils
+```
 
 ## 6.4 A running container uses an old version of my code
 
-`side_channel_core`, `mlops` and `projects` are bind-mounted, so edits
-apply to the next trial. Anything else is baked into the image; rebuild
-with `FORCE=1` ([04](04_running_experiments.md#413-my-change-to-servicesvisualization-has-no-effect-in-the-container)).
+In every ENV the container mounts `side_channel_core`, `mlops`, `visualization`, `graph_manager`,
+`model_judge` and `projects` from the checkout, so edits apply to the next run; no rebuild is needed. A run
+already going keeps the code it started with; the VS Code panel needs `make panel ENV=dev`
+([04](04_running_experiments.md#413-my-change-to-servicesvisualization-has-no-effect-in-the-container)).

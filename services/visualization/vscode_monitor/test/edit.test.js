@@ -8,7 +8,7 @@ const os = require('os');
 const path = require('path');
 const Module = require('module');
 
-const answers = { warning: 'Delete', input: 'fig2b' };
+const answers = { warning: 'Delete', input: 'bluet_b' };
 const load = Module._load;
 Module._load = function (request, ...rest) {
   if (request === 'vscode') {
@@ -31,7 +31,7 @@ const skip = PYTHON === 'python3' ? 'the sca conda env is not installed' : false
 function setup() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-'));
   const file = path.join(dir, 'experiment_queue.yaml');
-  fs.writeFileSync(file, '# queues\nfig2:   # first\n  - make a\nfig3:\n  - make b\n');
+  fs.writeFileSync(file, '# queues\nbluet:   # first\n  - make a\nclover:\n  - make b\n');
   const panel = new E.Panel({});
   panel.root = ROOT;
   panel.python = PYTHON;
@@ -45,10 +45,10 @@ test('a form edit is written when the hash matches and refused when the file cha
   const { panel, file, posted } = setup();
   await panel.sendTree(file);
   const sha = posted.pop().sha256;
-  await panel.edit({ file, sha, op: 'set', path: ['fig3', 0], value: 'make c' });
+  await panel.edit({ file, sha, op: 'set', path: ['clover', 0], value: 'make c' });
   assert.match(posted.pop().note, /^saved/);
-  assert.equal(fs.readFileSync(file, 'utf8'), '# queues\nfig2:   # first\n  - make a\nfig3:\n  - make c\n');
-  await panel.edit({ file, sha, op: 'set', path: ['fig3', 0], value: 'make d' });      // the old hash
+  assert.equal(fs.readFileSync(file, 'utf8'), '# queues\nbluet:   # first\n  - make a\nclover:\n  - make c\n');
+  await panel.edit({ file, sha, op: 'set', path: ['clover', 0], value: 'make d' });      // the old hash
   assert.match(posted.pop().note, /changed on disk/);
   assert.match(fs.readFileSync(file, 'utf8'), /make c/);
 });
@@ -58,12 +58,12 @@ test('the panel never deletes or duplicates an entry', { skip }, async () => {
   await panel.sendTree(file);
   let sha = posted.pop().sha256;
   answers.warning = 'Delete';                                   // even a "yes" cannot delete
-  await panel.edit({ file, sha, op: 'delete', path: ['fig3'] });
+  await panel.edit({ file, sha, op: 'delete', path: ['clover'] });
   assert.match(posted.pop().note, /refused: the panel does not delete/);
-  assert.match(fs.readFileSync(file, 'utf8'), /fig3/);
-  await panel.edit({ file, sha, op: 'duplicate', path: ['fig2'] });
+  assert.match(fs.readFileSync(file, 'utf8'), /clover/);
+  await panel.edit({ file, sha, op: 'duplicate', path: ['bluet'] });
   assert.match(posted.pop().note, /refused: the panel does not duplicate/);
-  assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /fig2b|fig2_copy/);
+  assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /bluet_b|bluet_copy/);
 });
 
 test('only a declared project config can be edited', { skip }, async () => {
@@ -77,25 +77,25 @@ test('only a declared project config can be edited', { skip }, async () => {
 
 test('OK writes the staged changes in one go, removals from the highest index, appends last', { skip }, async () => {
   const { panel, file, posted } = setup();
-  fs.writeFileSync(file, '# queues\nfig2:   # first\n  - make a\n  - make x\n  - make y\nfig3:\n  - make b\n');
+  fs.writeFileSync(file, '# queues\nbluet:   # first\n  - make a\n  - make x\n  - make y\nclover:\n  - make b\n');
   await panel.sendTree(file);
   const sha = posted.pop().sha256;
   await panel.apply({ file, sha, edits: [
-    { op: 'add', path: ['fig2'], value: 'make z' },             // staged first, written last
-    { op: 'remove', path: ['fig2', 1] },
-    { op: 'remove', path: ['fig2', 2] },                        // written before index 1
-    { op: 'set', path: ['fig3', 0], value: 'make c' },
+    { op: 'add', path: ['bluet'], value: 'make z' },             // staged first, written last
+    { op: 'remove', path: ['bluet', 1] },
+    { op: 'remove', path: ['bluet', 2] },                        // written before index 1
+    { op: 'set', path: ['clover', 0], value: 'make c' },
   ] });
   assert.match(posted.pop().note, /^saved: 4 change\(s\)/);
-  assert.equal(fs.readFileSync(file, 'utf8'), '# queues\nfig2:   # first\n  - make a\n  - make z\nfig3:\n  - make c\n');
+  assert.equal(fs.readFileSync(file, 'utf8'), '# queues\nbluet:   # first\n  - make a\n  - make z\nclover:\n  - make c\n');
 });
 
 test('OK on a form drawn from an older text writes nothing (the file wins)', { skip }, async () => {
   const { panel, file, posted } = setup();
   await panel.sendTree(file);
   const sha = posted.pop().sha256;
-  fs.writeFileSync(file, '# queues\nfig2:   # first\n  - make a\nfig3:\n  - make edited by hand\n');
-  await panel.apply({ file, sha, edits: [{ op: 'set', path: ['fig3', 0], value: 'make c' }] });
+  fs.writeFileSync(file, '# queues\nbluet:   # first\n  - make a\nclover:\n  - make edited by hand\n');
+  await panel.apply({ file, sha, edits: [{ op: 'set', path: ['clover', 0], value: 'make c' }] });
   assert.match(posted.pop().note, /changed on disk; reloaded from the file, 1 unsaved change\(s\) not written/);
   assert.match(fs.readFileSync(file, 'utf8'), /make edited by hand/);
 });
@@ -120,7 +120,7 @@ test('a model\'s × deletes that model from params.yaml once Delete is answered,
 
 test('Load Blueprint is asked first: the exact warning, modal; only OK lets the panel write', async () => {
   const { panel, posted } = setup();
-  const file = path.join(ROOT, 'projects', 'ZvW', 'config', 'params.yaml');   // inside the repository (only asked, never written)
+  const file = path.join(ROOT, 'services', 'side_channel_core', 'tests', 'fixtures', 'projects', 'ASCAD_FIXTURE', 'config', 'params.yaml');   // inside the repository (only asked, never written)
   panel.post = (view, m) => posted.push(m);
   answers.warning = undefined;                             // Cancel, or the dialog closed
   await panel.completeAsk({ file, unsaved: 2 });

@@ -3,8 +3,8 @@
 # ========================================
 # SCA Side Channel Core — Makefile (HY-enabled, fast builds)
 # Purpose:
-# - Universal fast build: BuildKit -> containerd image store (NO tarball/unpack)
-# - Dev:     compose up --no-build --pull=never
+# - Image build: podman build -> the user's own image store (rootless: no sudo)
+# - Dev:     podman run --pull=never
 # - Staging: same host => pull=never; remote staging => pull=missing (+ optional push)
 # - Prod:    pull=missing + push required (immutable tag)
 # Usage:
@@ -27,40 +27,41 @@
 
 #   # Project-scoped runs (manual / non-auto-mlops)
 
-#   make ENV=dev PROJECT=DLSCA_ASCAD orchestrate
-#   make ENV=dev PROJECT=DLSCA_ASCAD orchestrate
-#   make ENV=staging PROJECT=DLSCA_ASCAD orchestrate
-#   make ENV=prod PROJECT=DLSCA_ASCAD orchestrate
+#   make ENV=dev PROJECT=<PROJECT> orchestrate
+#   make ENV=dev PROJECT=<PROJECT> orchestrate
+#   make ENV=staging PROJECT=<PROJECT> orchestrate
+#   make ENV=prod PROJECT=<PROJECT> orchestrate
 
 #   # Rerun specific experiment (manual / non-auto-mlops)
 #   make ENV=dev PROJECT=<Project_Name> rerun RERUN_EXPERIMENT=<Model_Name> REPEAT=1
 #   
 #   #Project + Dataset pinning
-#   make ENV=dev PROJECT=DLSCA_ASCAD DATASET=ascad orchestrate
-#   make ENV=staging PROJECT=DLSCA_ASCAD DATASET=ascad orchestrate
+#   make ENV=dev PROJECT=<PROJECT> DATASET=ascad orchestrate
+#   make ENV=staging PROJECT=<PROJECT> DATASET=ascad orchestrate
 #	# Specific model selection
 #   make ENV=dev orchestrate MODEL_ID=CNN1
 #   make ENV=dev orchestrate MODEL_ID=MLP2 FORCE=1
-#   make ENV=dev orchestrate MODEL_ID=MLP2 BATCH=fig6   # label the runs (make find_model: batches contains fig6)
+#   make ENV=dev orchestrate MODEL_ID=MLP2 BATCH=<BATCH>   # label the runs (make find_model: batches contains <BATCH>)
 # 	Graph generation:
 #   make ENV=dev GRAPH_ID=1 graph
-#   make ENV=dev PROJECT=DLSCA_ASCAD GRAPH_ID=2 graph
+#   make ENV=dev PROJECT=<PROJECT> GRAPH_ID=2 graph
 #   #Full manual contract (advanced)
-#   make ENV=dev PROJECT=DLSCA_ASCAD DATASET=ascad  ALIAS=run_001 orchestrate
-#   make ENV=dev PROJECT=DLSCA_ASCAD DATASET=ascad  ALIAS=eval_001 orchestrate 
+#   make ENV=dev PROJECT=<PROJECT> DATASET=ascad  ALIAS=run_001 orchestrate
+#   make ENV=dev PROJECT=<PROJECT> DATASET=ascad  ALIAS=eval_001 orchestrate 
 #   make ENV=dev HY=H1 orchestrate
 #   make ENV=staging HY=H2 orchestrate
 #   make ENV=staging HY=H2 STAGING_REMOTE=1 PUSH_STAGING=1 orchestrate
 #   make ENV=prod HY=H3 FORCE=1 orchestrate
-#   make ENV=dev PROJECT=DLSCA_ASCAD orchestrate
-#	make ENV=dev PROJECT=DLSCA_ASCAD orchestrate
+#   make ENV=dev PROJECT=<PROJECT> orchestrate
+#	make ENV=dev PROJECT=<PROJECT> orchestrate
 #   #DELETE database (destructive)
-#	make delete_database ENV=dev PROJECT=DLSCA_ASCAD # shows the plan, deletes nothing
-#   make delete_database ENV=dev PROJECT=DLSCA_ASCAD CONFIRM=1  # every dev run of the project
-#	make delete_database ENV=dev PROJECT=DLSCA_ASCAD MODEL=mesh_chicken CONFIRM=1   # one run (name or hash, comma-separated)
+#	make delete_database ENV=dev PROJECT=<PROJECT> # shows the plan, deletes nothing
+#   make delete_database ENV=dev PROJECT=<PROJECT> CONFIRM=1  # every dev run of the project
+#	make delete_database ENV=dev PROJECT=<PROJECT> MODEL=<RUN> CONFIRM=1   # one run (name or hash, comma-separated)
 #
 # Notes:
-# - Requires rootful containerd + nerdctl + compose v2
+# - Requires podman, rootless (no sudo); the GPU through the NVIDIA Container Toolkit's nvidia-ctk
+#   (deployment/docker/gpu_flags.py). Without podman, the host route: ALLOW_HOST_RUN=1 + core.cli.
 # - Assumes single-host deployment unless ENV=staging + STAGING_REMOTE=1
 # - Image pushed only for ENV=prod or staging(remote)+PUSH_STAGING=1
 # - FORCE=1 to force rebuild even if image exists
@@ -73,8 +74,8 @@
 # ========================================
 # SCA Side Channel Core — Makefile (HY-enabled, fast builds)
 # Purpose:
-# - Universal fast build: BuildKit -> containerd image store (NO tarball/unpack)
-# - Dev:     compose up --no-build --pull=never
+# - Image build: podman build -> the user's own image store (rootless: no sudo)
+# - Dev:     podman run --pull=never
 # - Staging: same host => pull=never; remote staging => pull=missing (+ optional push)
 # - Prod:    pull=missing + push required (immutable tag)
 # ========================================
@@ -83,19 +84,32 @@ SHELL := /bin/bash
 .ONESHELL:
 MAKEFLAGS += --no-print-directory
 
-.PHONY: kill-build kill-build-steps own-projects status_share graph_export graph_delete graph_renumber graph_facet graph_facet_delete dataset-submodule orchestrate experiment rerun test import judge rerun-judged find_model batch_label delete_database graph preflight-rootful stack-down stack-nuke build-image maybe-push run-stack \
+.PHONY: kill-build kill-build-steps own-projects status_share graph_export graph_delete graph_renumber graph_facet graph_facet_delete dataset-submodule orchestrate experiment rerun test import judge rerun-judged find_model batch_label delete_database graph preflight stack-down stack-nuke build-image maybe-push run-stack \
         docker-clean docker-teardown lint healthcheck reset panel scaffold verify seal seal-key
 
 # -------------------------
 # Required knobs
 # -------------------------
+# Targets that never read ENV (scaffold only copies the blueprint's config files) run without it;
+# every other target needs ENV, and a given ENV must be one of VALID_ENVS.
+ENV_FREE_GOALS := scaffold
+ifneq ($(MAKECMDGOALS),)
+ifeq ($(filter-out $(ENV_FREE_GOALS),$(MAKECMDGOALS)),)
+ENV_NOT_NEEDED := 1
+endif
+endif
+
 ifndef ENV
+ifndef ENV_NOT_NEEDED
 $(error ENV is required! Use: ENV={dev|staging|prod} make orchestrate)
+endif
 endif
 
 VALID_ENVS := dev staging prod
+ifdef ENV
 ifeq (,$(filter $(ENV),$(VALID_ENVS)))
 $(error Invalid ENV "$(ENV)". Allowed values: dev, staging, prod)
+endif
 endif
 
 # Rebuild control (0=skip if image exists, 1=force rebuild)
@@ -109,11 +123,8 @@ STAGING_REMOTE ?= 0
 PUSH_STAGING ?= 0
 
 # -------------------------
-# Paths / compose
+# Paths
 # -------------------------
-DOCKER_COMPOSE_BASE := services/side_channel_core/deployment/docker/docker-compose.yaml
-DOCKER_COMPOSE_ENV  := services/side_channel_core/deployment/docker/docker-compose.$(ENV).yaml
-DOCKER_ENV_FILE     := services/side_channel_core/deployment/docker/.env
 
 ROOT := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
 BUILD_CONTEXT := $(ROOT)
@@ -149,9 +160,9 @@ FACE_ID ?=
 # -------------------------
 # Rerun knobs
 # Supports:
-#   make ENV=dev PROJECT=DLSCA_ASCAD rerun fungus_elastic
-#   make ENV=dev PROJECT=DLSCA_ASCAD rerun fungus_elastic REPEAT=3
-#   make ENV=dev PROJECT=DLSCA_ASCAD rerun RERUN_EXPERIMENT=fungus_elastic REPEAT=3
+#   make ENV=dev PROJECT=<PROJECT> rerun <RUN>
+#   make ENV=dev PROJECT=<PROJECT> rerun <RUN> REPEAT=3
+#   make ENV=dev PROJECT=<PROJECT> rerun RERUN_EXPERIMENT=<RUN> REPEAT=3
 # -------------------------
 RERUN_EXPERIMENT ?=
 REPEAT ?=
@@ -189,11 +200,26 @@ endif
 export PROJECT DATASET MODE ALIAS MODELS MODEL_ID BATCH BATCH_ID GRAPH_ID FACE_ID RERUN_EXPERIMENT REPEAT REPRODUCE_MODELS REPRODUCE_ROOT
 
 # -------------------------
-# nerdctl / compose
+# Container runtime: podman, rootless. No sudo: the images, the build cache and the containers are the
+# user's, and a container's processes run as the user (--userns=keep-id), so every file a run writes
+# is the user's and the user can stop every run and build.
 # -------------------------
-NAMESPACE ?= default
-NERDCTL := sudo -E nerdctl --namespace $(NAMESPACE)
-COMPOSE := $(NERDCTL) compose --env-file $(DOCKER_ENV_FILE) -f $(DOCKER_COMPOSE_BASE) -f $(DOCKER_COMPOSE_ENV)
+PODMAN ?= podman
+# The training container's folder for temporary files (mounted at /app/tmp)
+RUN_TMP := $(ROOT)services/side_channel_core/deployment/docker/tmp
+# /dev/shm of the container: the DataLoader workers pass their batches through it
+SHM_SIZE ?= 2g
+# The GPUs: auto = the --device and -v flags deployment/docker/gpu_flags.py builds from the driver installed
+# now (nvidia-ctk cdi generate, as the user; works with podman 4.9). GPU_DEVICES="--device nvidia.com/gpu=all"
+# uses podman's own CDI support instead; GPU_DEVICES= runs without a GPU (a run that asks for cuda stops).
+GPU_DEVICES ?= auto
+GPU_FLAGS_PY := $(ROOT)services/side_channel_core/deployment/docker/gpu_flags.py
+# The environment of the run inside the container: these are exported before podman run and passed
+# by name (-e NAME), so an empty value reaches the container as an empty value.
+RUN_ENV_NAMES := ENV HY PROJECT DATASET ALIAS MODELS MODEL_ID BATCH BATCH_ID TRACEFLOW_FROZEN_CONFIG \
+	TRACEFLOW_FROZEN_PROJECT MLOPS FORCE RERUN_EXPERIMENT REPEAT TEST_MODEL REPRODUCE_MODELS REPRODUCE_ROOT \
+	TEST_CONFIG TEST_EXTERNAL TEST_BUDGET TRACEFLOW_COMMIT TRACEFLOW_CODE_MODIFIED TRACEFLOW_CODE_DIFF \
+	TRACEFLOW_IMAGE TRACEFLOW_IMAGE_ID TRACEFLOW_IMAGE_DIGESTS TRACEFLOW_IMAGE_INSPECT TZ USER_ID GROUP_ID
 
 # -------------------------
 # Image identity
@@ -215,7 +241,7 @@ export TRACEFLOW_SEAL_DIR
 # -------------------------
 # Timezone (master.yaml timezone: current_location / current_country)
 # Resolved once to an IANA zone and exported as TZ, so host commands, the
-# container (docker-compose passes TZ) and shell `date` share one clock.
+# container (podman run passes TZ) and shell `date` share one clock.
 # -------------------------
 TRACEFLOW_TZ := $(shell PYTHONPATH="$(ROOT)/services/side_channel_core" python -c 'from utils.timestamps import timezone_name; print(timezone_name())' 2>/dev/null)
 ifneq ($(strip $(TRACEFLOW_TZ)),)
@@ -223,7 +249,7 @@ export TZ := $(TRACEFLOW_TZ)
 endif
 
 IMAGE_REPO ?= sidechannel
-# The dev image holds no code (compose binds the checkout over /app): its tag is the hash of what does go
+# The dev image holds no code (podman run binds the checkout over /app): its tag is the hash of what does go
 # into it (the Dockerfile, requirements.txt, the user's ids, the timezone), so a commit never rebuilds it
 # and an image is built once per change of those. staging and prod copy the code: their tag is the commit.
 IMAGE_INPUTS := $(shell { cat "$(DOCKERFILE)" "$(ROOT)/services/side_channel_core/infra/environment/requirements.txt" 2>/dev/null; echo "$(USER_ID):$(GROUP_ID):$(TRACEFLOW_TZ)"; } | sha256sum | cut -c1-12)
@@ -248,7 +274,7 @@ IMAGE_REMOTE   := $(IMAGE_REGISTRY)/$(IMAGE_REPO):$(IMAGE_TAG)
 export IMAGE_REF := $(IMAGE_LOCAL)
 
 define image_exists
-  $(NERDCTL) images | awk 'BEGIN{f=0} $$1=="$(IMAGE_REPO)" && $$2=="$(IMAGE_TAG)" {f=1} END{exit !f}'
+  $(PODMAN) image exists $(IMAGE_LOCAL)
 endef
 
 # -------------------------
@@ -335,29 +361,29 @@ RELEASE_CONFIG = if [ -n "$$FROZEN_OWN" ]; then PYTHONPATH="$(ROOT)" python -m s
 # -------------------------
 # Preflight
 # -------------------------
-preflight-rootful:
-	@systemctl is-active --quiet containerd || \
-	(echo "containerd service is not active (rootful). Fix with: sudo systemctl enable --now containerd"; exit 1)
+preflight:
+	@command -v $(PODMAN) >/dev/null 2>&1 || \
+	{ echo "podman not found. Install podman (rootless; services/doc/02_container_runtime_and_image_build.md),"; \
+	  echo "   or run on the host: ALLOW_HOST_RUN=1 (services/doc/01_setting_up_the_sca_environment.md)"; exit 1; }
+	@$(PODMAN) info >/dev/null 2>&1 || \
+	{ echo "podman cannot run containers for $$(id -un): $$($(PODMAN) info 2>&1 | tail -n 1)"; exit 1; }
 
 # -------------------------
 # Stack lifecycle
 # -------------------------
+# The training containers (sidechannel*): a running one gets its stop signal (SIGINT) and 60 s to stop.
 stack-down:
-	@echo "Stopping stack (keeping volumes)..."
-	-$(COMPOSE) down --remove-orphans || true
-	@# a container compose could not stop (a killed build left it, a stuck task): removed by force
-	@c="$$($(NERDCTL) ps -a --format '{{.Names}}' 2>/dev/null | grep '^sidechannel' || true)"; \
-	[ -z "$$c" ] || { echo "removing by force: $$c"; $(NERDCTL) rm -f $$c; }
+	@echo "Stopping the training container..."
+	@c="$$($(PODMAN) ps -a --format '{{.Names}}' 2>/dev/null | grep '^sidechannel' || true)"; \
+	[ -z "$$c" ] || { echo "removing: $$c"; $(PODMAN) rm -f -t 60 $$c >/dev/null; }
 
-stack-nuke:
-	@echo "Stopping stack + removing volumes (destructive)..."
-	-$(COMPOSE) down -v --remove-orphans || true
+stack-nuke: stack-down
+	@echo "Removing unused volumes (destructive)..."
+	-$(PODMAN) volume prune -f || true
 
 # -------------------------
-# Universal fast build
-# The layers are compressed with zstd at level 3 for the local containerd store: gzip took 113 s of the
-# export for a 7 GB image (BuildKit's default), zstd a fraction of it; containerd unpacks either.
-# The Dockerfile stage is the ENV (dev: no COPY, the checkout is bound in by compose; staging and
+# Image build (podman build, rootless: the image goes to the user's own store, no export step).
+# The Dockerfile stage is the ENV (dev: no COPY, the checkout is bound in by podman run; staging and
 # prod: the code copied into the image). Without --target the last stage (prod) was built for
 # every ENV, so a dev run used the code as copied at build time (audit 2026-10-23).
 # -------------------------
@@ -368,30 +394,29 @@ build-image:
 	fi
 
 	@set -euo pipefail
-	@# A build interrupted here (Ctrl-C, kill, the panel) must not leave BuildKit running its steps:
-	@# the trap cancels them (kill-build-steps) before the recipe dies with the interrupt's status.
-	@trap 'echo "build interrupted: cancelling the BuildKit steps"; $(MAKE) --no-print-directory kill-build-steps ENV=$(ENV); echo "Build killed: $$(date -Is)" >> "$(BUILD_LOG)"; exit 130' INT TERM; \
+	@# A build interrupted here (Ctrl-C, kill, the panel): podman stops its steps with it; the trap removes
+	@# a build container left behind (kill-build-steps) before the recipe dies with the interrupt's status.
+	@trap 'echo "build interrupted: removing its build containers"; $(MAKE) --no-print-directory kill-build-steps ENV=$(ENV); echo "Build killed: $$(date -Is)" >> "$(BUILD_LOG)"; exit 130' INT TERM; \
 	if [ "$(FORCE)" != "1" ] && $(call image_exists); then \
 		echo "Image exists: $(IMAGE_LOCAL) (skip build; use FORCE=1)"; \
 	else \
 		mkdir -p "$(dir $(BUILD_LOG))"; \
-		echo "Fast build (type=image -> containerd) => $(IMAGE_LOCAL)" | tee "$(BUILD_LOG)"; \
-		$(NERDCTL) build \
+		echo "Image build (podman, rootless) => $(IMAGE_LOCAL)" | tee "$(BUILD_LOG)"; \
+		$(PODMAN) build \
 			-f $(DOCKERFILE) \
 			--target $(ENV) \
-			--progress=plain \
 			--build-arg USER_ID=$(USER_ID) \
 			--build-arg GROUP_ID=$(GROUP_ID) \
 			--build-arg TZ_NAME=$(or $(TRACEFLOW_TZ),UTC) \
-			--output type=image,name=$(IMAGE_LOCAL),push=false,unpack=true,compression=zstd,compression-level=3 \
+			-t $(IMAGE_LOCAL) \
 			$(BUILD_CONTEXT) 2>&1 | tee -a "$(BUILD_LOG)"; \
 		echo "Build complete: $(IMAGE_LOCAL)" >> "$(BUILD_LOG)"; \
 	fi
 
-	@$(NERDCTL) image ls --quiet $(IMAGE_LOCAL) >/dev/null 2>&1 || \
-		(echo "Image missing after build: $(IMAGE_LOCAL) (namespace=$(NAMESPACE))"; \
-		echo "   Debug: $(NERDCTL) images"; \
-		$(NERDCTL) images | head -n 120; \
+	@$(PODMAN) image exists $(IMAGE_LOCAL) || \
+		(echo "Image missing after build: $(IMAGE_LOCAL)"; \
+		echo "   Debug: $(PODMAN) images"; \
+		$(PODMAN) images | head -n 120; \
 		exit 1)
 	@echo "Build complete: $(IMAGE_LOCAL)"
 
@@ -402,14 +427,14 @@ maybe-push:
 	@set -euo pipefail
 	@if [ "$(REQUIRE_PUSH)" = "1" ]; then \
 		echo "Tag remote: $(IMAGE_LOCAL) -> $(IMAGE_REMOTE)"; \
-		$(NERDCTL) tag $(IMAGE_LOCAL) $(IMAGE_REMOTE); \
+		$(PODMAN) tag $(IMAGE_LOCAL) $(IMAGE_REMOTE); \
 		echo "ENV=prod → pushing (required) => $(IMAGE_REMOTE)"; \
-		$(NERDCTL) push $(IMAGE_REMOTE); \
+		$(PODMAN) push $(IMAGE_REMOTE); \
 	elif [ "$(ENV)" = "staging" ] && [ "$(STAGING_REMOTE)" = "1" ] && [ "$(PUSH_STAGING)" = "1" ]; then \
 		echo "Tag remote: $(IMAGE_LOCAL) -> $(IMAGE_REMOTE)"; \
-		$(NERDCTL) tag $(IMAGE_LOCAL) $(IMAGE_REMOTE); \
+		$(PODMAN) tag $(IMAGE_LOCAL) $(IMAGE_REMOTE); \
 		echo "staging(remote) → pushing => $(IMAGE_REMOTE)"; \
-		$(NERDCTL) push $(IMAGE_REMOTE); \
+		$(PODMAN) push $(IMAGE_REMOTE); \
 	else \
 		echo "No push for ENV=$(ENV)"; \
 	fi
@@ -417,79 +442,84 @@ maybe-push:
 # -------------------------
 # Run stack
 # -------------------------
-# The container name compose prefixes to each line ("sidechannel |") is drawn in
-# bold cyan on the terminal (tmux pane, make's output). The run folders' logs
-# (artifacts/<env>/generated_models/<name>/logs) are written by the container
-# itself and never carry it. pipefail: the recipe keeps compose's exit code.
-# Give projects/ back to the user before anything writes there. Runs made while the container ran as
-# root (before 2026-10-23) left root-owned run folders, registries and graphs, which the user-run
-# container, the judge, the graphs and delete_database cannot write or remove. Only when a file in
-# projects/ is not the user's (no sudo prompt otherwise); every target that writes there depends on it.
+# Files in projects/ the user does not own (left by a container that ran as root, or by another user)
+# cannot be written or removed by the runs, the judge, the graphs or delete_database. TraceFlow needs
+# no sudo and takes nothing over: it names the first such file and how an administrator gives them back.
 own-projects:
-	@if [ -d projects ] && [ -n "$$(find projects -not -user "$$(id -u)" -print -quit 2>/dev/null)" ]; then \
-		echo "▶  projects/ holds files not owned by $$(id -un): taking ownership (sudo chown)"; \
-		sudo chown -R "$$(id -u):$$(id -g)" projects; \
+	@f="$$(find projects -not -user "$$(id -u)" -print -quit 2>/dev/null || true)"; \
+	if [ -n "$$f" ]; then \
+		echo "▶  projects/ holds files not owned by $$(id -un) (first: $$f): TraceFlow cannot write or remove them."; \
+		echo "   The machine's administrator can give them back: chown -R $$(id -u):$$(id -g) $(ROOT)projects"; \
 	fi
 
+# The training container: podman run of the image built for ENV, the checkout's code and projects/
+# mounted, as the user (--userns=keep-id: the container's user is the host user, so every file a run
+# writes is the user's). Each line of its output is prefixed with the container's name in bold cyan
+# (tmux pane, make's output); the run folders' logs are written by the container and never carry it.
+# podman run returns the container's exit code: a failed orchestration or test fails make, and make
+# experiment stops there. Ctrl-C reaches the container (SIGINT), which stops as a stopped run does.
 run-stack: own-projects seal-key dataset-submodule
-	@echo "▶  compose up (no-build, pull=$(PULL_POLICY)) ENV=$(ENV) HY=$(HY)"
+	@echo "▶  podman run (rootless, no build, pull=$(PULL_POLICY)) ENV=$(ENV) HY=$(HY)"
 	set -o pipefail
-	ENV=$(ENV) \
-	HY=$(HY) \
-	FORCE=$(FORCE) \
-	MLOPS=$(MLOPS) \
-	USER_ID=$(USER_ID) \
-	GROUP_ID=$(GROUP_ID) \
-	IMAGE_REF=$(IMAGE_REF) \
-	PROJECT="$(PROJECT)" \
-	DATASET="$(DATASET)" \
-	ALIAS="$(ALIAS)" \
-	MODELS="$(MODELS)" \
-	MODEL_ID="$(MODEL_ID)" \
-	BATCH="$(BATCH)" \
-	BATCH_ID="$(BATCH_ID)" \
-	TRACEFLOW_FROZEN_CONFIG="$(TRACEFLOW_FROZEN_CONFIG)" \
-	TRACEFLOW_FROZEN_PROJECT="$(TRACEFLOW_FROZEN_PROJECT)" \
-	RERUN_EXPERIMENT="$(RERUN_EXPERIMENT)" \
-	REPEAT="$(REPEAT)" \
-	REPRODUCE_MODELS="$(REPRODUCE_MODELS)" \
-	REPRODUCE_ROOT="$(REPRODUCE_ROOT)" \
-	TEST_MODEL="$(TEST_MODEL)" \
-	TEST_CONFIG="$(TEST_CONFIG)" \
-	TEST_EXTERNAL="$(TEST_EXTERNAL)" \
-	TEST_BUDGET="$(TEST_BUDGET)" \
-	TRACEFLOW_COMMIT="$(TRACEFLOW_COMMIT)" \
-	TRACEFLOW_CODE_MODIFIED="$(TRACEFLOW_CODE_MODIFIED)" \
-	TRACEFLOW_CODE_DIFF="$(TRACEFLOW_CODE_DIFF)" \
-	TRACEFLOW_IMAGE="$(IMAGE_REF)" \
-	TRACEFLOW_IMAGE_ID="$$($(NERDCTL) image inspect --format '{{.Id}}' $(IMAGE_REF) 2>/dev/null || true)" \
-	TRACEFLOW_IMAGE_DIGESTS="$$($(NERDCTL) image inspect --format '{{json .RepoDigests}}' $(IMAGE_REF) 2>/dev/null || true)" \
-	TRACEFLOW_SEAL_HOST_DIR="$(TRACEFLOW_SEAL_DIR)" \
-	TZ="$(TZ)" \
-	$(COMPOSE) up --no-build --pull $(PULL_POLICY) --force-recreate 2>&1 \
-		| sed -u -E 's/^(sidechannel[^ |]*) *\|/\x1b[1;36m&\x1b[0m/'
+	mkdir -p "$(RUN_TMP)"
+	NAME="$${CONTAINER_NAME:-sidechannel}"
+	export ENV="$(ENV)" HY="$(HY)" FORCE="$(FORCE)" MLOPS="$(MLOPS)" USER_ID="$(USER_ID)" GROUP_ID="$(GROUP_ID)" \
+		PROJECT="$(PROJECT)" DATASET="$(DATASET)" ALIAS="$(ALIAS)" MODELS="$(MODELS)" MODEL_ID="$(MODEL_ID)" \
+		BATCH="$(BATCH)" BATCH_ID="$(BATCH_ID)" \
+		TRACEFLOW_FROZEN_CONFIG="$(TRACEFLOW_FROZEN_CONFIG)" TRACEFLOW_FROZEN_PROJECT="$(TRACEFLOW_FROZEN_PROJECT)" \
+		RERUN_EXPERIMENT="$(RERUN_EXPERIMENT)" REPEAT="$(REPEAT)" \
+		REPRODUCE_MODELS="$(REPRODUCE_MODELS)" REPRODUCE_ROOT="$(REPRODUCE_ROOT)" \
+		TEST_MODEL="$(TEST_MODEL)" TEST_CONFIG="$(TEST_CONFIG)" TEST_EXTERNAL="$(TEST_EXTERNAL)" TEST_BUDGET="$(TEST_BUDGET)" \
+		TRACEFLOW_COMMIT="$(TRACEFLOW_COMMIT)" TRACEFLOW_CODE_MODIFIED="$(TRACEFLOW_CODE_MODIFIED)" \
+		TRACEFLOW_CODE_DIFF="$(TRACEFLOW_CODE_DIFF)" TRACEFLOW_IMAGE="$(IMAGE_REF)" \
+		TRACEFLOW_IMAGE_ID="$${TRACEFLOW_IMAGE_ID:-}" TRACEFLOW_IMAGE_DIGESTS="$${TRACEFLOW_IMAGE_DIGESTS:-}" \
+		TRACEFLOW_IMAGE_INSPECT="$$($(PODMAN) image inspect --format '{{json .}}' $(IMAGE_REF) 2>/dev/null | head -n 1 || true)" \
+		TZ="$(or $(TZ),:/etc/localtime)"
+	SECRETS=""; [ -d "$(ROOT)secrets" ] && SECRETS="-v $(ROOT)secrets:/app/secrets:ro"
+	GPU="$(GPU_DEVICES)"; [ "$$GPU" = auto ] && GPU="$$(python3 "$(GPU_FLAGS_PY)")"
+	echo "GPU: $$(echo "$$GPU" | grep -o -- '--device' | wc -l) device nodes, $$(echo "$$GPU" | grep -o -- ' -v ' | wc -l) driver files"
+	eval "set -- $$GPU"
+	$(PODMAN) run --replace --name "$$NAME" \
+		--userns=keep-id --user "$(USER_ID):$(GROUP_ID)" \
+		--network host "$$@" --shm-size $(SHM_SIZE) \
+		--pull $(PULL_POLICY) --restart $(if $(filter dev,$(ENV)),no,unless-stopped) \
+		--stop-signal SIGINT --stop-timeout 60 \
+		--workdir /app --entrypoint /bin/bash \
+		$(foreach v,$(RUN_ENV_NAMES),-e $(v)) \
+		-e CUBLAS_WORKSPACE_CONFIG=:4096:8 -e RUN_CONTEXT=container $(if $(filter dev,$(ENV)),-e DEV_RELOAD=1,) \
+		-e WORKSPACE_ROOT=/app -e SCC_ROOT=/app/services/side_channel_core -e PROJECTS_ROOT=/app/projects \
+		-e PYTHONUNBUFFERED=1 -e PYTHONPATH=/app/services/side_channel_core:/app/services/side_channel_core/src \
+		-e SCC_MASTER_YAML=/app/services/side_channel_core/config/master.yaml -e TRACEFLOW_SEAL_DIR=/app/seal \
+		-e NVIDIA_VISIBLE_DEVICES=all -e NVIDIA_DRIVER_CAPABILITIES=compute,utility \
+		-e TF_CPP_MIN_LOG_LEVEL=2 -e TF_ENABLE_ONEDNN_OPTS=0 \
+		-v "$(ROOT)services/side_channel_core:/app/services/side_channel_core" \
+		-v "$(ROOT)services/mlops:/app/services/mlops" \
+		-v "$(ROOT)services/visualization:/app/services/visualization" \
+		-v "$(ROOT)services/graph_manager:/app/services/graph_manager" \
+		-v "$(ROOT)services/model_judge:/app/services/model_judge" \
+		-v "$(ROOT)projects:/app/projects" \
+		-v "$${REPRODUCE_ROOT:-$(RUN_TMP)}:/app/reproduce_root" \
+		-v "$(RUN_TMP):/app/tmp" \
+		-v "$(TRACEFLOW_SEAL_DIR):/app/seal:ro" \
+		$$SECRETS \
+		$(IMAGE_REF) /app/services/side_channel_core/scripts/orchestrator_auto_mlops.sh 2>&1 \
+		| sed -u "s/^/\x1b[1;36m$$NAME |\x1b[0m /"
 	RC=$$?
-	# compose up returns 0 whatever the container returned (nerdctl has no --exit-code-from): the stack's
-	# code is the container's, so a failed orchestration or test fails make, and make experiment stops there.
-	CODE="$$($(NERDCTL) inspect --format '{{.State.ExitCode}}' "$${CONTAINER_NAME:-sidechannel}" 2>/dev/null || true)"
-	if [ "$$RC" -eq 0 ] && [ -n "$$CODE" ] && [ "$$CODE" != "0" ]; then
-		echo "container $${CONTAINER_NAME:-sidechannel} exit code=$$CODE"
-		RC=$$CODE
-	fi
+	[ "$$RC" -eq 0 ] || echo "container $$NAME exit code=$$RC"
 	exit $$RC
 
 # -------------------------
 # Rerun stack
 # -------------------------
-rerun: preflight-rootful
+rerun: preflight
 	@set -euo pipefail
 	@echo "DEBUG MAKECMDGOALS=$(MAKECMDGOALS)"
 	@echo "DEBUG RERUN_EXPERIMENT=$(RERUN_EXPERIMENT)"
 	@echo "DEBUG REPEAT=$(REPEAT)"
 	@if [ -z "$(RERUN_EXPERIMENT)" ]; then \
 		echo "Missing experiment name."; \
-		echo "   Use: make ENV=dev PROJECT=DLSCA_ASCAD rerun <experiment_name> REPEAT=3"; \
-		echo "   Or:  make ENV=dev PROJECT=DLSCA_ASCAD rerun RERUN_EXPERIMENT=<experiment_name> REPEAT=3"; \
+		echo "   Use: make ENV=dev PROJECT=<PROJECT> rerun <experiment_name> REPEAT=3"; \
+		echo "   Or:  make ENV=dev PROJECT=<PROJECT> rerun RERUN_EXPERIMENT=<experiment_name> REPEAT=3"; \
 		exit 2; \
 	fi
 
@@ -503,8 +533,7 @@ rerun: preflight-rootful
 
 	@if [ "$(ALLOW_PRUNE)" = "1" ]; then \
 		echo "ENV=prod → prune images + builder cache"; \
-		$(NERDCTL) image prune -af || true; \
-		$(NERDCTL) builder prune -af || true; \
+		$(PODMAN) image prune -af || true; \
 	else \
 		echo "No prune for ENV=$(ENV)"; \
 	fi
@@ -516,7 +545,7 @@ rerun: preflight-rootful
 	$(MAKE) run-stack
 	RC=$$?
 	set -e
-	echo "compose exit code=$$RC"
+	echo "container exit code=$$RC"
 
 	if [ "$$RC" -eq 0 ]; then \
 		$(MAKE) healthcheck || true; \
@@ -537,12 +566,12 @@ rerun: preflight-rootful
 # test_registry.json external_tests; the training's recorded test is never
 # rewritten, and the panel and the reports read the latest of each kind.
 # Usage:
-#   make test ENV=dev PROJECT=DLSCA_ASCAD                      # models in test_config.yaml
-#   make test ENV=dev PROJECT=DLSCA_ASCAD MODEL=model_a,model_b
-#   make test ENV=dev PROJECT=DLSCA_ASCAD MODEL=model_a BUDGET=1   # a Budget test (Retest Budget)
-#   make test ENV=dev PROJECT=DLSCA_ASCAD MODEL=model_a EXTERNAL=1   # test_config.yaml's attack settings
+#   make test ENV=dev PROJECT=<PROJECT>                      # models in test_config.yaml
+#   make test ENV=dev PROJECT=<PROJECT> MODEL=model_a,model_b
+#   make test ENV=dev PROJECT=<PROJECT> MODEL=model_a BUDGET=1   # a Budget test (Retest Budget)
+#   make test ENV=dev PROJECT=<PROJECT> MODEL=model_a EXTERNAL=1   # test_config.yaml's attack settings
 # -------------------------
-test: preflight-rootful
+test: preflight
 	@set -euo pipefail
 	$(call FREEZE_CONFIG,test)
 	trap '$(RELEASE_CONFIG)' EXIT
@@ -568,7 +597,7 @@ test: preflight-rootful
 	$(MAKE) run-stack PROJECT="$(RESOLVED_PROJECT)" TEST_MODEL="$$TEST_MODEL" TEST_CONFIG="$(TEST_CONFIG)" TEST_EXTERNAL="$(if $(filter 1,$(EXTERNAL)),1,)" TEST_BUDGET="$(if $(filter 1,$(BUDGET)),1,)"
 	RC=$$?
 	set -e
-	echo "compose exit code=$$RC"
+	echo "container exit code=$$RC"
 
 	if [ "$$RC" -eq 0 ]; then \
 		$(MAKE) reset || true; \
@@ -582,7 +611,7 @@ test: preflight-rootful
 # -------------------------
 # Best model judge
 # Usage:
-#   make ENV=dev PROJECT=DLSCA_ASCAD judge
+#   make ENV=dev PROJECT=<PROJECT> judge
 # -------------------------
 judge: own-projects
 	@set -euo pipefail; \
@@ -592,7 +621,7 @@ judge: own-projects
 	echo "   PROJECT(resolved)=$(RESOLVED_PROJECT)"; \
 	if [ -z "$(RESOLVED_PROJECT)" ]; then \
 		echo "PROJECT is required."; \
-		echo "   Use: make ENV=dev PROJECT=DLSCA_ASCAD judge"; \
+		echo "   Use: make ENV=dev PROJECT=<PROJECT> judge"; \
 		exit 2; \
 	fi; \
 	if [ ! -f "projects/$(RESOLVED_PROJECT)/config/model_judge.yaml" ]; then \
@@ -609,14 +638,14 @@ judge: own-projects
 # Reads projects/<P>/config/model_filter.yaml (or FILTER=) and artifacts/run_map.jsonl;
 # writes artifacts/filtered_models.yaml (overwritten every run).
 # Usage:
-#   make find_model ENV=dev PROJECT=DLSCA_ASCAD
-#   make find_model ENV=dev PROJECT=DLSCA_ASCAD FILTER=config/deep_cnns.yaml
+#   make find_model ENV=dev PROJECT=<PROJECT>
+#   make find_model ENV=dev PROJECT=<PROJECT> FILTER=config/deep_cnns.yaml
 # -------------------------
 find_model: own-projects
 	@set -euo pipefail; \
 	if [ -z "$(RESOLVED_PROJECT)" ]; then \
 		echo "PROJECT is required."; \
-		echo "   Use: make ENV=dev PROJECT=DLSCA_ASCAD find_model"; \
+		echo "   Use: make ENV=dev PROJECT=<PROJECT> find_model"; \
 		exit 2; \
 	fi; \
 	FILTER_FILE="projects/$(RESOLVED_PROJECT)/$(if $(strip $(FILTER)),$(FILTER),config/model_filter.yaml)"; \
@@ -635,18 +664,18 @@ find_model: own-projects
 # stale artifacts/filtered_models.yaml (make find_model) and model_selection/*
 # (make judge) of that environment. Dry run unless CONFIRM=1. graphs/ is kept.
 # Usage:
-#   make delete_database ENV=dev PROJECT=DLSCA_ASCAD                       # show the plan
-#   make delete_database ENV=dev PROJECT=DLSCA_ASCAD CONFIRM=1             # delete every dev run
-#   make delete_database ENV=dev PROJECT=DLSCA_ASCAD MODEL=mesh_chicken CONFIRM=1
-#   make delete_database ENV=dev PROJECT=DLSCA_ASCAD BATCH=fig26 CONFIRM=1      # the runs of a batch
-#   make delete_database ENV=dev PROJECT=DLSCA_ASCAD BATCH=fig26 JSON=1         # dry run as JSON (the panel's list)
+#   make delete_database ENV=dev PROJECT=<PROJECT>                       # show the plan
+#   make delete_database ENV=dev PROJECT=<PROJECT> CONFIRM=1             # delete every dev run
+#   make delete_database ENV=dev PROJECT=<PROJECT> MODEL=<RUN> CONFIRM=1
+#   make delete_database ENV=dev PROJECT=<PROJECT> BATCH=<BATCH> CONFIRM=1      # the runs of a batch
+#   make delete_database ENV=dev PROJECT=<PROJECT> BATCH=<BATCH> JSON=1         # dry run as JSON (the panel's list)
 # -------------------------
 CONFIRM ?= 0
 delete_database: own-projects
 	@set -euo pipefail; \
 	if [ -z "$(RESOLVED_PROJECT)" ]; then \
 		echo "PROJECT is required."; \
-		echo "   Use: make delete_database ENV=dev PROJECT=DLSCA_ASCAD [DATASET=name] [MODEL=name,hash] [BATCH=name] [CONFIRM=1]"; \
+		echo "   Use: make delete_database ENV=dev PROJECT=<PROJECT> [DATASET=name] [MODEL=name,hash] [BATCH=name] [CONFIRM=1]"; \
 		exit 2; \
 	fi; \
 	PYTHONPATH="$(ROOT):$(ROOT)/services/side_channel_core:$(ROOT)/services/side_channel_core/src" \
@@ -659,14 +688,14 @@ delete_database: own-projects
 # Label existing runs with a batch (utils/batch.py). Takes the models of a
 # make find_model output (artifacts/filtered_models.yaml, or FILE=...).
 # Usage:
-#   make find_model ENV=dev PROJECT=DLSCA_ASCAD          # select the runs
-#   make batch_label ENV=dev PROJECT=DLSCA_ASCAD BATCH=fig6
+#   make find_model ENV=dev PROJECT=<PROJECT>          # select the runs
+#   make batch_label ENV=dev PROJECT=<PROJECT> BATCH=<BATCH>
 # -------------------------
 batch_label: own-projects
 	@set -euo pipefail; \
 	if [ -z "$(RESOLVED_PROJECT)" ] || [ -z "$(strip $(BATCH))" ]; then \
 		echo "PROJECT and BATCH are required."; \
-		echo "   Use: make batch_label ENV=dev PROJECT=DLSCA_ASCAD BATCH=fig6 [FILE=artifacts/filtered_models.yaml]"; \
+		echo "   Use: make batch_label ENV=dev PROJECT=<PROJECT> BATCH=<BATCH> [FILE=artifacts/filtered_models.yaml]"; \
 		exit 2; \
 	fi; \
 	PYTHONPATH="$(ROOT):$(ROOT)/services/side_channel_core:$(ROOT)/services/side_channel_core/src" \
@@ -676,9 +705,9 @@ batch_label: own-projects
 # -------------------------
 # Rerun judged candidates from Model Judge leaderboard
 # Usage:
-#   make ENV=dev PROJECT=DLSCA_ASCAD rerun-judged
-#   make ENV=dev PROJECT=DLSCA_ASCAD rerun-judged N_JUDGED=3
-#   make ENV=dev PROJECT=DLSCA_ASCAD rerun-judged N_JUDGED=3 REPEAT=2
+#   make ENV=dev PROJECT=<PROJECT> rerun-judged
+#   make ENV=dev PROJECT=<PROJECT> rerun-judged N_JUDGED=3
+#   make ENV=dev PROJECT=<PROJECT> rerun-judged N_JUDGED=3 REPEAT=2
 # -------------------------
 rerun-judged: own-projects
 	@set -euo pipefail; \
@@ -697,7 +726,7 @@ rerun-judged: own-projects
 	echo "   REPEAT=$$R"; \
 	if [ -z "$(RESOLVED_PROJECT)" ]; then \
 		echo "PROJECT is required."; \
-		echo "   Use: make ENV=dev PROJECT=DLSCA_ASCAD rerun-judged"; \
+		echo "   Use: make ENV=dev PROJECT=<PROJECT> rerun-judged"; \
 		exit 2; \
 	fi; \
 	if [ ! -f "$$SEL" ]; then \
@@ -739,13 +768,13 @@ rerun-judged: own-projects
 # Graph generation
 # Usage:
 #   make ENV=dev GRAPH_ID=1 graph
-#   make ENV=dev PROJECT=DLSCA_ASCAD GRAPH_ID=2 graph
+#   make ENV=dev PROJECT=<PROJECT> GRAPH_ID=2 graph
 # -------------------------
 # Finished runs into graph jobs of graph_config.yaml (services/graph_manager/graph_export.py);
 # the panel's Done list does the same with [Export to Graph Config]:
-#   make graph_export ENV=dev PROJECT=DLSCA_ASCAD MODELS=a,b,c SOURCE=cross_validation PROCESS=validation METRIC=mean_attack_rank_curve
-#   make graph_delete PROJECT=DLSCA_ASCAD GRAPH_ID=35   # later jobs move down one id, folders and facets follow
-#   make graph_renumber PROJECT=DLSCA_ASCAD             # close every gap in the job ids
+#   make graph_export ENV=dev PROJECT=<PROJECT> MODELS=a,b,c SOURCE=cross_validation PROCESS=validation METRIC=mean_attack_rank_curve
+#   make graph_delete PROJECT=<PROJECT> GRAPH_ID=35   # later jobs move down one id, folders and facets follow
+#   make graph_renumber PROJECT=<PROJECT>             # close every gap in the job ids
 GRAPH_EXPORT = PYTHONPATH="$(ROOT):$(ROOT)/services/side_channel_core:$(ROOT)/services/side_channel_core/src" \
 	python -m services.graph_manager.graph_export
 graph_export: own-projects
@@ -758,8 +787,8 @@ graph_delete:
 graph_renumber:
 	@$(GRAPH_EXPORT) renumber --project "$(RESOLVED_PROJECT)"
 # Drawn figures composed as a facet, or a facet removed with the later ones moving down:
-#   make graph_facet PROJECT=DLSCA_ASCAD FILES=jobs/job_001_x/a.pdf,jobs/job_002_y/b.pdf
-#   make graph_facet_delete PROJECT=DLSCA_ASCAD FACE_ID=1
+#   make graph_facet PROJECT=<PROJECT> FILES=jobs/job_001_x/a.pdf,jobs/job_002_y/b.pdf
+#   make graph_facet_delete PROJECT=<PROJECT> FACE_ID=1
 graph_facet:
 	@$(GRAPH_EXPORT) export-facet --project "$(RESOLVED_PROJECT)" --files "$(FILES)" $(if $(TITLE),--title "$(TITLE)",)
 graph_facet_delete:
@@ -772,7 +801,7 @@ graph: own-projects
 		echo "GRAPH_ID or FACE_ID is required."; \
 		echo "   One graph job:   make ENV=dev GRAPH_ID=1 graph"; \
 		echo "   One facet:       make ENV=dev FACE_ID=1 graph"; \
-		echo "   Another project: make ENV=dev PROJECT=DLSCA_ASCAD GRAPH_ID=1 graph"; \
+		echo "   Another project: make ENV=dev PROJECT=<PROJECT> GRAPH_ID=1 graph"; \
 		exit 2; \
 	fi
 	@if [ -n "$(GRAPH_ID)" ] && [ -n "$(FACE_ID)" ]; then \
@@ -810,7 +839,7 @@ graph: own-projects
 # -------------------------
 # Main orchestrator
 # -------------------------
-orchestrate: preflight-rootful
+orchestrate: preflight
 	@set -euo pipefail
 	$(call SET_CONTAINER_NAME_FROM_MASTER)
 	@echo "ENV=$(ENV) HY=$(HY) FORCE=$(FORCE) MLOPS=$(MLOPS) PULL=$(PULL_POLICY)"
@@ -823,8 +852,7 @@ orchestrate: preflight-rootful
 
 	@if [ "$(ALLOW_PRUNE)" = "1" ]; then \
 		echo "ENV=prod → prune images + builder cache"; \
-		$(NERDCTL) image prune -af || true; \
-		$(NERDCTL) builder prune -af || true; \
+		$(PODMAN) image prune -af || true; \
 	else \
 		echo "No prune for ENV=$(ENV)"; \
 	fi
@@ -838,7 +866,7 @@ orchestrate: preflight-rootful
 	$(MAKE) run-stack
 	RC=$$?
 	set -e
-	echo "compose exit code=$$RC"
+	echo "container exit code=$$RC"
 
 	if [ "$$RC" -eq 0 ]; then \
 		$(MAKE) healthcheck || true; \
@@ -865,11 +893,11 @@ orchestrate: preflight-rootful
 # Refused while an experiment trains on this machine (let the current run finish:
 # one training stack, and make orchestrate starts with make stack-down).
 # Usage:
-#   make snapshots ENV=dev PROJECT=DLSCA_ASCAD [JSON=1]
-#   make reproduce ENV=dev PROJECT=DLSCA_ASCAD BATCH=fig26
-#   make reproduce ENV=dev PROJECT=DLSCA_ASCAD MODEL=cake_bacon,celery_plush
-#   make reproduce ENV=dev PROJECT=DLSCA_ASCAD MODEL=cake_bacon FORCE=1   # a DONE run: train it again from its snapshot
-#   make reproduce ENV=dev PROJECT=DLSCA_ASCAD MODEL=cake_bacon REPRODUCE_ROOT=/abs/1/2/3/pikachu
+#   make snapshots ENV=dev PROJECT=<PROJECT> [JSON=1]
+#   make reproduce ENV=dev PROJECT=<PROJECT> BATCH=<BATCH>
+#   make reproduce ENV=dev PROJECT=<PROJECT> MODEL=<RUN>,<RUN>
+#   make reproduce ENV=dev PROJECT=<PROJECT> MODEL=<RUN> FORCE=1   # a DONE run: train it again from its snapshot
+#   make reproduce ENV=dev PROJECT=<PROJECT> MODEL=<RUN> REPRODUCE_ROOT=/abs/1/2/3/pikachu
 #       the chosen folder is the runs' root: every paths: template applies inside it
 #       (/abs/1/2/3/pikachu/artifacts/<ENV>/generated_models/<model_name>/..., the registries under its artifacts/);
 #       the snapshot must sit at its params_out path there; configs and scripts come from PROJECT
@@ -885,22 +913,22 @@ orchestrate: preflight-rootful
 # trace (the equality gate), sealed, and tested by the standard test. DONE ones are skipped (FORCE=1:
 # imported again). Refused while an experiment trains on this machine (make orchestrate stops the stack).
 # Usage:
-#   make import ENV=dev PROJECT=ZvW                         # every import of import_config.yaml
-#   make import ENV=dev PROJECT=ZvW MODEL=zaid_ascad_n0     # these only (run names or hashes)
-#   make import ENV=dev PROJECT=ZvW IMPORT_CONFIG=config/other_imports.yaml
+#   make import ENV=dev PROJECT=EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released                     # every import of import_config.yaml
+#   make import ENV=dev PROJECT=EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released MODEL=mlp_best_desync0_released   # these only (run names or hashes)
+#   make import ENV=dev PROJECT=EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released IMPORT_CONFIG=config/other_imports.yaml
 # -------------------------
 import:
 	@set -euo pipefail; \
 	if [ -z "$(RESOLVED_PROJECT)" ]; then \
-		echo "PROJECT is required: make import ENV=dev PROJECT=ZvW [MODEL=name,...] [FORCE=1]"; \
+		echo "PROJECT is required: make import ENV=dev PROJECT=<PROJECT> [MODEL=name,...] [FORCE=1]"; \
 		exit 2; \
 	fi; \
 	OUT="$$(PYTHONPATH="$(ROOT):$(ROOT)/services/side_channel_core:$(ROOT)/services/side_channel_core/src" \
 		python -m utils.model_import register --project "$(RESOLVED_PROJECT)" --env "$(ENV)" \
 		$(if $(strip $(MODEL)),--model "$(MODEL)",) $(if $(strip $(IMPORT_CONFIG)),--config "$(strip $(IMPORT_CONFIG))",) \
 		$(if $(filter 1,$(FORCE)),--force,))"; \
-	echo "$$OUT" | sed '$$d'; \
-	NAMES="$$(echo "$$OUT" | tail -n 1)"; \
+	printf '%s\n' "$$OUT" | sed '/^to import: [0-9]* run/{n;d;}'; \
+	NAMES="$$(printf '%s\n' "$$OUT" | sed -n '/^to import: [0-9]* run/{n;p;}')"; \
 	if [ -z "$$NAMES" ]; then echo "nothing to import (every listed model is DONE; FORCE=1 imports again)"; exit 0; fi; \
 	$(MAKE) --no-print-directory orchestrate ENV="$(ENV)" PROJECT="$(RESOLVED_PROJECT)" BATCH="$(strip $(BATCH))" \
 		MODEL_ID=imported REPRODUCE_MODELS="$$NAMES"
@@ -909,22 +937,22 @@ import:
 # Artifact seals (services/side_channel_core/utils/seal.py)
 # Every file a run writes carries an Ed25519 signature, checked whenever TraceFlow
 # reads the file: a file changed outside TraceFlow stops the read, naming the file.
-#   make verify ENV=dev PROJECT=DLSCA_ASCAD [MODEL=name,...]
+#   make verify ENV=dev PROJECT=<PROJECT> [MODEL=name,...]
 #       every artifact's seal state per run folder (the whole artifacts/ folder
 #       and the figures' sources.json under graphs/, or the named runs of ENV);
 #       exit 1 when a file or a figure was changed
-#   make seal ENV=dev PROJECT=DLSCA_ASCAD [MODEL=name,...]
+#   make seal ENV=dev PROJECT=<PROJECT> [MODEL=name,...]
 #       sign the files of runs written before seals existed (once, after their
 #       training); their device.yaml records sealed_after_run
 #   make seal-key
 #       creates the key if missing and prints its id, to publish with results;
-#       a folder the user cannot create or write is created with sudo and
-#       handed to the user (the folders it creates, never an existing parent)
+#       the folder (TRACEFLOW_SEAL_DIR, default ~/.config/traceflow/seal) must be
+#       one the user can create or write
 # -------------------------
 SEAL_PY = PYTHONPATH="$(ROOT):$(ROOT)/services/side_channel_core:$(ROOT)/services/side_channel_core/src" python
 
-# The selected dataset's database from its submodule on the owner's server, on the host: the
-# container mounts the data folder but not the checkout's .git or /srv/git, so inside it a missing
+# The selected dataset's database from its submodule (a checkout with .gitmodules), on the host: the
+# container mounts the data folder but not the checkout's .git or the submodules' servers, so inside it a missing
 # database can only be downloaded (utils/dataset_fetch.py). Never fails the run: a database still
 # missing is downloaded and checked by the run.
 dataset-submodule:
@@ -935,17 +963,12 @@ seal-key:
 	@set -euo pipefail; \
 	D="$(TRACEFLOW_SEAL_DIR)"; \
 	if [ ! -f "$$D/signing.key" ]; then \
-		TOP="$$D"; while [ ! -e "$$(dirname "$$TOP")" ]; do TOP="$$(dirname "$$TOP")"; done; \
-		[ -e "$$D" ] && TOP="$$D"; \
-		if ! mkdir -p "$$D" 2>/dev/null || [ ! -w "$$D" ]; then \
-			echo "$$D cannot be created or written by $$(id -un): creating it with sudo and taking ownership of $$TOP"; \
-			sudo mkdir -p "$$D" && sudo chown -R "$$(id -u):$$(id -g)" "$$TOP" || true; \
-		fi; \
+		mkdir -p "$$D" 2>/dev/null || true; \
 		chmod 700 "$$D" 2>/dev/null || true; \
 		$(SEAL_PY) -m utils.seal key >/dev/null 2>&1 || \
 			( umask 077 && openssl genpkey -algorithm ed25519 -out "$$D/signing.key" ) >/dev/null 2>&1 || true; \
 		if [ ! -f "$$D/signing.key" ]; then \
-			echo "No artifact signing key: $$D could not be created, even with sudo."; \
+			echo "No artifact signing key: $$D could not be created or written by $$(id -un)."; \
 			echo "   Set TRACEFLOW_SEAL_DIR=<a folder of yours> and run make seal-key."; \
 			echo "   Nothing was started: a run without the key would write unsealed artifacts."; \
 			exit 1; \
@@ -956,7 +979,7 @@ seal-key:
 
 verify seal:
 	@set -euo pipefail; \
-	if [ -z "$(RESOLVED_PROJECT)" ]; then echo "PROJECT is required: make $@ ENV=dev PROJECT=DLSCA_ASCAD [MODEL=name,...]"; exit 2; fi; \
+	if [ -z "$(RESOLVED_PROJECT)" ]; then echo "PROJECT is required: make $@ ENV=dev PROJECT=<PROJECT> [MODEL=name,...]"; exit 2; fi; \
 	ROOT_DIR="$$($(SEAL_PY) -c 'from utils.reproduce import resolve_project; print(resolve_project("$(RESOLVED_PROJECT)"))' 2>/dev/null | tail -n 1)"; \
 	if [ -n "$(strip $(MODEL))" ]; then \
 		TARGETS=""; for m in $$(echo "$(MODEL)" | tr ',' ' '); do TARGETS="$$TARGETS $$ROOT_DIR/artifacts/$(ENV)/generated_models/$$m"; done; \
@@ -967,7 +990,7 @@ verify seal:
 
 snapshots:
 	@set -euo pipefail; \
-	if [ -z "$(RESOLVED_PROJECT)" ]; then echo "PROJECT is required: make snapshots ENV=dev PROJECT=DLSCA_ASCAD"; exit 2; fi; \
+	if [ -z "$(RESOLVED_PROJECT)" ]; then echo "PROJECT is required: make snapshots ENV=dev PROJECT=<PROJECT>"; exit 2; fi; \
 	PYTHONPATH="$(ROOT):$(ROOT)/services/side_channel_core:$(ROOT)/services/side_channel_core/src" \
 	python -m utils.reproduce list --project "$(RESOLVED_PROJECT)" --env "$(ENV)" $(if $(filter 1,$(JSON)),--json,)
 
@@ -975,20 +998,20 @@ reproduce:
 	@set -euo pipefail; \
 	if [ -z "$(RESOLVED_PROJECT)" ] || [ -z "$(strip $(BATCH)$(MODEL))" ]; then \
 		echo "PROJECT and BATCH (or MODEL) are required."; \
-		echo "   Use: make reproduce ENV=dev PROJECT=DLSCA_ASCAD BATCH=fig26 [MODEL=name,hash]"; \
+		echo "   Use: make reproduce ENV=dev PROJECT=<PROJECT> BATCH=<BATCH> [MODEL=name,hash]"; \
 		exit 2; \
 	fi; \
 	if [ -n "$(strip $(REPRODUCE_ROOT))" ]; then \
 		case "$(strip $(REPRODUCE_ROOT))" in /*) ;; *) echo "REPRODUCE_ROOT must be an absolute path"; exit 2;; esac; \
 		[ -d "$(strip $(REPRODUCE_ROOT))" ] || { echo "REPRODUCE_ROOT $(REPRODUCE_ROOT) is not a folder"; exit 2; }; \
-		sudo chown -R "$$(id -u):$$(id -g)" "$(strip $(REPRODUCE_ROOT))"; \
+		[ -w "$(strip $(REPRODUCE_ROOT))" ] || { echo "REPRODUCE_ROOT $(REPRODUCE_ROOT) is not writable by $$(id -un)"; exit 2; }; \
 	fi; \
 	OUT="$$(PYTHONPATH="$(ROOT):$(ROOT)/services/side_channel_core:$(ROOT)/services/side_channel_core/src" \
 		python -m utils.reproduce register --project "$(RESOLVED_PROJECT)" --env "$(ENV)" \
 		$(if $(strip $(BATCH)),--batch "$(strip $(BATCH))",) $(if $(strip $(MODEL)),--model "$(MODEL)",) \
 		$(if $(filter 1,$(FORCE)),--force,) $(if $(strip $(REPRODUCE_ROOT)),--output-root "$(strip $(REPRODUCE_ROOT))",))"; \
-	echo "$$OUT" | sed '$$d'; \
-	NAMES="$$(echo "$$OUT" | tail -n 1)"; \
+	printf '%s\n' "$$OUT" | sed '/^\[reproduce\] to train: /{n;d;}'; \
+	NAMES="$$(printf '%s\n' "$$OUT" | sed -n '/^\[reproduce\] to train: /{n;p;}')"; \
 	if [ -z "$$NAMES" ]; then exit 0; fi; \
 	$(MAKE) --no-print-directory orchestrate ENV="$(ENV)" PROJECT="$(RESOLVED_PROJECT)" BATCH="$(strip $(BATCH))" \
 		REPRODUCE_MODELS="$$NAMES" REPRODUCE_ROOT="$(strip $(REPRODUCE_ROOT))"
@@ -999,14 +1022,14 @@ reproduce:
 # Without FORCE the queue resumes (DONE experiments are skipped); FORCE=1
 # trains every experiment of the queue again. Stops at the first failure.
 # Usage:
-#   make experiment ENV=dev PROJECT=DLSCA_ASCAD QUEUE=fig6
-#   make experiment ENV=dev PROJECT=DLSCA_ASCAD QUEUE=fig6 FORCE=1
+#   make experiment ENV=dev PROJECT=EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow QUEUE=mlpbest_d0
+#   make experiment ENV=dev PROJECT=EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow QUEUE=mlpbest_d0 FORCE=1
 # -------------------------
 experiment:
 	@set -euo pipefail; \
 	if [ -z "$(RESOLVED_PROJECT)" ] || [ -z "$(strip $(QUEUE))" ]; then \
 		echo "PROJECT and QUEUE are required."; \
-		echo "   Use: make experiment ENV=dev PROJECT=DLSCA_ASCAD QUEUE=fig6 [FORCE=1]"; \
+		echo "   Use: make experiment ENV=dev PROJECT=<PROJECT> QUEUE=<QUEUE> [FORCE=1]"; \
 		exit 2; \
 	fi; \
 	PYTHONPATH="$(ROOT):$(ROOT)/services/side_channel_core:$(ROOT)/services/side_channel_core/src" \
@@ -1035,70 +1058,62 @@ status_share:
 # Utilities
 # -------------------------
 docker-clean:
-	@echo "Destructive cleanup: containers + volumes + locks"
-	-$(COMPOSE) down -v --remove-orphans || true
+	@echo "Cleanup: the training containers and the orchestrator lock file"
+	-$(MAKE) --no-print-directory stack-down ENV=$(ENV)
 	rm -f /tmp/orchestrator.pid
 
 # What an image build and a running experiment look like in the process list (the panel's
-# commands.js keeps the same two patterns).
-BUILD_PATTERN := ^(\S*/)?nerdctl( \S+)* build( |$$)
+# commands.js keeps the same two patterns). Only the user's own processes are looked at or stopped.
+BUILD_PATTERN := ^(\S*/)?podman( \S+)* build( |$$)
 BUSY_PATTERN  := ^((\S*/)?make( \S+)* (orchestrate|experiment|test|reproduce)( |$$)|(\S*/)?python[0-9.]* -m core\.cli (orchestrate|test|train)-cmd( |$$))
 
-# make kill-build ENV=dev: cancels an image build for good. Killing the nerdctl client alone is not
-# enough: BuildKit keeps running the build's steps as containerd tasks in its own namespace, which is
-# "the container that keeps running" after a killed build, and the next tear down waits on it. So: the
-# client (INT, then TERM, then KILL), every task of the buildkit namespace, and, if one survives, the
-# BuildKit daemon itself (systemd restarts it clean). The build log records the kill.
+# make kill-build ENV=dev: cancels an image build for good: the podman build client (INT, then TERM,
+# then KILL; podman stops the step it runs with it), then any build container it left behind
+# (kill-build-steps). The build log records the kill.
 kill-build:
 	@set +e; \
-	if ! pgrep -f '$(BUILD_PATTERN)' >/dev/null 2>&1 && [ -z "$$(sudo ctr --namespace buildkit tasks ls 2>/dev/null | awk 'NR>1')" ]; then \
+	ME="$$(id -u)"; \
+	if ! pgrep -u "$$ME" -f '$(BUILD_PATTERN)' >/dev/null 2>&1; then \
 		echo "no image build runs: nothing to kill"; exit 0; \
 	fi; \
-	sudo pkill -INT -f '$(BUILD_PATTERN)'; sleep 3; sudo pkill -TERM -f '$(BUILD_PATTERN)'; sleep 2; sudo pkill -KILL -f '$(BUILD_PATTERN)'; \
+	pkill -INT -u "$$ME" -f '$(BUILD_PATTERN)'; sleep 3; pkill -TERM -u "$$ME" -f '$(BUILD_PATTERN)'; sleep 2; pkill -KILL -u "$$ME" -f '$(BUILD_PATTERN)'; \
+	for i in 1 2 3 4 5 6 7 8 9 10; do pgrep -u "$$ME" -f '$(BUILD_PATTERN)' >/dev/null 2>&1 || break; sleep 2; done; \
 	$(MAKE) --no-print-directory kill-build-steps ENV=$(ENV); \
-	for i in 1 2 3 4 5 6 7 8 9 10; do \
-		pgrep -f '$(BUILD_PATTERN)' >/dev/null 2>&1 || [ -n "$$(sudo ctr --namespace buildkit tasks ls 2>/dev/null | awk 'NR>1')" ] || break; sleep 2; \
-	done; \
 	mkdir -p "$$(dirname "$(BUILD_LOG)")"; \
-	if pgrep -f '$(BUILD_PATTERN)' >/dev/null 2>&1 || [ -n "$$(sudo ctr --namespace buildkit tasks ls 2>/dev/null | awk 'NR>1')" ]; then \
-		echo "Build NOT killed: $$(date -Is)" >> "$(BUILD_LOG)"; echo "build still alive after 20 s: $$(pgrep -af '$(BUILD_PATTERN)')"; sudo ctr --namespace buildkit tasks ls; exit 1; \
+	if pgrep -u "$$ME" -f '$(BUILD_PATTERN)' >/dev/null 2>&1; then \
+		echo "Build NOT killed: $$(date -Is)" >> "$(BUILD_LOG)"; echo "build still alive after 20 s: $$(pgrep -u "$$ME" -af '$(BUILD_PATTERN)')"; exit 1; \
 	fi; \
-	echo "Build killed: $$(date -Is)" >> "$(BUILD_LOG)"; echo "build killed: no client, no BuildKit task left"
+	echo "Build killed: $$(date -Is)" >> "$(BUILD_LOG)"; echo "build killed: no build process or build container left"
 
-# The BuildKit side of a killed build: every build step still running as a containerd task in the
-# buildkit namespace, then the daemon itself if one survives (systemd restarts it clean). Called by
-# kill-build, and by build-image's own trap, so a Ctrl-C in the terminal cancels the steps too.
+# The build containers a killed build left in the user's storage (podman build works in a
+# "<image>-working-container"). Called by kill-build, and by build-image's own trap.
 kill-build-steps:
 	@set +e; \
-	for t in $$(sudo ctr --namespace buildkit tasks ls 2>/dev/null | awk 'NR>1 {print $$1}'); do sudo ctr --namespace buildkit tasks kill -s KILL "$$t" 2>/dev/null; done; sleep 1; \
-	if [ -n "$$(sudo ctr --namespace buildkit tasks ls 2>/dev/null | awk 'NR>1')" ]; then echo "BuildKit still runs build steps: restarting the daemon"; sudo systemctl restart buildkit; fi; \
+	for c in $$($(PODMAN) ps -a --external --format '{{.ID}} {{.Names}}' 2>/dev/null | awk '$$2 ~ /-working-container(-[0-9]+)?$$/ {print $$1}'); do \
+		$(PODMAN) rm -f "$$c" >/dev/null 2>&1; \
+	done; \
 	true
 
 # make docker-teardown ENV=dev: frees the GPU, memory and disk the stack holds (the panel's Docker tear down).
-# docker-clean, then every sidechannel* container and sidechannel:* image, the build cache, dangling
-# images, unused volumes, the compose tmp/ folder and the build log. The three prunes act on the
-# whole namespace ($(NAMESPACE)), other projects' containers' build cache and unused volumes included.
-# FORCE=1 (the panel's Force tear down): first kill whatever would block it, the running experiment
+# docker-clean, then every sidechannel* container and sidechannel:* image, dangling images, unused
+# volumes and build containers, the run tmp/ folder and the build log: the user's own, nobody else's.
+# FORCE=1 (the panel's Force tear down): first stop whatever would block it, the running experiment
 # (its make and python chain), the image build (make kill-build) and the containers themselves.
 docker-teardown:
 	@set -uo pipefail
 	if [ "$(FORCE)" = "1" ]; then \
-		echo "FORCE=1: killing the running experiment, the image build and the containers first"; \
-		sudo pkill -TERM -f '$(BUSY_PATTERN)' 2>/dev/null; sleep 2; sudo pkill -KILL -f '$(BUSY_PATTERN)' 2>/dev/null; \
+		echo "FORCE=1: stopping the running experiment, the image build and the containers first"; \
+		pkill -TERM -u "$$(id -u)" -f '$(BUSY_PATTERN)' 2>/dev/null; sleep 2; pkill -KILL -u "$$(id -u)" -f '$(BUSY_PATTERN)' 2>/dev/null; \
 		$(MAKE) --no-print-directory kill-build ENV=$(ENV); \
-		c="$$($(NERDCTL) ps -a --format '{{.Names}}' 2>/dev/null | grep '^sidechannel' || true)"; \
-		[ -z "$$c" ] || $(NERDCTL) rm -f $$c; \
 	fi
 	$(MAKE) docker-clean ENV=$(ENV)
-	c="$$($(NERDCTL) ps -a --format '{{.Names}}' 2>/dev/null | grep '^sidechannel' || true)"
-	[ -z "$$c" ] || $(NERDCTL) rm -f $$c
-	i="$$($(NERDCTL) images --format '{{.Repository}}:{{.Tag}}' | grep '^sidechannel:' || true)"
-	[ -z "$$i" ] || $(NERDCTL) rmi -f $$i
-	$(NERDCTL) builder prune -af
-	$(NERDCTL) image prune -f
-	$(NERDCTL) volume prune -f
-	sudo rm -rf services/side_channel_core/deployment/docker/tmp/* /tmp/orchestrator.pid "$(BUILD_LOG)"
-	echo "Docker torn down: GPU, memory and disk freed"
+	i="$$($(PODMAN) images --format '{{.Repository}}:{{.Tag}}' | grep -E '^(localhost/)?sidechannel:' || true)"
+	[ -z "$$i" ] || $(PODMAN) rmi -f $$i
+	$(PODMAN) image prune -f
+	$(PODMAN) volume prune -f
+	$(PODMAN) system prune --external -f >/dev/null 2>&1 || true
+	rm -rf services/side_channel_core/deployment/docker/tmp/* /tmp/orchestrator.pid "$(BUILD_LOG)" 2>/dev/null || true
+	echo "Containers torn down: GPU, memory and disk freed"
 
 lint:
 	@echo "Running Pylint..."

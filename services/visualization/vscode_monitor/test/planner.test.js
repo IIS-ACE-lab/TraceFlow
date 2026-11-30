@@ -9,9 +9,13 @@ const M = require('../webview/menus');
 const P = require('../webview/planner_core');
 
 const REPO = path.resolve(__dirname, '..', '..', '..', '..');
-// the models of a project's params.yaml, as data (PyYAML reads the file as a run does)
-function models(project = 'DLSCA_ASCAD') {
-  const file = path.join(REPO, 'projects', project, 'config', 'params.yaml');
+// the test fixtures (services/side_channel_core/tests/fixtures): the fixture project's params.yaml (public ASCAD architectures),
+// and small synthetic layer-list models for what the ASCAD models do not have (SELU, average pooling, Pooling first)
+const FIXTURES = path.join(REPO, 'services', 'side_channel_core', 'tests', 'fixtures');
+const ASCAD_PARAMS = path.join(FIXTURES, 'projects', 'ASCAD_FIXTURE', 'config', 'params.yaml');
+const SYNTHETIC_MODELS = path.join(FIXTURES, 'synthetic_models.yaml');
+// the models of a params.yaml, as data (PyYAML reads the file as a run does)
+function models(file = ASCAD_PARAMS) {
   const out = execFileSync(E.python(), ['-c', 'import json, sys, yaml; print(json.dumps(yaml.safe_load(open(sys.argv[1]))["model"]))', file]);
   return JSON.parse(out.toString());
 }
@@ -101,7 +105,7 @@ test('fromModel reads the Block Pattern: VGG16 is conv → pool, repeated 2,2,3,
   assert.deepEqual(asData(P.chain(P.SKELETONS.CNN.build(conv0.knobs))), layersOf(all, 'ASCAD_CNNbase_conv0'));
 });
 
-test('every layer-list model of DLSCA_ASCAD reads its settings: none custom; what is its own is an activation, or a pooling\'s type or window', () => {
+test('every layer-list model of the fixture project reads its settings: none custom; what is its own is an activation, or a pooling\'s type or window', () => {
   for (const m of models().filter(x => x.architecture_args && Array.isArray(x.architecture_args.layers))) {
     const r = P.fromModel(m, FORMS);
     assert.equal(r.custom, false, m.model_id);
@@ -206,7 +210,7 @@ test('Repeats per block takes one number, or one per block', () => {
   assert.equal(n, 1 + 2 + 2, 'a block past the list takes its last number');
 });
 
-test('every layer-list model of DLSCA_ASCAD round-trips through fromModel and toModel unchanged', () => {
+test('every layer-list model of the fixture project round-trips through fromModel and toModel unchanged', () => {
   for (const m of models().filter(x => x.architecture_args && Array.isArray(x.architecture_args.layers))) {
     const planned = P.fromModel(m, FORMS);
     const back = P.toModel(m.model_id, planned.type, planned.layers);
@@ -412,7 +416,7 @@ function page(init = {}, opts = {}) {
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../webview/planner.js'), 'utf8'), ctx);
   const post = m => listeners.message({ data: m });
-  post({ type: 'init', project: 'DLSCA_ASCAD', framework: 'pytorch', forms: FORMS_REAL, graph: GRAPH_REAL, models: models(), ids: models().map(m => m.model_id),
+  post({ type: 'init', project: 'FIXTURE', framework: 'pytorch', forms: FORMS_REAL, graph: GRAPH_REAL, models: models(), ids: models().map(m => m.model_id),
     input: [1, 700], start: {}, ...init });
   return { app, appOn, docOn, post, sent, act: a => ctx.window.TFPlannerPage.act(a), state: () => ctx.window.TFPlannerPage.state, draws: () => draws, found, ctx,
     saved: () => saved.value };
@@ -865,7 +869,7 @@ test('the page keeps its design in the tab state, and a reloaded tab comes back 
   p.act({ type: 'insert', at: 1, name: 'Dropout' });
   p.act({ type: 'id', value: 'MINE' });
   const kept = p.saved();
-  assert.equal(kept.project, 'DLSCA_ASCAD');
+  assert.equal(kept.project, 'FIXTURE');
   assert.equal(kept.file, '/w/params.yaml');
   assert.equal(kept.design.layers[1].name, 'Dropout');
   const again = page({ file: '/w/params.yaml', restore: true }, { saved: kept });
@@ -1023,27 +1027,27 @@ test('trace lines: a trained run of the model shows its own layers read-only, it
   assert.deepEqual({ ...p.sent.find(m => m.type === 'sources') }, { type: 'sources', model_id: 'ASCAD_CNNbase' });
   const runLayers = [{ Flatten: {} }, { Linear: { in_features: 700, out_features: 256 } }];
   p.post({ type: 'sources', entries: ENTRIES, error: '', runs: [
-    { name: 'tulip_hold', env: 'dev', framework: 'keras', dataset: 'ascad', type: 'ASCADf', architecture: 'MLP', layers: runLayers, why: '' },
+    { name: 'cedar_lynx', env: 'dev', framework: 'keras', dataset: 'ascad', type: 'ASCADf', architecture: 'MLP', layers: runLayers, why: '' },
     { name: 'broken', why: 'Training snapshot not found' }] });
   assert.match(p.app.innerHTML, /<option value="broken" disabled title="Training snapshot not found">/);
   const design = p.state().layers.length;
   p.sent.length = 0;
-  p.act({ type: 'weights', value: 'tulip_hold' });
-  assert.deepEqual({ ...p.sent.find(m => m.type === 'trace') }, { type: 'trace', run: 'tulip_hold', trace: 0 });
+  p.act({ type: 'weights', value: 'cedar_lynx' });
+  assert.deepEqual({ ...p.sent.find(m => m.type === 'trace') }, { type: 'trace', run: 'cedar_lynx', trace: 0 });
   assert.ok(!p.sent.some(m => m.type === 'stage'), 'nothing staged: the run is not an edit of the model');
   p.post({ type: 'trace', result: traceOf(2, { weights: 'trained', checkpoint: { policy: 'final_epoch', epoch: 200 }, label: 214, label_rank: 158,
     source: { dataset: 'ascad', type: 'ASCADf', trace: 0 } }) });
   const html = p.app.innerHTML;
   assert.equal((html.match(/<div class="card g-[^"]* ro">/g) || []).length, 2, 'the run\'s two layers');
   assert.doesNotMatch(html, /data-remove=|data-plus=|data-sel=|data-move=/);
-  assert.match(html, /Trained: tulip_hold/);
-  assert.match(html, /<select data-dataset="1" disabled title="fixed: the data entry tulip_hold trained on \(its snapshot\)"><option>ascad · ASCADf<\/option>/);
-  assert.match(html, /tulip_hold's weights \(final_epoch, epoch 200\) · trace 0 of its test\.h5/);
+  assert.match(html, /Trained: cedar_lynx/);
+  assert.match(html, /<select data-dataset="1" disabled title="fixed: the data entry cedar_lynx trained on \(its snapshot\)"><option>ascad · ASCADf<\/option>/);
+  assert.match(html, /cedar_lynx's weights \(final_epoch, epoch 200\) · trace 0 of its test\.h5/);
   assert.match(html, /true class 214: rank 158/);
   const untitled = [...html.matchAll(/<(button|select)\b[^>]*>/g)].map(m => m[0]).filter(t => !/ title="[^"]+"/.test(t));
   assert.deepEqual(untitled, []);
   p.act({ type: 'knob', k: 'kernel', value: '5' });
-  assert.match(p.app.innerHTML, /refused: these are tulip_hold's layers as it trained/);
+  assert.match(p.app.innerHTML, /refused: these are cedar_lynx's layers as it trained/);
   assert.equal(p.state().layers.length, design, 'the design is untouched');
   p.sent.length = 0;
   p.act({ type: 'weights', value: '' });
@@ -1115,14 +1119,14 @@ test('trace lines: faint notes say what the desync offset and the classes are, a
   assert.deepEqual(notes()[0].slice(0, 2), ['Outputs 256: the last layer\'s, but the HW leakage model has 9 classes: the outputs do not match the labels (out_features: auto takes the leakage model\'s count).',
     'Settings: sca.leakage_model HW (the first of the sweep HW, ID), sca.attack_byte 2, from params.yaml.']);
   // the trained view: the true class, the bytes it is made of, its rank against chance
-  p.post({ type: 'trace', result: traceOf(n, { target: { ...target, from: 'tulip_hold\'s training snapshot' }, top: [[194, 1]], label: 214, label_rank: 158,
+  p.post({ type: 'trace', result: traceOf(n, { target: { ...target, from: 'cedar_lynx\'s training snapshot' }, top: [[194, 1]], label: 214, label_rank: 158,
     bytes: { plaintext: 170, key: 224 }, source: { dataset: 'ascad', type: 'ASCADf', trace: 0, row: 0, desync: 0 } }) });
-  p.state().trained = 'tulip_hold';
+  p.state().trained = 'cedar_lynx';
   p.post({ type: 'check', result: null });
   assert.equal(notes().length, 1, 'no desync note without desync');
-  assert.deepEqual(notes()[0].slice(1), ['Settings: sca.leakage_model ID, sca.attack_byte 2, from tulip_hold\'s training snapshot.',
+  assert.deepEqual(notes()[0].slice(1), ['Settings: sca.leakage_model ID, sca.attack_byte 2, from cedar_lynx\'s training snapshot.',
     'Classes: each class is one possible value of Sbox[p[2] ^ k[2]], not a key byte.',
-    'Top classes 194: the 1 value tulip_hold scores highest for trace 0, best first.',
+    'Top classes 194: the 1 value cedar_lynx scores highest for trace 0, best first.',
     'True class 214: the real value for this trace, from its plaintext byte p[2] = 170 and the key byte k[2] = 224.',
     'Rank 158 of 256: a random guess averages 128.5, so the network did worse than chance on this one trace.',
     'One trace: leaks little; key recovery combines many traces (the run\'s guessing entropy).']);
@@ -1137,16 +1141,16 @@ test('Show Key Recovery: a trained run\'s recorded attacks as a table: its folds
   const base = models().find(m => m.model_id === 'ASCAD_CNNbest');
   const p = page({ start: { model: base } });
   p.act({ type: 'observe' });
-  p.post({ type: 'sources', entries: ENTRIES, error: '', runs: [{ name: 'angle_ox', env: 'dev', framework: 'pytorch', dataset: 'ascad', type: 'ASCADf',
+  p.post({ type: 'sources', entries: ENTRIES, error: '', runs: [{ name: 'birch_otter', env: 'dev', framework: 'pytorch', dataset: 'ascad', type: 'ASCADf',
     architecture: 'CNN', layers: [{ Flatten: {} }], why: '' }] });
   assert.doesNotMatch(p.app.innerHTML, /data-recovery=/, 'only in a trained view');
-  p.act({ type: 'weights', value: 'angle_ox' });
+  p.act({ type: 'weights', value: 'birch_otter' });
   assert.match(p.app.innerHTML, /<button data-recovery="1" title="[^"]+">Show Key Recovery<\/button>/);
   p.sent.length = 0;
   p.act({ type: 'recovery' });
-  assert.deepEqual({ ...p.sent.find(m => m.type === 'recovery') }, { type: 'recovery', run: 'angle_ox' });
+  assert.deepEqual({ ...p.sent.find(m => m.type === 'recovery') }, { type: 'recovery', run: 'birch_otter' });
   assert.match(p.app.innerHTML, /reading the key recovery…/);
-  p.post({ type: 'recovery', run: 'angle_ox', result: { run: 'angle_ox', true_key: '224 (0xE0)', cv: true, error: null,
+  p.post({ type: 'recovery', run: 'birch_otter', result: { run: 'birch_otter', true_key: '224 (0xE0)', cv: true, error: null,
     training: { cv: true, n_folds: 10, strategy: 'k_fold', profiling: 50000, test: 10000,
       attack: { validation: { attack_times: 1, shuffle: false, attack_distribution: 'full_population' }, test: { attack_times: 0, shuffle: false, attack_distribution: 'full_population' } } },
     rules: { keyspace: 256, recovery_rank: 1, stable_required: true },
@@ -1158,7 +1162,7 @@ test('Show Key Recovery: a trained run\'s recorded attacks as a table: its folds
     { index: 2, status: 'FAILED', status_reason: 'checkpoint missing or corrupt: x.pt', settings: { perform_attack: { test: { attack_times: 10, shuffle: false,
       attack_distribution: 'disjoint' }, attack_step: 5 } } }] } });
   const html = p.app.innerHTML;
-  assert.match(html, /<b>Key recovery · angle_ox<\/b> · trained with 10-fold cross-validation \(k_fold\) · true key 224 \(0xE0\) · 1 of 2 folds recovered the key/);
+  assert.match(html, /<b>Key recovery · birch_otter<\/b> · trained with 10-fold cross-validation \(k_fold\) · true key 224 \(0xE0\) · 1 of 2 folds recovered the key/);
   const points = () => [...p.app.innerHTML.matchAll(/<li><b>([^<]*):<\/b> ([^<]*)<\/li>/g)].map(m => `${m[1]}: ${m[2]}`.replace(/&#39;/g, "'"));
   assert.deepEqual(points(), [
     'Cross-validation: the 50,000 profiling traces in 10 folds: each fold\'s model trains on the other 9 and is attacked on its held-out fold (5,000 traces); ' +
@@ -1174,13 +1178,13 @@ test('Show Key Recovery: a trained run\'s recorded attacks as a table: its folds
   assert.match(html, /<tr><td>recorded test<\/td><td colspan="4">SKIPPED · not available: perform_attack\.test\.attack_times is 0<\/td><\/tr>/);
   assert.match(html, /<tr><td>external test 1 · 100× shuffled, full_population, step 1<\/td><td class="ok">✓ yes<\/td><td>224 \(0xE0\)<\/td><td>1<\/td>/);
   assert.match(html, /<tr><td>external test 2 · 10× in order, disjoint, step 5<\/td><td colspan="4">FAILED · checkpoint missing or corrupt: x\.pt<\/td><\/tr>/);
-  p.post({ type: 'recovery', run: 'angle_ox', result: { run: 'angle_ox', true_key: '224 (0xE0)', cv: true, error: null, folds: [], external: [],
+  p.post({ type: 'recovery', run: 'birch_otter', result: { run: 'birch_otter', true_key: '224 (0xE0)', cv: true, error: null, folds: [], external: [],
     training: { cv: false, profiling: 50000, validation: 2000, test: 8000,
       attack: { validation: { attack_times: 1, shuffle: false, attack_distribution: 'full_population' }, test: { attack_times: 100, shuffle: true, attack_distribution: 'full_population' } } },
     rules: { keyspace: 256, recovery_rank: 2, stable_required: false },
     test: { status: 'DONE', key_recovered: true, recovered_key: '224 (0xE0)', recovered_key_rank: 1, traces: 8000 } } });          // the test traces attacked
   assert.match(p.app.innerHTML, /<tr><td>recorded test<\/td><td class="ok">✓ yes<\/td><td>224 \(0xE0\)<\/td><td>1<\/td>/);
-  assert.match(p.app.innerHTML, /angle_ox<\/b> · trained with a hold-out split \(train \/ validation \/ test\) · true key/);
+  assert.match(p.app.innerHTML, /birch_otter<\/b> · trained with a hold-out split \(train \/ validation \/ test\) · true key/);
   assert.deepEqual(points().slice(0, 2), [
     'Hold-out split: the model trains on the 50,000 profiling traces (train.h5), is checked on 2,000 validation traces (val.h5); it is attacked on its 8,000 test traces (100× shuffled, full_population).',
     'Recovered: the true key reached rank 2 or better (key_recovery_reporting.recovery_rank) after the attack combined the evidence of all its traces; reaching it once is enough (require_stable_recovery: false).']);
@@ -1476,19 +1480,19 @@ test('a project with data entries: the Input is a menu of them with their length
   assert.match(p.app.innerHTML, /<option value="b" selected>b · 1400<\/option>/);
 });
 
-test('Pooling first: a pooling alone before block 1 (CNN) or before Flatten (MLP) reads as a setting, not custom; every ZvW model reads non-custom and round-trips exactly', () => {
-  const all = models('ZvW');
+test('Pooling first: a pooling alone before block 1 (CNN) or before Flatten (MLP) reads as a setting, not custom; every synthetic SELU / average-pooling model reads non-custom and round-trips exactly', () => {
+  const all = models(SYNTHETIC_MODELS);
   for (const m of all) {
     const r = P.fromModel(m, FORMS);
     assert.equal(r.custom, false, `${m.model_id} reads as custom`);
     assert.deepEqual(P.toModel(m.model_id, r.type, r.layers).architecture_args.layers, m.architecture_args.layers, `${m.model_id} round trip`);
   }
-  const n50 = P.fromModel(all.find(m => m.model_id === 'NoConv1_ASCAD_N50'), FORMS);
-  assert.deepEqual([n50.type, n50.knobs.prepool, n50.knobs.blocks, n50.knobs.pattern], ['CNN', 'yes', 2, ['conv', 'norm', 'pool']]);
-  const n0 = P.fromModel(all.find(m => m.model_id === 'NoConv1_ASCAD_N0'), FORMS);
-  assert.deepEqual([n0.type, n0.knobs.prepool, n0.knobs.hidden, n0.knobs.units], ['MLP', 'yes', 2, 10]);
-  const zaid = P.fromModel(all.find(m => m.model_id === 'Zaid_ASCAD_N50'), FORMS);
-  assert.equal(zaid.knobs.prepool, 'none');
+  const cnn = P.fromModel(all.find(m => m.model_id === 'SYN_PREPOOL_CNN_2blocks'), FORMS);
+  assert.deepEqual([cnn.type, cnn.knobs.prepool, cnn.knobs.blocks, cnn.knobs.pattern], ['CNN', 'yes', 2, ['conv', 'norm', 'pool']]);
+  const mlp = P.fromModel(all.find(m => m.model_id === 'SYN_PREPOOL_MLP_2x12'), FORMS);
+  assert.deepEqual([mlp.type, mlp.knobs.prepool, mlp.knobs.hidden, mlp.knobs.units], ['MLP', 'yes', 2, 12]);
+  const plain = P.fromModel(all.find(m => m.model_id === 'SYN_CNN_3blocks'), FORMS);
+  assert.deepEqual([plain.type, plain.knobs.prepool, plain.knobs.blocks], ['CNN', 'none', 3]);
   // the skeleton builds it back: a pooling first, then the blocks
   const built = P.SKELETONS.CNN.build({ ...P.defaults('CNN'), prepool: 'yes', blocks: 1 });
   assert.deepEqual(built.slice(0, 2).map(l => l.name), ['Pooling', 'Conv1d']);

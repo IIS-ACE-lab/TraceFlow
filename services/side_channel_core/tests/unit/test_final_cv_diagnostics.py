@@ -191,7 +191,7 @@ def test_overfitting_decides_the_verdict_unless_the_rank_evidence_is_reliable():
     report = _report("ID", [1] * 8 + [200, 220], validation=u_shape)
     assert report["verdict"]["code"] == "possible_overfitting"
     assert "rose after its minimum" in report["verdict"]["summary"]
-    # jewel_bangles (2026-10-20): every fold better than chance, none at the best rank,
+    # grove_raven (2026-10-20): every fold better than chance, none at the best rank,
     # validation loss rising in every fold. It read "Learning is evident".
     report = _report("ID", [40, 55, 60, 70, 75, 80, 90, 95, 100, 110], validation=u_shape)
     assert report["verdict"]["code"] == "possible_overfitting"

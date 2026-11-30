@@ -1,0 +1,14 @@
+# A test fixture.
+model_filter:
+  match: all
+  status: DONE
+  env: dev
+  where:
+    - path: batches
+      contains: queue_a
+    - path: data.name
+      equals: "ascad"
+    - path: model_id
+      equals: ASCAD_MLPbase
+    - path: trainer.optimizer.type
+      in: [Adadelta, Adagrad, Adam, RMSprop, SGD]

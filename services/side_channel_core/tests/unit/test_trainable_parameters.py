@@ -1,5 +1,5 @@
 # services/side_channel_core/tests/unit/test_trainable_parameters.py
-"""trainable_parameters (P2 plan Phase 1, 2026-10-22): the training loop writes the
+"""trainable_parameters (2026-10-22): the training loop writes the
 model's trainable parameter count to its train rows, counted by one helper
 (utils/parameter_count.py) that the panel's model check shares.
 

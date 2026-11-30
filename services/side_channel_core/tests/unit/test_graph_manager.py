@@ -1065,7 +1065,7 @@ def test_overlay_keeps_a_dropped_models_slot_and_names_it_in_the_legend(tmp_path
 
 
 def test_a_facet_legend_caption_is_written_under_the_legend(tmp_path):
-    """Owner 2026-10-27 (Fig. 10): legend.caption, e.g. "Fig. a", a line under the facet's legend."""
+    """Owner 2026-10-27: legend.caption, e.g. "Fig. a", a line under the facet's legend."""
     from PIL import Image
 
     from services.graph_manager.faceting import render_facet, validate_facet
@@ -1149,7 +1149,7 @@ def test_a_stack_fit_to_width_gives_every_row_the_widest_rows_width():
 
 
 def test_a_grid_fit_natural_draws_every_panel_at_its_own_size():
-    """Owner 2026-10-27 (Fig. 5.ii): six heat maps of different heights, three rows of two, one text size in all."""
+    """Owner 2026-10-27: six heat maps of different heights, three rows of two, one text size in all."""
     from services.graph_manager.faceting import build_layout, place_panels, validate_facet
 
     facet = validate_facet({"id": 14, "panels": [{"file_id": k, "address": f"p{k}.svg"} for k in (1, 2, 3, 4)],
@@ -1169,7 +1169,7 @@ def test_a_grid_fit_natural_draws_every_panel_at_its_own_size():
 
 
 def test_a_facet_legend_colormap_draws_one_spectrum_above_its_entries():
-    """Owner 2026-10-28 (Fig. 5.ii): the spectrum the six heat maps share, the grey cell's meaning under it."""
+    """Owner 2026-10-28: the spectrum the six heat maps share, the grey cell's meaning under it."""
     import matplotlib.pyplot as plt
 
     from services.graph_manager.faceting import _figure, build_layout, place_panels, validate_facet
@@ -1195,7 +1195,7 @@ def test_a_facet_legend_colormap_draws_one_spectrum_above_its_entries():
 
 
 def test_a_facet_legend_caption_takes_bold_italic_and_line_breaks():
-    """Owner 2026-10-28 (Fig. 5.ii): "the number in a cell:" bold, "in colour" and "in grey" italic, on two lines."""
+    """Owner 2026-10-28: "the number in a cell:" bold, "in colour" and "in grey" italic, on two lines."""
     import matplotlib.pyplot as plt
 
     from services.graph_manager.faceting import _figure, build_layout, place_panels, validate_facet

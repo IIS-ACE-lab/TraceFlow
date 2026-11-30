@@ -9,4 +9,4 @@ tracked_files:
   master: services/side_channel_core/config/master.yaml
 
   # Optional per-project params (only if you want mlops to read them directly)
-  # params_dlsca_ascad: DLSCA_ASCAD/config/params.yaml
+  # params_my_project: <PROJECT>/config/params.yaml

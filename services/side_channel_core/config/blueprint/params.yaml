@@ -177,11 +177,11 @@ key_recovery_reporting:   # (defaults)
 # keys to fill (services/side_channel_core/config/blueprint/templates.yaml).
 data: []
 
-metrics_cfg:                 # the numeric constants of the metrics (DLSCA_ASCAD's; none is a study's choice)
+metrics_cfg:                 # the numeric constants of the metrics (none is a study's choice)
   ce_eps: 1.0e-12            # numerical safety for cross-entropy from probabilities
   rank_log_eps: 1.0e-40      # numerical safety for the log-likelihood rank computation
   preds_are_probs: false     # false: the model outputs logits, softmax applied for the attack
-  lm_enabled: false          # true computes Lm (first-round S-box targets only)
+  lm_enabled: false          # read by no code yet (TODO.md §12): true computes nothing; kept because metrics_cfg joins the run hash whole
   strict_prob_check: true    # refuse rows that are not probabilities
   prob_atol: 1.0e-3          # tolerance of the probability row-sum check
   prob_rtol: 1.0e-3          # tolerance of the probability row-sum check

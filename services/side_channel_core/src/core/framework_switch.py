@@ -114,6 +114,7 @@ import functools
 import inspect
 import math
 import os
+import warnings
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
@@ -398,6 +399,10 @@ def wire_optimizer_args(entry: Mapping[str, Any], optimizer_type: str,
 # recorded initialisation and keep their hash. The Keras truncated-normal modes
 # (glorot_normal, he_normal, lecun_normal, lecun_normal_keras) and random_normal
 # have no torch.nn.init equivalent and are rejected.
+# Legacy "kaiming_uniform" means PyTorch's untouched reset_parameters() (kaiming_uniform_ with a=sqrt(5):
+# weights U(+-1/sqrt(fan_in)), uniform non-zero biases), NOT torch.nn.init.kaiming_uniform_'s He rule (a=0,
+# U(+-sqrt(6/fan_in))) and not zero biases; He uniform is "he_uniform". Read only without a deep_learning
+# block, and deprecated: each use warns (FutureWarning).
 LEGACY_WEIGHT_INIT = {
     "kaiming_uniform": (InitSpec("default"), InitSpec("default")),          # "PyTorch's default, untouched"
     "glorot_uniform": (InitSpec("xavier_uniform", {"gain": 1.0}), InitSpec("zeros")),
@@ -411,7 +416,16 @@ def model_init_specs(spec: FrameworkSpec, arch_args: Mapping[str, Any], where: s
     if not spec.declared and arch_args.get("bias_init") in (None, ""):
         legacy = arch_args.get("weight_init")
         if isinstance(legacy, str) and legacy.strip().lower() in LEGACY_WEIGHT_INIT:
-            return LEGACY_WEIGHT_INIT[legacy.strip().lower()]
+            name = legacy.strip().lower()
+            meaning = ("PyTorch's default reset_parameters(), not torch.nn.init.kaiming_uniform_ (He uniform is "
+                       "'he_uniform')" if name == "kaiming_uniform" else "mapped to its torch.nn.init equivalent")
+            warnings.warn(
+                f"{where}: architecture_args.weight_init={legacy!r} without a deep_learning block is a "
+                f"pre-2026-10-10 legacy name ({meaning}). Add deep_learning: {{framework: pytorch}} and name the "
+                "initialiser there; this fallback will be removed.",
+                FutureWarning, stacklevel=2,
+            )
+            return LEGACY_WEIGHT_INIT[name]
     out = []
     for key, fallback in (("weight_init", spec.weight_init), ("bias_init", spec.bias_init)):
         raw = arch_args.get(key)

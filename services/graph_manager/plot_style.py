@@ -47,6 +47,7 @@ from __future__ import annotations
 
 import subprocess
 import warnings
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -54,7 +55,7 @@ import numpy as np
 
 import matplotlib as mpl
 from matplotlib import font_manager
-from matplotlib.ticker import MultipleLocator
+from matplotlib.ticker import FuncFormatter, MultipleLocator
 
 from services.graph_manager.job_paths import render_template  # noqa: F401  (re-exported: plotters import it from here)
 
@@ -99,6 +100,7 @@ DEFAULT_STYLE: dict[str, Any] = {
         "x_limits": None,
         "y_limits": None,
         "x_step": None,
+        "x_zero_plain": False,
         "y_step": None,
         "x_grid": None,
         # true: also draw the first recorded point when it is off x_grid. A run
@@ -359,6 +361,7 @@ def get_style(job: Mapping[str, Any]) -> dict[str, Any]:
             "x_limits": axes_raw.get("x_limits"),
             "y_limits": axes_raw.get("y_limits"),
             "x_step": axes_raw.get("x_step"),
+            "x_zero_plain": bool(axes_raw.get("x_zero_plain", False)),
             "y_step": axes_raw.get("y_step"),
             "x_grid": axes_raw.get("x_grid"),
             "x_grid_first": bool(axes_raw.get("x_grid_first", default_axes["x_grid_first"])),
@@ -633,6 +636,9 @@ def apply_axes_style(ax: Any, job: Mapping[str, Any]) -> None:
     # A tick every step units, e.g. every 20 traces.
     if axes.get("x_step"):
         ax.xaxis.set_major_locator(MultipleLocator(axes["x_step"]))
+        if axes.get("x_zero_plain"):       # the origin as "0", the other ticks with the step's decimals (0.005, 0.010)
+            decimals = max(-Decimal(str(axes["x_step"])).normalize().as_tuple().exponent, 0)
+            ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: "0" if abs(v) < 1e-12 else f"{v:.{decimals}f}"))
     if axes.get("y_step"):
         ax.yaxis.set_major_locator(MultipleLocator(axes["y_step"]))
 

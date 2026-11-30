@@ -1,0 +1,78 @@
+# tfseal1:GccAI2lpxHNkjy9BdSNTRcio9A3GgouOySROnvGTuCs=:1HeM2Dv0z/KFjbHSNV9JrhtAcMQ8/+jF62FjUO11Wv5k7TrTIiHDFp2Nl2Dx11J8feUcSjGz4BOuqlPbFcngBQ==
+schema_version: resolved_model.v1
+description: Concrete train.py-safe model resolved immediately before training. This
+  is the dynamic model produced after search_space/SCC resolution.
+env: dev
+model_name: mlp_best_desync0_released
+model_hash: 034fb656
+runtime:
+  execution_source: null
+  driver: null
+  selection_source: null
+  trial_id: null
+  trial_index: 1
+  trial_total: 0
+  sampled_key: '{"mode":"scc","model":[{"architecture":"MLP","architecture_args":{"layers":[{"Flatten":{}},{"Linear":{"activation":"relu","bias":true,"in_features":700,"out_features":200}},{"Linear":{"activation":"relu","bias":true,"in_features":200,"out_features":200}},{"Linear":{"activation":"relu","bias":true,"in_features":200,"out_features":200}},{"Linear":{"activation":"relu","bias":true,"in_features":200,"out_features":200}},{"Linear":{"activation":"relu","bias":true,"in_features":200,"out_features":200}},{"Linear":{"bias":true,"in_features":200,"out_features":256}}],"strict_graph_args":true},"model_id":"imported"}],"model_id":"imported","sca":{"attack_byte":2,"candidate_ranking":{"mode":"none"},"key_enumeration":{"enabled":false,"stop_on_success":true},"leakage_model":"ID","rank_base":1},"trainer":{"batch_size":256,"early_stopping":false,"epochs":1,"evaluation":{"output_transformation":{"args":{"dim":1},"type":"Softmax"}},"loss":{"args":{"from_logits":true,"reduction":"mean"},"type":"CrossEntropyLoss"},"optimizer":{"learning_rate":0.001,"type":"Adam"},"precision":"fp32"}}'
+  dataset: null
+resolver:
+  resolved: true
+  mode: scc
+  lr_key: trainer.optimizer.learning_rate
+  model_id: imported
+trainer:
+  optimizer:
+    type: Adam
+    learning_rate: 0.001
+  loss:
+    type: CrossEntropyLoss
+    args:
+      reduction: mean
+      from_logits: true
+  epochs: 1
+  batch_size: 256
+  early_stopping: false
+sca:
+  leakage_model: ID
+  attack_byte: 2
+data:
+  target_range:
+  - 0
+  - 700
+  database: services/side_channel_core/data/ASCAD/ATMEGA_AES_v1/ATM_AES_v1_fixed_key/ASCAD_data/ASCAD_databases/ASCAD.h5
+trial_materialization: {}
+resolved_model:
+  model_id: imported
+  architecture: MLP
+  architecture_args:
+    strict_graph_args: true
+    layers:
+    - Flatten: {}
+    - Linear:
+        in_features: 700
+        out_features: 200
+        bias: true
+        activation: relu
+    - Linear:
+        in_features: 200
+        out_features: 200
+        bias: true
+        activation: relu
+    - Linear:
+        in_features: 200
+        out_features: 200
+        bias: true
+        activation: relu
+    - Linear:
+        in_features: 200
+        out_features: 200
+        bias: true
+        activation: relu
+    - Linear:
+        in_features: 200
+        out_features: 200
+        bias: true
+        activation: relu
+    - Linear:
+        in_features: 200
+        out_features: 256
+        bias: true

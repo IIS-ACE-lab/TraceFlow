@@ -20,7 +20,7 @@ Each key is defined in the blueprint
    - 3.3 [Sample window and desynchronisation](#33-sample-window-and-desynchronisation)
    - 3.4 [Trace normalisation](#34-trace-normalisation)
 4. [Settings outside the data entry](#4-settings-outside-the-data-entry)
-   - 4.1 [`sca.attack_byte` is one setting for the whole file](#41-scaattack_byte-is-one-setting-for-the-whole-file)
+   - 4.1 [`sca.attack_byte` follows the data entry](#41-scaattack_byte-follows-the-data-entry)
    - 4.2 [Leakage model and how the attack scores a key](#42-leakage-model-and-how-the-attack-scores-a-key)
    - 4.3 [Cross-validation](#43-cross-validation)
    - 4.4 [The model must fit the trace length](#44-the-model-must-fit-the-trace-length)
@@ -74,7 +74,7 @@ existed keep their hash.
 
 You download nothing by hand. The first run that selects an entry fetches its database:
 
-1. **Its submodule** on the owner's server (`/srv/git/<NAME>-data.git`), when the checkout has
+1. **Its submodule** on the owner's server (`../<NAME>-data.git` beside origin), when the checkout has
    one and the server is reachable. `make orchestrate` does this on the host before the container
    starts (`make dataset-submodule`).
 2. **Otherwise the official download** (data.gouv.fr, GitHub, Dropbox), by the run itself. This is
@@ -95,7 +95,7 @@ converter version. Each later run checks the file again. Any failure stops the r
 | `DPAv4` | `DPAv4/DPAv4_data/` | `source/DPAv4_dataset.zip` (28 MB) | `DPAv4.h5` |
 | `AES_HD` | `AES_HD/AES_HD_data/` | `source/traces_{1..5}.csv`, `labels.csv`, `AES_HD_dataset.zip` (583 MB) | `AES_HD.h5` |
 
-To fetch a database ahead of a run: `git submodule update --init <folder>`. Licences: AES_RD
+A database is fetched by the first run that selects it (downloaded from its authors and checked against their SHA-256); there is no separate fetch step. Licences: AES_RD
 is CC BY-NC 4.0 (non-commercial only). The original CHES CTF 2018 data is CC-BY-4.0; the
 licence of AISyLab's copy is not stated. DPAv4 and AES_HD state no licence
 ([`data/README.md`](../side_channel_core/data/README.md)).
@@ -324,12 +324,14 @@ Panel: the project's **Run Single Experiment** → **Add a single Run**, pick th
 make orchestrate ENV=dev PROJECT=<project> DATASET=dpav4 MODEL_ID=Zaid_DPAv4
 ```
 
-Several datasets in one queue (`config/experiment_queue.yaml`) only work when they share
-`sca.attack_byte`, `sca.leakage_model` and the `trainer:` lists; otherwise make one queue per
-dataset and set `params.yaml` before each (§4.1):
+Several datasets can share one queue (`config/experiment_queue.yaml`): with `sca.attack_byte` left
+empty, each run takes its own data entry's byte at its start (§4.1). What every command of a queue does
+share is the rest of `params.yaml`, such as `sca.leakage_model` and the `trainer:` lists; when those must
+differ between datasets, make one queue per dataset and set `params.yaml` before each. A byte set by hand
+applies to every entry, and a run whose type does not define it is refused:
 
 ```yaml
-dpav4_aes_rd:      # sca.attack_byte [0], sca.leakage_model [ID]
+dpav4_aes_rd:      # sca.attack_byte empty (each run takes its entry's byte), sca.leakage_model [ID]
   - make orchestrate ENV=dev PROJECT=<project> DATASET=dpav4  MODEL_ID=Zaid_DPAv4
   - make orchestrate ENV=dev PROJECT=<project> DATASET=aes_rd MODEL_ID=Zaid_AES_RD
 ```
@@ -348,10 +350,10 @@ the CPU and in the container on the GPU (§8).
 
 ### 6.1 ASCADf
 
-The reference: Benadjila et al.'s fixed-key ASCAD. Its entries (`ascad`, `ascad_desync50`,
-`ascad_desync100`, `ascad_desync50_raw`, `ascad_desync100_raw`), models and queues are in
-[`projects/DLSCA_ASCAD/config/params.yaml`](../../projects/DLSCA_ASCAD/config/params.yaml), and
-its commands are in [09_dlsca_ascad_command_line.md](09_dlsca_ascad_command_line.md). Settings:
+The reference: Benadjila et al.'s fixed-key ASCAD (50,000 profiling and 10,000 attack traces of
+700 samples). Its entry `ascad`, ANSSI's MLPbest model and the queue `mlpbest_d0` are in the example
+project [`projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow/config/params.yaml`](../../projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow/config/params.yaml);
+how such a study is laid out is [09_designing_experiments.md](09_designing_experiments.md). Settings:
 `sca.attack_byte: [2]`, `trace_normalization: none`, 10-fold cross-validation on the 50,000
 profiling traces.
 
@@ -734,7 +736,7 @@ folder is now made only for a download. Regression test:
 | `The selected trace window is not scientifically verified for attack byte N` | a narrower `target_range` or a desync | full window, or `trace_window_verified_by_attack_byte` (§3.3) |
 | `sca.variant=.. disagrees with data entry ..` | an old `sca.variant` left in `params.yaml` | remove `sca.variant`: the type gives it |
 | `DATA FAILED: ..` | download, SHA-256 or conversion failed, or the file was changed | read the reason; delete the file and run again to fetch or convert it anew |
-| `Submodule .. not fetched (..); trying the official download` | the server is unreachable, or the submodule folder holds stray files from an earlier download | the download is checked the same way; `git submodule update --init <folder>` after emptying the folder restores the submodule route |
+| `Submodule .. not fetched (..); trying the official download` | only in a checkout that has data submodules (a clone from GitHub has none and downloads directly): the submodule server is unreachable, or the folder holds stray files from an earlier download | nothing: the download is checked the same way. In such a checkout, `git submodule update --init <folder>` after emptying the folder restores the submodule route |
 | `LDD/Lm are defined for the first-round S-box target only` | `LDD`/`Lm` on DPAv4 or AES_HD | remove them from `metrics_to_log` |
 | `OneCycleLR.total_steps=.. but the loop performs ..` | `total_steps` ≠ epochs × batches | remove `total_steps` (the loop gives the length), or use the number in the message |
 | a shape error in the first `Linear` | the model was written for another trace length | §4.4 |
