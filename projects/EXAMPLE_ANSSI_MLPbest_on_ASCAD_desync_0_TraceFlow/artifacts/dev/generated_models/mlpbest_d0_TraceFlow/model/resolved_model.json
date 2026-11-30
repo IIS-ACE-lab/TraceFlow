@@ -1,0 +1,116 @@
+{
+  "schema_version": "resolved_model.v1",
+  "description": "Concrete train.py-safe model resolved immediately before training. This is the dynamic model produced after search_space/SCC resolution.",
+  "env": "dev",
+  "model_name": "mlpbest_d0_TraceFlow",
+  "model_hash": "f743095e",
+  "runtime": {
+    "execution_source": null,
+    "driver": null,
+    "selection_source": "scc_sweep",
+    "trial_id": null,
+    "trial_index": 1,
+    "trial_total": 1,
+    "sampled_key": "{\"mode\":\"scc\",\"model\":[{\"architecture\":\"MLP\",\"architecture_args\":{\"layers\":[{\"Flatten\":{}},{\"Linear\":{\"activation\":\"relu\",\"in_features\":700,\"out_features\":200}},{\"Linear\":{\"activation\":\"relu\",\"in_features\":200,\"out_features\":200}},{\"Linear\":{\"activation\":\"relu\",\"in_features\":200,\"out_features\":200}},{\"Linear\":{\"activation\":\"relu\",\"in_features\":200,\"out_features\":200}},{\"Linear\":{\"activation\":\"relu\",\"in_features\":200,\"out_features\":200}},{\"Linear\":{\"in_features\":200,\"out_features\":256}}],\"strict_graph_args\":true},\"model_id\":\"ASCAD_MLPbest\"}],\"model_id\":\"ASCAD_MLPbest\",\"sca\":{\"attack_byte\":2,\"candidate_ranking\":{\"mode\":\"none\"},\"key_enumeration\":{\"enabled\":false,\"stop_on_success\":true},\"leakage_model\":\"ID\",\"rank_base\":1},\"trainer\":{\"batch_size\":100,\"early_stopping\":false,\"epochs\":200,\"evaluation\":{\"output_transformation\":{\"type\":\"Softmax\"}},\"loss\":{\"args\":{\"from_logits\":false,\"reduction\":\"mean\"},\"type\":\"CrossEntropyLoss\"},\"monitor_metric\":\"guessing_entropy\",\"optimizer\":{\"args\":{\"centered\":false,\"epsilon\":1e-16,\"momentum\":0.0,\"rho\":0.9},\"learning_rate\":1e-05,\"scheduler\":{\"args\":{},\"type\":\"none\"},\"type\":\"RMSprop\",\"weight_decay\":0.0},\"precision\":\"default\"}}",
+    "dataset": null
+  },
+  "resolver": {
+    "resolved": true,
+    "mode": "scc",
+    "lr_key": "trainer.optimizer.learning_rate",
+    "model_id": "ASCAD_MLPbest"
+  },
+  "trainer": {
+    "optimizer": {
+      "type": "RMSprop",
+      "learning_rate": 1e-05,
+      "scheduler": {
+        "type": "none",
+        "args": {}
+      },
+      "weight_decay": 0.0,
+      "args": {
+        "rho": 0.9,
+        "epsilon": 1e-16,
+        "momentum": 0.0,
+        "centered": false
+      }
+    },
+    "loss": {
+      "type": "CrossEntropyLoss",
+      "args": {
+        "reduction": "mean",
+        "from_logits": false
+      }
+    },
+    "epochs": 200,
+    "batch_size": 100,
+    "early_stopping": false
+  },
+  "sca": {
+    "leakage_model": "ID",
+    "attack_byte": 2
+  },
+  "data": {
+    "target_range": [
+      0,
+      700
+    ],
+    "database": "services/side_channel_core/data/ASCAD/ATMEGA_AES_v1/ATM_AES_v1_fixed_key/ASCAD_data/ASCAD_databases/ASCAD.h5"
+  },
+  "trial_materialization": {},
+  "resolved_model": {
+    "model_id": "ASCAD_MLPbest",
+    "architecture": "MLP",
+    "architecture_args": {
+      "strict_graph_args": true,
+      "layers": [
+        {
+          "Flatten": {}
+        },
+        {
+          "Linear": {
+            "in_features": 700,
+            "out_features": 200,
+            "activation": "relu"
+          }
+        },
+        {
+          "Linear": {
+            "in_features": 200,
+            "out_features": 200,
+            "activation": "relu"
+          }
+        },
+        {
+          "Linear": {
+            "in_features": 200,
+            "out_features": 200,
+            "activation": "relu"
+          }
+        },
+        {
+          "Linear": {
+            "in_features": 200,
+            "out_features": 200,
+            "activation": "relu"
+          }
+        },
+        {
+          "Linear": {
+            "in_features": 200,
+            "out_features": 200,
+            "activation": "relu"
+          }
+        },
+        {
+          "Linear": {
+            "in_features": 200,
+            "out_features": 256
+          }
+        }
+      ]
+    }
+  },
+  "_tfseal": "tfseal1:GccAI2lpxHNkjy9BdSNTRcio9A3GgouOySROnvGTuCs=:Hzv15SNZBFDkPDsdWp4tcvz9oDFGSkjkqxqcstp4u9TOdf4meF3QVLsSyISnQhxKl02E2A3UMoVvWqYPW9CCCQ=="
+}

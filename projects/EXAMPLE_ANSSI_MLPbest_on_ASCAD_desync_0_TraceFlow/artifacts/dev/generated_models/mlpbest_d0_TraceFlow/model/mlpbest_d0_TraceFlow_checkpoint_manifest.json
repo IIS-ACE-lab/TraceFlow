@@ -1,0 +1,31 @@
+{
+  "execution": {
+    "epochs": 200,
+    "fold_index": null,
+    "fold_number": null,
+    "n_folds": 10,
+    "seed": 42,
+    "tag": "refit",
+    "total_time_s": 590.442,
+    "train_samples": 50000,
+    "training_time_s": 338.363,
+    "type": "refit"
+  },
+  "final": {
+    "checkpoint": "projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow/artifacts/dev/generated_models/mlpbest_d0_TraceFlow/model/mlpbest_d0_TraceFlow_trained.pt",
+    "checkpoint_sha256": "8d27d2ffeb95ccd44955c4988c49dc1e2c3ce0942df3a2a1d514adc6229620d2",
+    "epoch": 200
+  },
+  "model": {
+    "hash": "f743095e",
+    "name": "mlpbest_d0_TraceFlow"
+  },
+  "schema_version": "1.0",
+  "selection": null,
+  "training": {
+    "epochs_completed": 200,
+    "epochs_configured": 200
+  },
+  "validation_checkpointing": false,
+  "_tfseal": "tfseal1:GccAI2lpxHNkjy9BdSNTRcio9A3GgouOySROnvGTuCs=:Lblh1AsCSRo5XuT3rCCDCdzMl8SfCP6PHGmxEFoeEJQ+8cYHOT/+DGCmHzsrzHfkMeJ9b1y//hYZcPwM/fAUCA=="
+}

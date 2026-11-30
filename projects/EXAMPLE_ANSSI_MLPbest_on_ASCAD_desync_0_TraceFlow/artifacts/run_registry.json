@@ -1,0 +1,102 @@
+{
+  "f743095e": {
+    "started_at": "2026-11-30T16:34:53+08:00",
+    "model_name": "mlpbest_d0_TraceFlow",
+    "model_id": "ASCAD_MLPbest",
+    "status": "DONE",
+    "path": "EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow/artifacts/dev/generated_models/mlpbest_d0_TraceFlow",
+    "env": "dev",
+    "leakage_model": "ID",
+    "attack_byte": 2,
+    "batches": [
+      "mlpbest_d0"
+    ],
+    "batch_ids": [
+      "mlpbest_d0-20261130T083448Z"
+    ],
+    "trial_index": 1,
+    "total_remaining_trials": 0,
+    "total_trials": 1,
+    "selection_source": "scc_sweep",
+    "run_session_id": "20261130T083450Z-1",
+    "model_hash": "f743095e",
+    "finished_at": "2026-11-30T17:54:43+08:00",
+    "key_recovered": "not applicable in CV as no validation training in final fit.",
+    "true_key": "224 (0xE0)",
+    "recovered_key": "not applicable in CV as no validation training in final fit.",
+    "recovered_key_rank": "not applicable in CV as no validation training in final fit.",
+    "fold_key_recovery": [
+      {
+        "fold": 1,
+        "key_recovered": true,
+        "recovered_key": "224 (0xE0)",
+        "recovered_key_rank": 1,
+        "stable_rank_1": "@201 /5000"
+      },
+      {
+        "fold": 2,
+        "key_recovered": true,
+        "recovered_key": "224 (0xE0)",
+        "recovered_key_rank": 1,
+        "stable_rank_1": "@1793 /5000"
+      },
+      {
+        "fold": 3,
+        "key_recovered": true,
+        "recovered_key": "224 (0xE0)",
+        "recovered_key_rank": 1,
+        "stable_rank_1": "@2248 /5000"
+      },
+      {
+        "fold": 4,
+        "key_recovered": true,
+        "recovered_key": "224 (0xE0)",
+        "recovered_key_rank": 1,
+        "stable_rank_1": "@631 /5000"
+      },
+      {
+        "fold": 5,
+        "key_recovered": true,
+        "recovered_key": "224 (0xE0)",
+        "recovered_key_rank": 1,
+        "stable_rank_1": "@915 /5000"
+      },
+      {
+        "fold": 6,
+        "key_recovered": true,
+        "recovered_key": "224 (0xE0)",
+        "recovered_key_rank": 1,
+        "stable_rank_1": "@2082 /5000"
+      },
+      {
+        "fold": 7,
+        "key_recovered": true,
+        "recovered_key": "224 (0xE0)",
+        "recovered_key_rank": 1,
+        "stable_rank_1": "@435 /5000"
+      },
+      {
+        "fold": 8,
+        "key_recovered": true,
+        "recovered_key": "224 (0xE0)",
+        "recovered_key_rank": 1,
+        "stable_rank_1": "@763 /5000"
+      },
+      {
+        "fold": 9,
+        "key_recovered": true,
+        "recovered_key": "224 (0xE0)",
+        "recovered_key_rank": 1,
+        "stable_rank_1": "@1577 /5000"
+      },
+      {
+        "fold": 10,
+        "key_recovered": true,
+        "recovered_key": "224 (0xE0)",
+        "recovered_key_rank": 1,
+        "stable_rank_1": "@786 /5000"
+      }
+    ]
+  },
+  "_tfseal": "tfseal1:GccAI2lpxHNkjy9BdSNTRcio9A3GgouOySROnvGTuCs=:Orc9oV2Qd8yanV3jJMAKAyckiIcIeoByxoo8hSUNLOSCrX0a0ksYh/IqF/0HBRcJ3ix11ZVVyGWxnkDmCCVqCA=="
+}

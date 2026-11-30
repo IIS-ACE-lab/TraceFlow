@@ -1,0 +1,415 @@
+# tfseal1:GccAI2lpxHNkjy9BdSNTRcio9A3GgouOySROnvGTuCs=:NIA790Y8Jr66B0886dkC+c6oFd6DjXzKyEydLNrgnb1If6ZXVFCk8Qxne2sNjkCzMXuzkCPU4dfSRIyFDCINBA==
+snapshot_sha256: e7f5667830c0f686dcdbb9d73cdbcbf42d6577010be093f1a6c1b01da790b72d
+batches:
+- mlpbest_d0
+deep_learning:
+  framework: keras
+  keras:
+    weight_init: glorot_uniform
+    weight_init_args: {}
+    bias_init: zeros
+    bias_init_args: {}
+    optimizer_args:
+      RMSprop:
+        rho: 0.9
+        epsilon: 1.0e-16
+        momentum: 0.0
+        centered: false
+      Adam:
+        beta_1: 0.9
+        beta_2: 0.999
+        epsilon: 1.0e-08
+      Adagrad:
+        initial_accumulator_value: 0.0
+        epsilon: 1.0e-16
+      Adadelta:
+        rho: 0.95
+        epsilon: 1.0e-08
+      SGD:
+        momentum: 0.0
+seed: 42
+device: cuda
+num_workers:
+  train: 4
+  val: 1
+monitor_interval: 1
+dataloader:
+  pin_memory: true
+  persistent_workers: true
+  prefetch_factor: 4
+  drop_last_train: false
+sca:
+  attack_byte: 2
+  leakage_model: ID
+  candidate_ranking:
+    mode: none
+  key_enumeration:
+    enabled: false
+    stop_on_success: true
+evaluation:
+  validation:
+    checkpointing: false
+    judge_log: true
+  test:
+    load_model: final_epoch
+cross_validation:
+  enabled: true
+  n_folds: 10
+  strategy: k_fold
+  shuffle: true
+  report_aggregate: true
+  refit:
+    enabled: true
+perform_attack:
+  enabled: true
+  validation:
+    attack_times: 1
+    shuffle: false
+    attack_distribution: full_population
+  test:
+    attack_times: 1
+    shuffle: false
+    attack_distribution: full_population
+  attack_step: 1
+  ge_thresholds: 1
+validation:
+  rank_eval_interval: 1
+  rank_step: 1
+key_recovery_reporting:
+  enabled: true
+  log_validation: true
+  log_test: true
+  save_validation_reports: true
+  save_test_report: true
+  recovery_rank: 1
+  require_stable_recovery: true
+  top_k_candidates: 5
+  include_score_margin: true
+  key_display: full
+data:
+  name: ascad
+  type: ASCADf
+  generate_data_out: true
+  debug_h5_inspect: true
+  show_contract: true
+  require_contract: true
+  database: services/side_channel_core/data/ASCAD/ATMEGA_AES_v1/ATM_AES_v1_fixed_key/ASCAD_data/ASCAD_databases/ASCAD.h5
+  profiling_desync: 0
+  attack_desync: 0
+  profiling_range:
+  - 0
+  - 50000
+  profiling_split:
+    enabled: false
+  attack_range:
+  - 0
+  - 10000
+  test_range:
+  - 0
+  - 1000
+  validation_range:
+  - 9000
+  - 10000
+  target_range:
+  - 0
+  - 700
+  trace_normalization:
+    mode: none
+    eps: 1.0e-08
+  attack_trace_budget: 1000
+metrics_cfg:
+  ce_eps: 1.0e-12
+  rank_log_eps: 1.0e-40
+  preds_are_probs: false
+  lm_enabled: false
+  strict_prob_check: true
+  prob_atol: 0.001
+  prob_rtol: 0.001
+model:
+- model_id: ASCAD_MLPbest
+  architecture: MLP
+  architecture_args:
+    strict_graph_args: true
+    layers:
+    - Flatten: {}
+    - Linear:
+        in_features: 700
+        out_features: 200
+        activation: relu
+    - Linear:
+        in_features: 200
+        out_features: 200
+        activation: relu
+    - Linear:
+        in_features: 200
+        out_features: 200
+        activation: relu
+    - Linear:
+        in_features: 200
+        out_features: 200
+        activation: relu
+    - Linear:
+        in_features: 200
+        out_features: 200
+        activation: relu
+    - Linear:
+        in_features: 200
+        out_features: 256
+trainer:
+  early_stopping: false
+  epochs: 200
+  batch_size: 100
+  precision: default
+  loss:
+    type: CrossEntropyLoss
+    args:
+      reduction: mean
+      from_logits: false
+  optimizer:
+    type: RMSprop
+    learning_rate: 1.0e-05
+    scheduler:
+      type: none
+      args: {}
+    weight_decay: 0.0
+    args:
+      rho: 0.9
+      epsilon: 1.0e-16
+      momentum: 0.0
+      centered: false
+  evaluation:
+    output_transformation:
+      type: Softmax
+  monitor_metric: guessing_entropy
+metrics_to_log:
+- mean_attack_rank_curve
+- per_attack_curves
+- final_ranks
+- traces_to_ge_1
+- per_attack_traces_to_ge_1
+- mean_accuracy
+- mean_fit_time_{s}
+- trainable_parameters
+- training_objective
+- validation_objective
+paths:
+  artifacts_root: artifacts/dev/generated_models/mlpbest_d0_TraceFlow
+  data_out: artifacts/dev/generated_models/mlpbest_d0_TraceFlow/data/ascad.h5
+  test_data: artifacts/dev/generated_models/mlpbest_d0_TraceFlow/data/test.h5
+  model_out: artifacts/dev/generated_models/mlpbest_d0_TraceFlow/model
+  logs: artifacts/dev/generated_models/mlpbest_d0_TraceFlow/logs
+  model_graphs: artifacts/dev/generated_models/mlpbest_d0_TraceFlow/graphs
+  checkpoints: artifacts/dev/generated_models/mlpbest_d0_TraceFlow/checkpoints
+  params_out: artifacts/dev/generated_models/mlpbest_d0_TraceFlow/config/mlpbest_d0_TraceFlow_params.yaml
+  device: artifacts/dev/generated_models/mlpbest_d0_TraceFlow
+  data: artifacts/dev/generated_models/mlpbest_d0_TraceFlow/data
+  metrics: artifacts/dev/generated_models/mlpbest_d0_TraceFlow/metrics/attack_metrics
+  cross_validation: artifacts/dev/generated_models/mlpbest_d0_TraceFlow/cross_validation
+  key_recovery: artifacts/dev/generated_models/mlpbest_d0_TraceFlow/metrics/key_recovery
+  test: artifacts/dev/generated_models/mlpbest_d0_TraceFlow/test
+  generated_models: artifacts/dev/generated_models
+  tmux_logs: artifacts/dev/tmux_logs
+  model_preview: artifacts/dev/model_preview
+  params: config/params.yaml
+  graphs: graphs
+env: dev
+auto_mlops:
+  enabled: false
+  config: services/mlops/config/auto_mlops.yaml
+  hard_replace_params: true
+  config_abs: projects/services/mlops/config/auto_mlops.yaml
+auto_search:
+  enabled: false
+  config: config/auto_search.yaml
+  hard_replace_params: true
+  config_abs: config/.frozen/mlpbest_d0-20261130T083448Z/auto_search.yaml
+project:
+  name: EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow
+  root: projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow
+  config_root: projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow
+  params: config/params.yaml
+  code_dir: src
+  logs: artifacts/logs/
+  models: artifacts/models/
+  metrics: artifacts/metrics/
+  use_core_src: true
+  scripts:
+    train: services/side_channel_core/src/sca/train.py
+    model: services/side_channel_core/src/core/model.py
+    test: services/side_channel_core/src/sca/test.py
+    data_loader: services/side_channel_core/src/sca/ascad_data_loader.py
+  env_configs:
+    dev: config/dev.yaml
+    staging: config/staging.yaml
+    prod: config/prod.yaml
+  print_config: false
+  core_src_dir: services/side_channel_core/src
+  project_src_dir: src
+visualization:
+  clearml:
+    enabled: false
+    scope: global
+    fail_fast_on_unreachable_api: true
+    profiles:
+      global:
+        web_url: https://app.clear.ml
+        api_url: https://api.clear.ml
+        files_url: https://files.clear.ml
+        verify_certificate: true
+        access_key_name: CLEARML_GLOBAL_API_ACCESS_KEY
+        secret_key_name: CLEARML_GLOBAL_API_SECRET_KEY
+        clearml_env_file: secrets/clearml_global.env
+        healthcheck_enabled: true
+        healthcheck_path: /debug.ping
+        healthcheck_timeout_sec: 5.0
+      local:
+        web_url: http://127.0.0.1:8080
+        api_url: http://127.0.0.1:8008
+        files_url: http://127.0.0.1:8081
+        verify_certificate: true
+        access_key_name: CLEARML_LOCAL_API_ACCESS_KEY
+        secret_key_name: CLEARML_LOCAL_API_SECRET_KEY
+        clearml_env_file: secrets/clearml_local.env
+        healthcheck_enabled: true
+        healthcheck_path: /debug.ping
+        healthcheck_timeout_sec: 5.0
+  graph_manager:
+    enabled: true
+    config: config/graph_config.yaml
+distributed:
+  enabled: false
+  backend: nccl
+  ddp_script: services/side_channel_core/src/distributed/pytorch_distributed/ddp_training.py
+model_id: ASCAD_MLPbest
+runtime:
+  leakage_model: ID
+  sampled_key: '{"mode":"scc","model":[{"architecture":"MLP","architecture_args":{"layers":[{"Flatten":{}},{"Linear":{"activation":"relu","in_features":700,"out_features":200}},{"Linear":{"activation":"relu","in_features":200,"out_features":200}},{"Linear":{"activation":"relu","in_features":200,"out_features":200}},{"Linear":{"activation":"relu","in_features":200,"out_features":200}},{"Linear":{"activation":"relu","in_features":200,"out_features":200}},{"Linear":{"in_features":200,"out_features":256}}],"strict_graph_args":true},"model_id":"ASCAD_MLPbest"}],"model_id":"ASCAD_MLPbest","sca":{"attack_byte":2,"candidate_ranking":{"mode":"none"},"key_enumeration":{"enabled":false,"stop_on_success":true},"leakage_model":"ID","rank_base":1},"trainer":{"batch_size":100,"early_stopping":false,"epochs":200,"evaluation":{"output_transformation":{"type":"Softmax"}},"loss":{"args":{"from_logits":false,"reduction":"mean"},"type":"CrossEntropyLoss"},"monitor_metric":"guessing_entropy","optimizer":{"args":{"centered":false,"epsilon":1e-16,"momentum":0.0,"rho":0.9},"learning_rate":1e-05,"scheduler":{"args":{},"type":"none"},"type":"RMSprop","weight_decay":0.0},"precision":"default"}}'
+  trial_index: 1
+  sweep_position: 1
+  trial_total: 1
+  selection_source: scc_sweep
+  total_trials: 1
+  total_remaining_trials: 0
+  run_session_id: 20261130T083450Z-1
+  model_name: mlpbest_d0_TraceFlow
+  model_hash: f743095e
+  model_id: ASCAD_MLPbest
+runtime_contract:
+  leakage_model: ID
+  num_classes: 256
+  classifier_head:
+    layer_index: 6
+    layer_type: Linear
+    out_features: 256
+  mode: scc
+  model_id: ASCAD_MLPbest
+  resolved: true
+  lr_key: trainer.optimizer.learning_rate
+sampled:
+  mode: scc
+  model_id: ASCAD_MLPbest
+  trainer:
+    early_stopping: false
+    epochs: 200
+    batch_size: 100
+    precision: default
+    loss:
+      type: CrossEntropyLoss
+      args:
+        reduction: mean
+        from_logits: false
+    optimizer:
+      type: RMSprop
+      learning_rate: 1.0e-05
+      scheduler:
+        type: none
+        args: {}
+      weight_decay: 0.0
+      args:
+        rho: 0.9
+        epsilon: 1.0e-16
+        momentum: 0.0
+        centered: false
+    evaluation:
+      output_transformation:
+        type: Softmax
+    monitor_metric: guessing_entropy
+  sca:
+    attack_byte: 2
+    leakage_model: ID
+    candidate_ranking:
+      mode: none
+    key_enumeration:
+      enabled: false
+      stop_on_success: true
+    rank_base: 1
+  model:
+  - model_id: ASCAD_MLPbest
+    architecture: MLP
+    architecture_args:
+      strict_graph_args: true
+      layers:
+      - Flatten: {}
+      - Linear:
+          in_features: 700
+          out_features: 200
+          activation: relu
+      - Linear:
+          in_features: 200
+          out_features: 200
+          activation: relu
+      - Linear:
+          in_features: 200
+          out_features: 200
+          activation: relu
+      - Linear:
+          in_features: 200
+          out_features: 200
+          activation: relu
+      - Linear:
+          in_features: 200
+          out_features: 200
+          activation: relu
+      - Linear:
+          in_features: 200
+          out_features: 256
+hash_identity:
+  rule: 2
+model_name: mlpbest_d0_TraceFlow
+model_hash: f743095e
+frozen_identity:
+  model_name: mlpbest_d0_TraceFlow
+  model_hash: f743095e
+run:
+  model_name: mlpbest_d0_TraceFlow
+paths_abs:
+  artifacts_root: artifacts/dev/generated_models/mlpbest_d0_TraceFlow
+  data_out: artifacts/dev/generated_models/mlpbest_d0_TraceFlow/data/ascad.h5
+  test_data: artifacts/dev/generated_models/mlpbest_d0_TraceFlow/data/test.h5
+  model_out: artifacts/dev/generated_models/mlpbest_d0_TraceFlow/model
+  logs: artifacts/dev/generated_models/mlpbest_d0_TraceFlow/logs
+  model_graphs: artifacts/dev/generated_models/mlpbest_d0_TraceFlow/graphs
+  checkpoints: artifacts/dev/generated_models/mlpbest_d0_TraceFlow/checkpoints
+  params_out: artifacts/dev/generated_models/mlpbest_d0_TraceFlow/config/mlpbest_d0_TraceFlow_params.yaml
+  device: artifacts/dev/generated_models/mlpbest_d0_TraceFlow
+  data: artifacts/dev/generated_models/mlpbest_d0_TraceFlow/data
+  metrics: artifacts/dev/generated_models/mlpbest_d0_TraceFlow/metrics/attack_metrics
+  cross_validation: artifacts/dev/generated_models/mlpbest_d0_TraceFlow/cross_validation
+  key_recovery: artifacts/dev/generated_models/mlpbest_d0_TraceFlow/metrics/key_recovery
+  test: artifacts/dev/generated_models/mlpbest_d0_TraceFlow/test
+  generated_models: artifacts/dev/generated_models
+  tmux_logs: artifacts/dev/tmux_logs
+  model_preview: artifacts/dev/model_preview
+  params: config/params.yaml
+  graphs: graphs
+metrics:
+- mean_attack_rank_curve
+- per_attack_curves
+- final_ranks
+- traces_to_ge_1
+- per_attack_traces_to_ge_1
+- mean_accuracy
+- mean_fit_time_{s}
+- trainable_parameters
+- training_objective
+- validation_objective

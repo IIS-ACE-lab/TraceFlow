@@ -1,0 +1,3 @@
+# tfseal1:GccAI2lpxHNkjy9BdSNTRcio9A3GgouOySROnvGTuCs=:bQijVj8V6hLXw9OYAjwLVywReBFRzD26TS24I/Oq7rz2+xZPZe4ZIkOJUlyW/0A+BAK8lqU5NtEWPLHKpue+Cw==
+# Models of this project whose training completed; pick the ones a graph job should plot.
+- mlpbest_d0_TraceFlow

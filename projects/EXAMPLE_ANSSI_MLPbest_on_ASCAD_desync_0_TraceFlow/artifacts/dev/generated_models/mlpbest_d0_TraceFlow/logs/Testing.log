@@ -1,0 +1,30 @@
+2026-11-30 17:54:44 [INFO] Testing: Test attack settings: perform_attack.test: attack_times=1, shuffle=false, attack_distribution=full_population; perform_attack: enabled=true, attack_step=1, ge_thresholds=1
+2026-11-30 17:54:44 [INFO] Testing: [Before Testing]:
+2026-11-30 17:54:44 [INFO] Testing: Using seed=42
+2026-11-30 17:54:45 [INFO] Testing: Using device: cuda
+2026-11-30 17:54:45 [INFO] Testing: Loading resolved test checkpoint: policy=FINAL_EPOCH epoch=200 path=projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow/artifacts/dev/generated_models/mlpbest_d0_TraceFlow/model/mlpbest_d0_TraceFlow_trained.pt
+2026-11-30 17:54:45 [INFO] Testing: Loaded weights (strict=True) from: projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow/artifacts/dev/generated_models/mlpbest_d0_TraceFlow/model/mlpbest_d0_TraceFlow_trained.pt
+2026-11-30 17:54:45 [INFO] Testing: 
+TEST CHECKPOINT RESOLUTION
+Requested test model     : FINAL_EPOCH
+Validation checkpointing : DISABLED
+Effective test model     : FINAL_EPOCH
+Fallback reason          : none
+Loaded checkpoint        : projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow/artifacts/dev/generated_models/mlpbest_d0_TraceFlow/model/mlpbest_d0_TraceFlow_trained.pt
+Checkpoint epoch         : 200
+Checkpoint SHA-256       : 8d27d2ffeb95ccd44955c4988c49dc1e2c3ce0942df3a2a1d514adc6229620d2
+2026-11-30 17:54:45 [INFO] Testing: Test monitor metric: 'guessing_entropy' (minimize)
+2026-11-30 17:54:45 [INFO] Testing: Test key-recovery report saved: projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow/artifacts/dev/generated_models/mlpbest_d0_TraceFlow/metrics/key_recovery/test.json
+2026-11-30 17:54:45 [INFO] Testing: [Epoch 1/1] Results:
+2026-11-30 17:54:45 [INFO] Testing:     metrics                   | test
+2026-11-30 17:54:45 [INFO] Testing:     --------------------------------
+2026-11-30 17:54:45 [INFO] Testing:     mean_accuracy             | 0.009
+2026-11-30 17:54:45 [INFO] Testing:     mean_attack_rank_curve    | curve(1000, 2) | GE@start=116.0000, GE@mid=2.0000, GE@final=1.0000
+2026-11-30 17:54:45 [INFO] Testing:     per_attack_curves         | array(1, 1000, 2) | min=1.0000, mean=10.3650, max=195.0000, n=1 attacks
+2026-11-30 17:54:45 [INFO] Testing:     final_ranks               | n=1, min=1.0000, mean=1.0000, max=1.0000 | values=[1], final true-key rank = 1
+2026-11-30 17:54:45 [INFO] Testing:     traces_to_ge_1            | trace 611
+2026-11-30 17:54:45 [INFO] Testing:     per_attack_traces_to_ge_1 | 611 traces (mean of 1 attacks)
+2026-11-30 17:54:45 [INFO] Testing:     time                      |    NA
+2026-11-30 17:54:45 [INFO] Testing:     ETA                       |    NA
+2026-11-30 17:54:45 [INFO] Testing: Testing completed for mlpbest_d0_TraceFlow
+# tfseal1:GccAI2lpxHNkjy9BdSNTRcio9A3GgouOySROnvGTuCs=:x4zTHnU/h+s03F5/dR4X5riyyzrhNHuZGbRBRi6/RM0ZgH9zcT2R0xCzmx7r6foJt3i4fEJQgkuHJzcZVgoOAw==

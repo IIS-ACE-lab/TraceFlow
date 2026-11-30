@@ -1,0 +1,3 @@
+# tfseal1:GccAI2lpxHNkjy9BdSNTRcio9A3GgouOySROnvGTuCs=:nyYBbLyChR9saHeyjdKNBq8SC7RStOSdtiUViQA7O07NYO4NvOryxOilq9yBpQAoT2demiYjm5hZuOx8rz2MAQ==
+# Models of this project whose training completed; pick the ones a graph job should plot.
+- mlp_best_desync0_released

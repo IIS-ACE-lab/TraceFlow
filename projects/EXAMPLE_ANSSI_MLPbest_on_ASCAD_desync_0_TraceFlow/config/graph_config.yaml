@@ -410,7 +410,7 @@ jobs:
     name: "traceflow_vs_anssi_test"
     type: "model_overlay"
     mode: "auto"
-    enabled: false   # true once both runs exist
+    enabled: true   # true once both runs exist
 
     source: "attack_metrics"
     metric: "mean_attack_rank_curve"
@@ -448,8 +448,8 @@ jobs:
       position: "upper-right"
       mode: "custom"
       labels:
-        "mlpbest_d0_TraceFlow": "TraceFlow: MLPbest retrained (refit, seed 42)"
-        "mlp_best_desync0_released": "ANSSI: released MLPbest"
+        "mlpbest_d0_TraceFlow": "TraceFlow, retrained: GE = 1 from 611 traces"
+        "mlp_best_desync0_released": "ANSSI, released: GE = 1 from 378 traces"
 
     style:
       font:
@@ -468,8 +468,9 @@ jobs:
         alpha: 0.35
       axes:
         x_scale: "linear"
-        y_scale: "linear"
+        y_scale: "log"
         x_limits: [0, 1000]
+        y_limits: [0.9, 256]
       text_rules:
         - target: "title"
           text: "MLPbest on ASCAD (desync 0): TraceFlow vs ANSSI's released model"
@@ -477,6 +478,254 @@ jobs:
           text: "Number of attack traces"
         - target: "y_label"
           text: "Rank of the correct key"
+
+  # ================================================================
+  # JOB 2: the spread of one training recipe over the ten folds
+  # Purpose:
+  #   Each fold model trained from scratch on 45,000 profiling traces and attacked on its 5,000 held-out ones:
+  #   one grey line per fold, the fold mean in bold. The test results of job 1 (611, 378) lie inside this spread.
+  # Run: make graph ENV=dev PROJECT=EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow GRAPH_ID=2
+  # ================================================================
+  - id: 2
+    name: "folds_validation_rank"
+    type: "solo"
+    mode: "auto"
+    enabled: true
+    source: "cross_validation"
+    metric: "fold_rank_curves"
+    plot_type: "auto"
+    models:
+      - "mlpbest_d0_TraceFlow"   # this project's run
+    processes:
+      - "validation"
+    array_epoch:
+      mode: "latest"
+    output_file_name: "folds_validation_rank"
+    export:
+      formats:
+        - "svg"
+      save_raw_plot_data: false
+      svg:
+        sanitize: true
+        validate_xml: true
+        on_error: "warn"
+    legend:
+      enabled: true
+      position: "upper-right"
+      mode: "auto"
+    style:
+      font:
+        family: "Latin Modern Roman"
+        base_size: 12
+        title_size: 13
+        label_size: 13
+        tick_size: 11
+        legend_size: 11
+      line:
+        width: 1.3
+        marker: none
+        marker_size: 3
+      grid:
+        enabled: true
+        alpha: 0.35
+      axes:
+        x_scale: "linear"
+        y_scale: "log"
+        x_limits: [0, 2500]
+        y_limits: [0.9, 256]
+      text_rules:
+        - target: "title"
+          text: "MLPbest, 10-fold cross-validation: the rank on each fold's held-out traces"
+        - target: "x_label"
+          text: "Number of held-out traces"
+        - target: "y_label"
+          text: "Rank of the correct key"
+
+  # ================================================================
+  # JOB 3: the training and validation objectives per epoch
+  # Purpose:
+  #   Cross-entropy of the fold trainings (train) and on their held-out traces (validation), mean over the ten
+  #   folds with +/- one std. Chance level is ln 256 = 5.545 nats.
+  # Run: make graph ENV=dev PROJECT=EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow GRAPH_ID=3
+  # ================================================================
+  - id: 3
+    name: "objectives"
+    type: "model_overlay"
+    mode: "auto"
+    enabled: true
+    source: "cross_validation"
+    metric:
+      - "training_objective"
+      - "validation_objective"
+    metric_process:
+      training_objective: "train"
+    plot_type: "line"
+    models:
+      - "mlpbest_d0_TraceFlow"   # this project's run
+    processes:
+      - "validation"
+    output_file_name: "objectives"
+    export:
+      formats:
+        - "svg"
+      save_raw_plot_data: false
+      svg:
+        sanitize: true
+        validate_xml: true
+        on_error: "warn"
+    legend:
+      enabled: true
+      position: "upper-right"
+      mode: "custom"
+      labels:
+        "mlpbest_d0_TraceFlow:training_objective": "training: the fold's 45,000 profiling traces"
+        "mlpbest_d0_TraceFlow:validation_objective": "validation: the fold's 5,000 held-out traces"
+    style:
+      series:
+        "mlpbest_d0_TraceFlow:training_objective": {color: "C0"}
+        "mlpbest_d0_TraceFlow:validation_objective": {color: "C1", dashes: [5, 2]}
+      font:
+        family: "Latin Modern Roman"
+        base_size: 12
+        title_size: 13
+        label_size: 13
+        tick_size: 11
+        legend_size: 11
+      line:
+        width: 1.3
+        marker: none
+        marker_size: 3
+      grid:
+        enabled: true
+        alpha: 0.35
+      std_band:
+        enabled: true
+        alpha: 0.15
+      axes:
+        x_scale: "linear"
+        y_scale: "linear"
+        x_limits: [1, 200]
+        y_limits: [5.30, 5.70]
+      text_rules:
+        - target: "title"
+          text: "MLPbest training: mean over the 10 folds (shaded: +/- one std)"
+        - target: "x_label"
+          text: "Epoch"
+        - target: "y_label"
+          text: "Cross-entropy (nats)"
+
+  # ================================================================
+  # JOB 4: Benadjila et al. (JCEN 2020) Fig. 14 (left), MLPbest, recreated
+  # Purpose:
+  #   The paper's mean rank (Sect. 2.4.2, eq. 6-7): 10-fold cross-validation on the 50,000 profiling traces
+  #   (45,000 train / 5,000 test per fold), the rank of the correct key after n traces of the fold's test set,
+  #   averaged over the 10 fold models. TraceFlow's rank is one-based (1 = recovered): the paper's rank + 1.
+  # Run: make graph ENV=dev PROJECT=EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow GRAPH_ID=4
+  # ================================================================
+  - id: 4
+    name: "ascad_fig14_mlpbest"
+    type: "model_overlay"
+    mode: "auto"
+    enabled: true
+    source: "cross_validation"
+    metric: "mean_attack_rank_curve"
+    plot_type: "line"
+    models:
+      - "mlpbest_d0_TraceFlow"   # this project's run: its 10 folds
+    processes:
+      - "validation"
+    array_epoch:
+      mode: "latest"
+    output_file_name: "ascad_fig14_mlpbest"
+    export:
+      formats:
+        - "svg"
+    legend:
+      enabled: true
+      position: "upper-right"
+      mode: "custom"
+      labels:
+        "mlpbest_d0_TraceFlow": "MLP best"
+    style:
+      std_band:
+        enabled: false
+      line:
+        width: 1.3
+        marker: none
+      grid:
+        enabled: true
+        alpha: 0.35
+      axes:
+        x_scale: "linear"
+        y_scale: "linear"
+        x_limits: [0, 1000]
+        y_limits: [0, 250]
+        y_step: 20
+      text_rules:
+        - target: "title"
+          text: "Desynchronization Nmax = 0"
+        - target: "x_label"
+          text: "number of traces"
+        - target: "y_label"
+          text: "mean rank"
+
+  # ================================================================
+  # JOB 5: Fig. 14's layout on the test traces: TraceFlow's MLPbest and ANSSI's released MLPbest
+  # Purpose:
+  #   Both models at their last epoch on the same test traces (the first 1,000 attack traces of ASCAD, in file
+  #   order, one attack: ANSSI's ASCAD_test_models.py), drawn as the paper draws Fig. 14. TraceFlow's run is this
+  #   project's refit; ANSSI's is the import run of the sibling example. Rank one-based (1 = recovered).
+  # Run: make graph ENV=dev PROJECT=EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow GRAPH_ID=5
+  # ================================================================
+  - id: 5
+    name: "ascad_fig14_layout_test"
+    type: "model_overlay"
+    mode: "auto"
+    enabled: true
+    source: "attack_metrics"
+    metric: "mean_attack_rank_curve"
+    plot_type: "line"
+    models:
+      - "mlpbest_d0_TraceFlow"        # this project's run: the refit on all 50,000 profiling traces
+      - "mlp_best_desync0_released"   # ANSSI's released model, from the project below
+    models_from:
+      EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released:
+        - "mlp_best_desync0_released"
+    processes:
+      - "test"
+    array_epoch:
+      mode: "latest"
+    output_file_name: "ascad_fig14_layout_test"
+    export:
+      formats:
+        - "svg"
+    legend:
+      enabled: true
+      position: "upper-right"
+      mode: "custom"
+      labels:
+        "mlpbest_d0_TraceFlow": "MLP best, TraceFlow (retrained)"
+        "mlp_best_desync0_released": "MLP best, ANSSI (released)"
+    style:
+      line:
+        width: 1.3
+        marker: none
+      grid:
+        enabled: true
+        alpha: 0.35
+      axes:
+        x_scale: "linear"
+        y_scale: "linear"
+        x_limits: [0, 1000]
+        y_limits: [0, 250]
+        y_step: 20
+      text_rules:
+        - target: "title"
+          text: "Desynchronization Nmax = 0, test traces"
+        - target: "x_label"
+          text: "number of traces"
+        - target: "y_label"
+          text: "mean rank"
 
 # ======================================================================
 # FACETING

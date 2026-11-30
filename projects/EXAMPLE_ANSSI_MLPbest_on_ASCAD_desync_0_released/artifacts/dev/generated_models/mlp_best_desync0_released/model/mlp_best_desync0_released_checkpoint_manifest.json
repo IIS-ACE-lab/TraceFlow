@@ -1,0 +1,27 @@
+{
+  "execution": {
+    "format": "keras_h5",
+    "gate_passed": true,
+    "released_file": "released/files/mlp_best_ascad_desync0_node200_layernb6_epochs200_classes256_batchsize100.h5",
+    "released_sha256": "d97a6e0f742744d0854752fce506b4a0612e0b86d0ec81a1144aada4b6fb35a3",
+    "source": "Benadjila et al. JCEN 2020, ASCAD data package, ASCAD_trained_models/mlp_best_ascad_desync0_node200_layernb6_epochs200_classes256_batchsize100.h5",
+    "type": "model_import"
+  },
+  "final": {
+    "checkpoint": "projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released/model/mlp_best_desync0_released_trained.pt",
+    "checkpoint_sha256": "c11e76bd3ac343d3f0f284db76a9b3fb1dbd426bc03defe6cbf72fc918a3d166",
+    "epoch": 1
+  },
+  "model": {
+    "hash": "034fb656",
+    "name": "mlp_best_desync0_released"
+  },
+  "schema_version": "1.0",
+  "selection": null,
+  "training": {
+    "epochs_completed": 1,
+    "epochs_configured": 1
+  },
+  "validation_checkpointing": false,
+  "_tfseal": "tfseal1:GccAI2lpxHNkjy9BdSNTRcio9A3GgouOySROnvGTuCs=:m1rw0YmDmgLt2nDp7s4cwvxwIDaWYrlWnxhpFvSycrdp3DEUgy0xvkLzAWtf4a5+LanYgWnS/VE1WFLzt7D+Bg=="
+}

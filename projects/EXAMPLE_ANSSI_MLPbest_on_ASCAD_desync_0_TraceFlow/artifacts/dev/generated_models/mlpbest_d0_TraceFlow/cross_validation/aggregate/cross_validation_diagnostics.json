@@ -1,0 +1,480 @@
+{
+  "schema_version": 2,
+  "generated_at": "2026-11-30T17:44:50+08:00",
+  "status": "completed",
+  "scope": "profiling_cross_validation",
+  "official_test_affected": false,
+  "lifecycle_authority": false,
+  "verdict": {
+    "code": "reliable_learning",
+    "summary": "Held-out profiling ranks reach the best rank in enough folds with a small endpoint spread; validation loss rose after its minimum."
+  },
+  "experiment": {
+    "n_folds": 10,
+    "leakage_model": "ID",
+    "diagnostics_profile": "ID",
+    "class_count": 256,
+    "chance_accuracy": 0.00390625,
+    "chance_cross_entropy": 5.545177444479573,
+    "chance_expected_rank": 128.5,
+    "fold_seed_rule": "refit uses seed; folds use the next n_folds seeds in fold order",
+    "fold_sensitivity_confounding": "Profiling partition and initialization seed vary together."
+  },
+  "analyses": {
+    "rank_learning_and_stability": {
+      "status": "completed",
+      "rank_base": 1,
+      "chance_expected_rank": 128.5,
+      "endpoint_rank": {
+        "count": 10,
+        "mean": 1.0,
+        "sample_std": 0.0,
+        "median": 1.0,
+        "q1": 1.0,
+        "q3": 1.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "folds_better_than_chance": 10,
+      "folds_total": 10,
+      "better_than_chance_fraction": 1.0,
+      "normalized_rank_advantage": 1.0,
+      "folds_reaching_best_rank": 10,
+      "reaching_best_rank_fraction": 1.0,
+      "stability": "stable",
+      "stability_rule": {
+        "profile": "ID",
+        "recovered_fraction": 0.9,
+        "stable_rank_std": 2.0,
+        "variable_rank_std": 16.0
+      },
+      "rank_curve_efficiency": "high",
+      "chance_normalized_rank_auc": {
+        "count": 10,
+        "mean": 0.01750922733566321,
+        "sample_std": 0.01300538089207737,
+        "median": 0.01528619449380072,
+        "q1": 0.007901776433718116,
+        "q3": 0.022073042059392273,
+        "min": 0.004004722513130078,
+        "max": 0.04420099706215753
+      },
+      "thresholds": {
+        "1.0": {
+          "folds_reached": 10,
+          "folds_total": 10,
+          "traces": {
+            "count": 10,
+            "mean": 1143.1,
+            "sample_std": 721.7422516229584,
+            "median": 850.5,
+            "q1": 664.0,
+            "q3": 1739.0,
+            "min": 201.0,
+            "max": 2248.0
+          }
+        }
+      },
+      "outlier_folds": []
+    },
+    "trajectory_and_generalization": {
+      "status": "possible_overfitting",
+      "folds_with_trajectory": 10,
+      "epoch_of_min": {
+        "count": 10,
+        "mean": 34.2,
+        "sample_std": 58.36627641217334,
+        "median": 16.5,
+        "q1": 14.25,
+        "q3": 18.75,
+        "min": 10.0,
+        "max": 200.0
+      },
+      "validation_objective_minimum": {
+        "first_minus_min": {
+          "count": 10,
+          "mean": 0.05600495338439941,
+          "sample_std": 0.01765223384944427,
+          "median": 0.05366802215576172,
+          "q1": 0.03979933261871338,
+          "q3": 0.070686936378479,
+          "min": 0.03742790222167969,
+          "max": 0.08545589447021484
+        },
+        "final_minus_min": {
+          "count": 10,
+          "mean": 0.03605566024780273,
+          "sample_std": 0.019544570401756303,
+          "median": 0.04027104377746582,
+          "q1": 0.02074253559112549,
+          "q3": 0.05144989490509033,
+          "min": 0.0,
+          "max": 0.05901765823364258
+        },
+        "tail_slope_per_epoch": {
+          "count": 10,
+          "mean": 0.0003123188018798829,
+          "sample_std": 0.001368035781984358,
+          "median": -0.00010390281677246094,
+          "q1": -0.00036766529083251956,
+          "q3": 0.0014823317527770995,
+          "min": -0.0018459320068359374,
+          "max": 0.0022812366485595705
+        },
+        "tail_epochs": 5,
+        "rise_tolerance": 0.027725887222397865,
+        "folds_rising_after_min": 7,
+        "folds": [
+          {
+            "fold_number": 1,
+            "epoch_of_min": 15,
+            "min": 5.547934532165527,
+            "first_minus_min": 0.03972959518432617,
+            "final_minus_min": 0.017770767211914062,
+            "tail_slope": -0.00040416717529296876
+          },
+          {
+            "fold_number": 2,
+            "epoch_of_min": 10,
+            "min": 5.547679901123047,
+            "first_minus_min": 0.040008544921875,
+            "final_minus_min": 0.03954172134399414,
+            "tail_slope": -0.00025815963745117186
+          },
+          {
+            "fold_number": 3,
+            "epoch_of_min": 19,
+            "min": 5.5475687980651855,
+            "first_minus_min": 0.039191246032714844,
+            "final_minus_min": 0.016570091247558594,
+            "tail_slope": 0.0016801834106445312
+          },
+          {
+            "fold_number": 4,
+            "epoch_of_min": 200,
+            "min": 5.545833587646484,
+            "first_minus_min": 0.062244415283203125,
+            "final_minus_min": 0.0,
+            "tail_slope": -0.0010623455047607422
+          },
+          {
+            "fold_number": 5,
+            "epoch_of_min": 22,
+            "min": 5.550004482269287,
+            "first_minus_min": 0.08545589447021484,
+            "final_minus_min": 0.048859596252441406,
+            "tail_slope": 0.0008887767791748047
+          },
+          {
+            "fold_number": 6,
+            "epoch_of_min": 17,
+            "min": 5.547932147979736,
+            "first_minus_min": 0.0735011100769043,
+            "final_minus_min": 0.05231332778930664,
+            "tail_slope": -0.00015988349914550782
+          },
+          {
+            "fold_number": 7,
+            "epoch_of_min": 18,
+            "min": 5.551244735717773,
+            "first_minus_min": 0.04793262481689453,
+            "final_minus_min": 0.0410003662109375,
+            "tail_slope": -4.792213439941406e-05
+          },
+          {
+            "fold_number": 8,
+            "epoch_of_min": 11,
+            "min": 5.552552700042725,
+            "first_minus_min": 0.059403419494628906,
+            "final_minus_min": 0.055825233459472656,
+            "tail_slope": -0.0018459320068359374
+          },
+          {
+            "fold_number": 9,
+            "epoch_of_min": 14,
+            "min": 5.548372745513916,
+            "first_minus_min": 0.07515478134155273,
+            "final_minus_min": 0.05901765823364258,
+            "tail_slope": 0.0020514011383056642
+          },
+          {
+            "fold_number": 10,
+            "epoch_of_min": 16,
+            "min": 5.549551486968994,
+            "first_minus_min": 0.03742790222167969,
+            "final_minus_min": 0.029657840728759766,
+            "tail_slope": 0.0022812366485595705
+          }
+        ]
+      },
+      "mean_first_to_final_change": {
+        "training_objective": {
+          "count": 10,
+          "mean": -1.0963249681260854,
+          "sample_std": 0.3148077614734856,
+          "median": -1.0997883849673804,
+          "q1": -1.1635278699133131,
+          "q3": -0.9191148339377513,
+          "min": -1.6136972363789877,
+          "max": -0.5664918878343377
+        },
+        "validation_objective": {
+          "count": 10,
+          "mean": -0.01994929313659668,
+          "sample_std": 0.01843487138078439,
+          "median": -0.018662452697753906,
+          "q1": -0.022455573081970215,
+          "q3": -0.007141709327697754,
+          "min": -0.062244415283203125,
+          "max": -0.0004668235778808594
+        },
+        "training_accuracy": {
+          "count": 10,
+          "mean": 0.011517777777777776,
+          "sample_std": 0.0009173259881034285,
+          "median": 0.011488888888888889,
+          "q1": 0.011183333333333333,
+          "q3": 0.01201111111111111,
+          "min": 0.009955555555555554,
+          "max": 0.013044444444444444
+        },
+        "validation_accuracy": {
+          "count": 10,
+          "mean": 0.00092,
+          "sample_std": 0.0014148419621207798,
+          "median": 0.0006999999999999997,
+          "q1": 4.9999999999999914e-05,
+          "q3": 0.00195,
+          "min": -0.0012000000000000001,
+          "max": 0.0034000000000000002
+        }
+      }
+    },
+    "profiling_order_effect": {
+      "status": "not_applicable",
+      "reason": "cross_validation.shuffle is not false"
+    }
+  },
+  "fold_evidence": [
+    {
+      "fold_number": 1,
+      "seed": 43,
+      "endpoint_rank": 1.0,
+      "trace_count": 5000,
+      "chance_normalized_rank_auc": 0.004004722513130078,
+      "traces_to_threshold": {
+        "1.0": 201
+      },
+      "first_traces_to_threshold": {
+        "1.0": 30
+      },
+      "validation_index_min": 4,
+      "validation_index_max": 49988,
+      "validation_index_midpoint": 24996.0,
+      "rank_bounds": [
+        1,
+        256
+      ]
+    },
+    {
+      "fold_number": 2,
+      "seed": 44,
+      "endpoint_rank": 1.0,
+      "trace_count": 5000,
+      "chance_normalized_rank_auc": 0.022055391470450953,
+      "traces_to_threshold": {
+        "1.0": 1793
+      },
+      "first_traces_to_threshold": {
+        "1.0": 383
+      },
+      "validation_index_min": 6,
+      "validation_index_max": 49992,
+      "validation_index_midpoint": 24999.0,
+      "rank_bounds": [
+        1,
+        256
+      ]
+    },
+    {
+      "fold_number": 3,
+      "seed": 45,
+      "endpoint_rank": 1.0,
+      "trace_count": 5000,
+      "chance_normalized_rank_auc": 0.04420099706215753,
+      "traces_to_threshold": {
+        "1.0": 2248
+      },
+      "first_traces_to_threshold": {
+        "1.0": 1911
+      },
+      "validation_index_min": 0,
+      "validation_index_max": 49979,
+      "validation_index_midpoint": 24989.5,
+      "rank_bounds": [
+        1,
+        256
+      ]
+    },
+    {
+      "fold_number": 4,
+      "seed": 46,
+      "endpoint_rank": 1.0,
+      "trace_count": 5000,
+      "chance_normalized_rank_auc": 0.004214176168567046,
+      "traces_to_threshold": {
+        "1.0": 631
+      },
+      "first_traces_to_threshold": {
+        "1.0": 74
+      },
+      "validation_index_min": 17,
+      "validation_index_max": 49993,
+      "validation_index_midpoint": 25005.0,
+      "rank_bounds": [
+        1,
+        256
+      ]
+    },
+    {
+      "fold_number": 5,
+      "seed": 47,
+      "endpoint_rank": 1.0,
+      "trace_count": 5000,
+      "chance_normalized_rank_auc": 0.020283272340742658,
+      "traces_to_threshold": {
+        "1.0": 915
+      },
+      "first_traces_to_threshold": {
+        "1.0": 245
+      },
+      "validation_index_min": 8,
+      "validation_index_max": 49998,
+      "validation_index_midpoint": 25003.0,
+      "rank_bounds": [
+        1,
+        256
+      ]
+    },
+    {
+      "fold_number": 6,
+      "seed": 48,
+      "endpoint_rank": 1.0,
+      "trace_count": 5000,
+      "chance_normalized_rank_auc": 0.02207892558903938,
+      "traces_to_threshold": {
+        "1.0": 2082
+      },
+      "first_traces_to_threshold": {
+        "1.0": 377
+      },
+      "validation_index_min": 3,
+      "validation_index_max": 49999,
+      "validation_index_midpoint": 25001.0,
+      "rank_bounds": [
+        1,
+        256
+      ]
+    },
+    {
+      "fold_number": 7,
+      "seed": 49,
+      "endpoint_rank": 1.0,
+      "trace_count": 5000,
+      "chance_normalized_rank_auc": 0.03104071794751107,
+      "traces_to_threshold": {
+        "1.0": 435
+      },
+      "first_traces_to_threshold": {
+        "1.0": 339
+      },
+      "validation_index_min": 18,
+      "validation_index_max": 49989,
+      "validation_index_midpoint": 25003.5,
+      "rank_bounds": [
+        1,
+        256
+      ]
+    },
+    {
+      "fold_number": 8,
+      "seed": 50,
+      "endpoint_rank": 1.0,
+      "trace_count": 5000,
+      "chance_normalized_rank_auc": 0.00958387755982569,
+      "traces_to_threshold": {
+        "1.0": 763
+      },
+      "first_traces_to_threshold": {
+        "1.0": 322
+      },
+      "validation_index_min": 5,
+      "validation_index_max": 49995,
+      "validation_index_midpoint": 25000.0,
+      "rank_bounds": [
+        1,
+        256
+      ]
+    },
+    {
+      "fold_number": 9,
+      "seed": 51,
+      "endpoint_rank": 1.0,
+      "trace_count": 5000,
+      "chance_normalized_rank_auc": 0.010289116646858783,
+      "traces_to_threshold": {
+        "1.0": 1577
+      },
+      "first_traces_to_threshold": {
+        "1.0": 13
+      },
+      "validation_index_min": 2,
+      "validation_index_max": 49985,
+      "validation_index_midpoint": 24993.5,
+      "rank_bounds": [
+        1,
+        256
+      ]
+    },
+    {
+      "fold_number": 10,
+      "seed": 52,
+      "endpoint_rank": 1.0,
+      "trace_count": 5000,
+      "chance_normalized_rank_auc": 0.007341076058348926,
+      "traces_to_threshold": {
+        "1.0": 786
+      },
+      "first_traces_to_threshold": {
+        "1.0": 88
+      },
+      "validation_index_min": 9,
+      "validation_index_max": 49997,
+      "validation_index_midpoint": 25003.0,
+      "rank_bounds": [
+        1,
+        256
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "rank_learning_signal",
+      "level": "positive",
+      "message": "10/10 folds finished better than the random-rank expectation."
+    },
+    {
+      "code": "possible_overfitting",
+      "level": "warning",
+      "message": "Training loss improved while validation loss rose 0.0361 nats after its minimum (median epoch 16.5) in 7/10 folds."
+    }
+  ],
+  "limitations": [],
+  "aggregate_provenance": {
+    "schema_version": 2,
+    "n_folds_expected": 10,
+    "n_folds_completed": 10,
+    "all_folds_successful": true
+  },
+  "_tfseal": "tfseal1:GccAI2lpxHNkjy9BdSNTRcio9A3GgouOySROnvGTuCs=:veUJFpEIWxY4vttb1iSkpwWxltyZp7M9HODMJidvSVL8FTNKqlU52TD5ROeUxvy/ng7+p7tZKWsa8TXZpBV4Cw=="
+}

@@ -1,0 +1,26 @@
+{
+  "034fb656": {
+    "model_name": "mlp_best_desync0_released",
+    "model_id": "imported",
+    "status": "DONE",
+    "path": "EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/artifacts/dev/generated_models/mlp_best_desync0_released",
+    "env": "dev",
+    "batches": [
+      "import"
+    ],
+    "batch_ids": [
+      "import-20261130T081218Z"
+    ],
+    "key_recovered": true,
+    "true_key": "224 (0xE0)",
+    "recovered_key": "224 (0xE0)",
+    "recovered_key_rank": 1,
+    "started_at": "2026-11-30T16:34:43+08:00",
+    "finished_at": "2026-11-30T16:34:45+08:00",
+    "key_recovery": "DONE",
+    "key_recovered_through": "MODEL",
+    "key_rank_reported": 1,
+    "attack_byte": 2
+  },
+  "_tfseal": "tfseal1:GccAI2lpxHNkjy9BdSNTRcio9A3GgouOySROnvGTuCs=:rJQ9w7wwS14fuYYLzGp/OYRI7iHFt3HlmvL4nFowL8KhBWiXlV4UTRNOpjeszFkBloBq+jy7TUOC82bzB9NdAg=="
+}

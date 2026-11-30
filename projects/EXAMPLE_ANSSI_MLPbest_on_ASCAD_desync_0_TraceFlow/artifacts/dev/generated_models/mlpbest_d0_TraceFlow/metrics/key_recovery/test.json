@@ -1,0 +1,125 @@
+{
+  "diagnostics": {
+    "top1_top2_score_margin": 3.0758047103881836,
+    "top_key_candidates": []
+  },
+  "epoch": null,
+  "key": {
+    "final_rank_recovered": true,
+    "final_true_key_rank": 1,
+    "recovered": true,
+    "stable_recovery_required": true,
+    "tie_break_policy": "uniform_random_among_tied_keys_seeded",
+    "top_key_hypothesis": 224,
+    "top_key_hypothesis_hex": "0xE0",
+    "true_key_byte": 224,
+    "true_key_hex": "0xE0",
+    "true_key_tie_count": 1
+  },
+  "model": {
+    "checkpoint_fallback_reason": null,
+    "checkpoint_manifest": "projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow/artifacts/dev/generated_models/mlpbest_d0_TraceFlow/model/mlpbest_d0_TraceFlow_checkpoint_manifest.json",
+    "checkpoint_policy_effective": "final_epoch",
+    "checkpoint_policy_requested": "final_epoch",
+    "checkpoint_sha256": "8d27d2ffeb95ccd44955c4988c49dc1e2c3ce0942df3a2a1d514adc6229620d2",
+    "hash": "f743095e",
+    "name": "mlpbest_d0_TraceFlow",
+    "source_checkpoint": "projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow/artifacts/dev/generated_models/mlpbest_d0_TraceFlow/model/mlpbest_d0_TraceFlow_trained.pt",
+    "source_checkpoint_epoch": 200,
+    "source_checkpoint_sha256": "8d27d2ffeb95ccd44955c4988c49dc1e2c3ce0942df3a2a1d514adc6229620d2",
+    "validation_checkpointing": false,
+    "validation_selection_metric": null,
+    "validation_selection_mode": null,
+    "validation_selection_score": null
+  },
+  "process": "test",
+  "rank_base": 1,
+  "rank_contract_version": "1.0",
+  "recovery": {
+    "attack_distribution": "full_population",
+    "attack_trace_budget": null,
+    "endpoint_rank_order_invariant": true,
+    "final_ge": 1.0,
+    "final_rank_max": 1,
+    "final_rank_mean": 1.0,
+    "final_rank_min": 1,
+    "final_ranks": [
+      1
+    ],
+    "final_sr_at_1": 1.0,
+    "first_rank1_trace": 196,
+    "recovery_rank": 1,
+    "stable_rank1_trace": 611,
+    "trace_order_repetitions": 1
+  },
+  "schema_version": "2.2",
+  "selection": {
+    "metric": null,
+    "score": null
+  },
+  "target": {
+    "attack_byte": 2,
+    "cipher": "AES",
+    "key_mode": "fixed_key",
+    "keyspace_size": 256,
+    "leakage_model": "ID",
+    "score_rule": "log_likelihood"
+  },
+  "trace_population": {
+    "available": 1000,
+    "full_population_used": true,
+    "range": [
+      0,
+      1000
+    ],
+    "source": "data.test_range",
+    "used": 1000
+  },
+  "trained_settings": {
+    "candidate_ranking": {
+      "mode": "none"
+    },
+    "checkpoint_policy": "final_epoch",
+    "cross_validation": {
+      "enabled": true,
+      "n_folds": 10,
+      "strategy": "k_fold"
+    },
+    "data": {
+      "attack_desync": 0,
+      "database": "services/side_channel_core/data/ASCAD/ATMEGA_AES_v1/ATM_AES_v1_fixed_key/ASCAD_data/ASCAD_databases/ASCAD.h5",
+      "name": "ascad",
+      "test_range": [
+        0,
+        1000
+      ],
+      "validation_range": [
+        9000,
+        10000
+      ]
+    },
+    "key_enumeration": {
+      "enabled": false
+    },
+    "key_recovery": {
+      "recovery_rank": 1,
+      "require_stable_recovery": true
+    },
+    "perform_attack": {
+      "attack_step": 1,
+      "ge_thresholds": 1,
+      "test": {
+        "attack_distribution": "full_population",
+        "attack_times": 1,
+        "shuffle": false
+      },
+      "validation": {
+        "attack_distribution": "full_population",
+        "attack_times": 1,
+        "shuffle": false
+      }
+    },
+    "source": "projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow/artifacts/dev/generated_models/mlpbest_d0_TraceFlow/config/mlpbest_d0_TraceFlow_params.yaml"
+  },
+  "_tfseal": "tfseal1:GccAI2lpxHNkjy9BdSNTRcio9A3GgouOySROnvGTuCs=:qt17398lVlExIQxE1RF9gHE2vNddlQSJow/MeLAM+yEWq0V02k09d4wJThdrnveLmYmhGMj4XfeDYN95ueceDg=="
+}

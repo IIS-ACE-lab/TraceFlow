@@ -42,11 +42,17 @@ repository (`released/.gitignore`). The run files shipped here hold no weights.
 | `config/params.yaml` | the data entry `ascad` (attack traces 0–10,000, test 0–999, samples 0–700, desync 0, no scaling) and the architecture the file holds (`ASCAD_MLPbest`) |
 
 ## Run it
+The import shipped here is DONE, so `make import` alone reports nothing to import. To import and test ANSSI's
+model again on your machine (the shipped run is kept, moved unchanged to
+`artifacts/dev/set_aside/db7e1095b976a3fc/generated_models/mlp_best_desync0_released/`):
 ```bash
 python3 projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/released/fetch.py      # ANSSI's model, checked
-make import ENV=dev PROJECT=EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released
+make import ENV=dev PROJECT=EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released FORCE=1
 ```
-The panel: this project's section → Configs → `import_config.yaml` → Import.
+`FORCE=1` also runs the image build again; podman reuses its cached layers when the Dockerfile and
+`requirements.txt` are unchanged. The panel's Configs → `import_config.yaml` → Import runs only imports that are not DONE, so use the lines
+above for this one. The first run downloads the ASCAD database from ANSSI (a 4.4 GB archive, about 25 minutes
+at 3 MB/s) and checks its SHA-256.
 
 ## Read the result
 | What | Where |
@@ -57,5 +63,35 @@ The panel: this project's section → Configs → `import_config.yaml` → Impor
 
 **Expected:** the gate passes with an exact match (largest probability difference 0, the same top class on
 all 1,000 traces), and **`traces_to_ge_1` = 378**: after 378 attack traces the correct key stays at rank 1.
-Measured on 2026-11-26 three times, identically, in the rootless podman container on an RTX 5090.
+Measured on 2026-11-30 (the run shipped here) in the rootless podman container on an RTX 5090; every run
+since 2026-11-26 gave the same.
 `make verify ENV=dev PROJECT=EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released` checks every file's seal.
+
+## What is shipped of the run
+The import writes 20 files (96 MB) into its run folder; 15 of them (124 KB) are shipped, with the five
+project records under `artifacts/`. The complete tree, with what is left out marked:
+```text
+artifacts/
+├── run_registry.json, test_registry.json, run_map.jsonl,       # the project's records of its runs
+│   model_name_map.json, done_model_names.yaml
+├── .done_model_names.yaml.lock, .test_registry.json.lock       # left out: file locks
+└── dev/
+    ├── heartbeat.json, attack_progress.json                    # left out: the live status of the import
+    └── generated_models/mlp_best_desync0_released/
+        ├── device.yaml                                         # the commit, image, GPU and signing key of the run
+        ├── config/              params.yaml (frozen), rows.npz (the trace rows it read)
+        ├── data/                ascad.h5, train.h5, val.h5, test.h5   # left out: ANSSI's traces
+        ├── logs/                all_logs.log, Training.log (the gate's line), Testing.log
+        ├── metrics/             key_recovery/test.json, attack_metrics/ (test history, the test's rank arrays)
+        └── model/               mlp_best_desync0_released_import.json (the file, its SHA-256, the gate),
+            │                    checkpoint_manifest.json, resolved_model.json, resolved_model.yaml
+            └── mlp_best_desync0_released_trained.pt            # left out: ANSSI's weights
+```
+
+| Left out | Files | Size | Why | To have it |
+|---|---|---|---|---|
+| `data/*.h5` | 4 | 94 MB | ANSSI's traces: TraceFlow never redistributes a dataset | an import downloads `ASCAD.h5` from ANSSI and writes them |
+| `model/mlp_best_desync0_released_trained.pt` | 1 | 1.4 MB | ANSSI's released weights, copied tensor for tensor into TraceFlow's model by the import (`tensors_copied: 12` in the import record); nothing of it is trained by TraceFlow | `released/fetch.py`, then `make import ... FORCE=1` (under "Run it") |
+| `heartbeat.json`, `attack_progress.json`, the two `.lock` files | 4 | 1 KB | written while the import runs; they hold no result | written by the next import |
+
+`make verify` and figures 1 and 5 of the sibling example work from the shipped files alone.
