@@ -29,6 +29,18 @@ test('run summary names the phase and the percentage', () => {
   assert.equal(S.runSummary(beat(1, { phase: 'test', progress: 0.99 })).phase, 'test');
 });
 
+test('run summary shows a dataset download while one runs, then the phase again', () => {
+  const dl = (d) => S.runSummary(beat(1, { phase: 'starting', progress: 0, download: d })).phase;
+  assert.equal(dl({ name: 'ASCAD_data', done: 1.11e9, total: 4.44e9, eta_s: 900 }), 'downloading ASCAD_data · 25% · about 15 min left');
+  assert.equal(dl({ name: 'ASCAD_data', done: 4.4e9, total: 4.44e9, eta_s: 10 }), 'downloading ASCAD_data · 99% · under a minute left');
+  assert.equal(dl({ name: 'big', done: 1e8, total: 4.44e10, eta_s: 3900 }), 'downloading big · 0% · about 1 h 05 min left');
+  assert.equal(dl({ name: 'ches_ctf.h5', done: 1.24e9, total: null, eta_s: null }), 'downloading ches_ctf.h5 · 1.24 GB so far');
+  assert.equal(dl(null), 'starting');                                   // cleared after the download
+  const stopped = { status: 'interrupted', phase: 'starting', progress: 0,
+                   download: { name: 'ASCAD_data', done: 113246208, total: 4435199469, eta_s: 1369 } };
+  assert.equal(S.runSummary(stopped).phase, 'starting');               // stopped mid-download: not downloading
+});
+
 test('tiles group the registry statuses', () => {
   const reg = { a: { status: 'DONE' }, b: { status: 'in_progress' }, c: { status: 'FAILED' }, d: { status: 'INTERRUPTED' },
                 e: { status: 'queued' }, f: 'junk' };

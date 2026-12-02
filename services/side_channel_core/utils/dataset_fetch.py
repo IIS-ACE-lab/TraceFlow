@@ -26,6 +26,11 @@ what the run records in device.yaml (database_record). Digests are cached in
 services/side_channel_core/data/.traceflow_digests.json by file size and
 modification time, so a multi-GB file is hashed once.
 
+A download reports its progress in the log (plain lines, no bar: the output goes to log files, tmux and the
+panel): a file of known size from 100 MB up at 1, 25, 50 and 75 % and at the end; a file of unknown size after
+1 s, then every 60 s, and at the end; a smaller or quicker download stays quiet. While a run downloads, its
+heartbeat carries `download` (name, bytes done, total, seconds left), which the panel shows; it is null after.
+
 Author: Shraddha Mishra
 """
 
@@ -35,11 +40,13 @@ import hashlib
 import os
 import shutil
 import subprocess
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
 from typing import Any, Optional
 
+from utils import heartbeat
 from utils.logger import get_logger
 from services.side_channel_core.src.sca.dataset_types import TYPES, SourceFile, conversion_for, source_file
 
@@ -47,6 +54,10 @@ logger = get_logger("dataset_fetch")
 
 DATA_FAILED = "DATA FAILED"
 _CHUNK = 1 << 20
+_BIG = 100 * 10**6                 # a download of known size from here up reports its progress
+_MILESTONES = (1, 25, 50, 75)      # the percentages of a big download that get a line; then the end
+_UNKNOWN_FIRST_S = 1.0             # a download of unknown size: its first line after this,
+_UNKNOWN_EVERY_S = 60.0            # then one line per this many seconds
 
 
 class DataFetchError(RuntimeError):
@@ -112,14 +123,83 @@ def _from_submodule(target: Path) -> bool:
     return target.is_file()
 
 
-def _download(url: str, destination: Path) -> str:
-    """Stream url to destination; return its SHA-256."""
+def _now() -> float:
+    return time.monotonic()
+
+
+def _size(n: float) -> str:
+    return f"{n / 1e9:.2f} GB" if n >= 1e9 else f"{n / 1e6:.1f} MB"
+
+
+def _duration(seconds: float) -> str:
+    seconds = int(round(seconds))
+    if seconds < 60:
+        return f"{seconds} s"
+    if seconds < 3600:
+        return f"{seconds // 60} min {seconds % 60:02d} s"
+    return f"{seconds // 3600} h {seconds % 3600 // 60:02d} min"
+
+
+def _left(seconds: float) -> str:
+    if seconds < 60:
+        return "under a minute left"
+    minutes = int(round(seconds / 60))
+    return f"about {minutes} min left" if minutes < 60 else f"about {minutes // 60} h {minutes % 60:02d} min left"
+
+
+class _Progress:
+    """The progress lines of one download (see the module docstring for when a line is written)."""
+
+    def __init__(self, label: str, total: Optional[int]) -> None:
+        self.label, self.total, self.done = label, total, 0
+        self.start = _now()
+        self.milestones = list(_MILESTONES) if total and total >= _BIG else []
+        self.next_line = self.start + _UNKNOWN_FIRST_S if not total else None
+        self.reported = bool(self.milestones)              # a big download always gets its final line
+
+    def add(self, n: int) -> None:
+        self.done += n
+        elapsed = max(_now() - self.start, 1e-9)
+        speed = self.done / elapsed
+        left = (self.total - self.done) / speed if self.total and speed > 0 else None
+        # the run's heartbeat (a no-op outside a run): the panel shows it, written every few seconds
+        heartbeat.update(download={"name": self.label, "done": self.done, "total": self.total,
+                                   "eta_s": None if left is None else int(round(left))})
+        if self.milestones and self.total:
+            percent = 100 * self.done / self.total
+            if percent >= self.milestones[0]:
+                while self.milestones and percent >= self.milestones[0]:
+                    self.milestones.pop(0)
+                if self.done < self.total:
+                    logger.info("%s: %s / %s (%d%%), %.1f MB/s, %s", self.label, _size(self.done),
+                                _size(self.total), percent, speed / 1e6, _left((self.total - self.done) / speed))
+        elif self.next_line is not None and self.start + elapsed >= self.next_line:
+            logger.info("%s: %s so far, %.1f MB/s", self.label, _size(self.done), speed / 1e6)
+            self.next_line = self.start + elapsed + _UNKNOWN_EVERY_S
+            self.reported = True
+
+    def finish(self) -> None:
+        if self.reported:
+            elapsed = max(_now() - self.start, 1e-9)
+            logger.info("%s: %s downloaded in %s (%.1f MB/s on average)", self.label, _size(self.done),
+                        _duration(elapsed), self.done / elapsed / 1e6)
+
+
+def _download(url: str, destination: Path, label: Optional[str] = None) -> str:
+    """Stream url to destination, logging its progress under label; return its SHA-256."""
     digest = hashlib.sha256()
     request = urllib.request.Request(url, headers={"User-Agent": "TraceFlow dataset fetch"})
     with urllib.request.urlopen(request, timeout=120) as response, open(destination, "wb") as out:
-        for chunk in iter(lambda: response.read(_CHUNK), b""):
-            out.write(chunk)
-            digest.update(chunk)
+        length = str(response.headers.get("Content-Length") or "").strip()
+        progress = _Progress(label or destination.name, int(length) if length.isdigit() else None)
+        try:
+            for chunk in iter(lambda: response.read(_CHUNK), b""):
+                out.write(chunk)
+                digest.update(chunk)
+                progress.add(len(chunk))
+        finally:
+            heartbeat.update(download=None)           # also when the download fails: the panel stops showing it
+        progress.finish()
     return digest.hexdigest()
 
 
@@ -129,10 +209,10 @@ def _from_download(source: SourceFile, target: Path) -> None:
     try:
         if source.member is None:
             logger.info("Downloading %s from %s", target.name, source.url)
-            _download(source.url, partial)
+            _download(source.url, partial, target.name)
         else:
             logger.info("Downloading %s (for %s) from %s", Path(source.member).parts[0], target.name, source.url)
-            got = _download(source.url, archive)
+            got = _download(source.url, archive, Path(source.member).parts[0])
             if source.archive_sha256 and got != source.archive_sha256:
                 raise DataFetchError(f"{DATA_FAILED}: {source.url} has SHA-256 {got}, "
                                      f"its authors publish {source.archive_sha256}")
