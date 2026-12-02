@@ -103,6 +103,9 @@ traceflow --version                                              # prints: Trace
 traceflow experiment ENV=dev PROJECT=<project> QUEUE=<queue>     # = make experiment ... in the clone
 ```
 
+`make` needs the environment active in every new terminal (`conda activate sca`); without it, make stops at once
+with `TraceFlow's environment is not active`. The panel activates it by itself for every command it starts.
+
 Into an environment of your own instead: PyTorch 2.9.1 first (its CUDA or CPU wheels), then `pip install .` in
 the clone ([Installing with pip](services/doc/01_setting_up_the_sca_environment.md#installing-with-pip)).
 

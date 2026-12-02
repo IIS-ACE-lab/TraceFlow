@@ -5,7 +5,9 @@ The `traceflow` command (also `TraceFlow`), installed by `pip install .` from th
 `traceflow experiment ENV=dev PROJECT=<P> QUEUE=<Q>` is `make experiment ENV=dev PROJECT=<P> QUEUE=<Q>`.
 The clone is $TRACEFLOW_ROOT (setup_sca_env.sh records it in the conda environment), else the clone that
 holds the current directory. `traceflow --version` names the version, the author and the licence;
-`traceflow where` prints the clone; `traceflow` alone prints the usage.
+`traceflow where` prints the clone; `traceflow` alone prints the usage. make runs with this command's own
+environment first on PATH, so its `python` is that environment's even when another one is active or the command
+is called by its full path.
 
 Author: Shraddha Mishra
 """
@@ -65,6 +67,10 @@ def main(argv=None) -> None:
     if args[0] == "where":
         print(root)
         return
+    # make's `python` is this command's own: the environment TraceFlow is installed in, activated or not.
+    bin_dir = str(Path(sys.executable).parent)
+    os.environ["PATH"] = os.pathsep.join([bin_dir, *(p for p in os.environ.get("PATH", "").split(os.pathsep)
+                                                     if p and p != bin_dir)])
     os.execvp("make", ["make", "-C", str(root), *args])
 
 

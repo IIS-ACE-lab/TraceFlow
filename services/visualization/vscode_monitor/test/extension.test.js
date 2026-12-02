@@ -388,3 +388,9 @@ test('menus() passes the blueprint of choices static to the panel (the keys a fi
   assert.deepEqual([m.rules, m.graph, m.params, m.blueprint], [{ r: 1 }, { g: 1 }, { p: 1 }, { files: { 'params.yaml': {} } }]);
   assert.match(panel.build(), /^0\.1\.\d+ [0-9a-f]{10}$/);
 });
+
+test('the panel warns when it found no sca env (findPython fell back to python3), not when an env or a setting is given', () => {
+  assert.match(E.pythonWarning('python3', undefined), /sca conda environment was not found.*bash setup\.sh/);
+  assert.equal(E.pythonWarning('/home/u/anaconda3/envs/sca/bin/python', undefined), '');
+  assert.equal(E.pythonWarning('python3', 'python3'), '');          // the user chose it in traceflow.python
+});

@@ -57,6 +57,7 @@ The run shipped here is DONE, so the queue alone reports nothing left to run. To
 machine (about 80 minutes on one GPU, under the same name and hash; the shipped run is kept, moved unchanged to
 `artifacts/dev/set_aside/db7e1095b976a3fc/generated_models/mlpbest_d0_TraceFlow/`):
 ```bash
+conda activate sca          # TraceFlow's environment (setup.sh made it); make stops without it
 make experiment ENV=dev PROJECT=EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow QUEUE=mlpbest_d0 FORCE=1
 python projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow/check.py      # your run against expected/
 ```

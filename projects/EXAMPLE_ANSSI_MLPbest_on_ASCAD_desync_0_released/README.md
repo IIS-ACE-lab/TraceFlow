@@ -46,6 +46,7 @@ The import shipped here is DONE, so `make import` alone reports nothing to impor
 model again on your machine (the shipped run is kept, moved unchanged to
 `artifacts/dev/set_aside/db7e1095b976a3fc/generated_models/mlp_best_desync0_released/`):
 ```bash
+conda activate sca          # TraceFlow's environment (setup.sh made it); make stops without it
 python3 projects/EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released/released/fetch.py      # ANSSI's model, checked
 make import ENV=dev PROJECT=EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_released FORCE=1
 ```
