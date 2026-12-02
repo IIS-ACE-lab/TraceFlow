@@ -88,6 +88,18 @@ MAKEFLAGS += --no-print-directory
         docker-clean docker-teardown lint healthcheck reset panel scaffold verify seal seal-key
 
 # -------------------------
+# The host environment
+# -------------------------
+# Every recipe below runs `python` from PATH, and some read it while the Makefile is parsed with their errors
+# hidden (falling back to defaults). Without the environment setup.sh made, `python` is the system's, so a
+# target would fail late and unclearly; stop here instead. The check is TraceFlow's installed package
+# (setup.sh installs it), not `import traceflow`, which finds the clone's own folder from any Python.
+TRACEFLOW_PYTHON_OK := $(shell python -c 'import importlib.metadata as m; m.version("TraceFlow")' >/dev/null 2>&1 && echo 1)
+ifneq ($(TRACEFLOW_PYTHON_OK),1)
+$(error TraceFlow's environment is not active (python here: $(or $(shell command -v python),none)). Run  conda activate sca  first; bash setup.sh creates the environment)
+endif
+
+# -------------------------
 # Required knobs
 # -------------------------
 # Targets that never read ENV (scaffold only copies the blueprint's config files) run without it;

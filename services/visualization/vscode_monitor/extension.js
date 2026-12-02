@@ -89,6 +89,17 @@ function findPython() {
 }
 
 /**
+ * The warning when findPython found no sca conda env and no traceflow.python is set, '' otherwise: its
+ * python3 lacks TraceFlow's packages, and every command the panel starts activates sca first.
+ */
+function pythonWarning(python, setting) {
+  if (setting || python !== 'python3') return '';
+  return 'TraceFlow: the sca conda environment was not found, so the panel and its commands cannot run. '
+    + 'Create it with  bash setup.sh  in the TraceFlow folder, then reload the window '
+    + '(or set traceflow.python to the python of the environment TraceFlow is installed in).';
+}
+
+/**
  * The message dialogs. A modal one shows its first line as the dialog's heading and the rest as its
  * detail, which VS Code wraps: a long text is read in full, not cut. One line without a break is
  * split after its first sentence. A non-modal message (a notification) is passed on as it is.
@@ -268,6 +279,11 @@ class Panel {
   async start() {
     this.root = findRoot();
     this.python = findPython();
+    const warning = pythonWarning(this.python, cfg('python'));
+    if (warning && !this.pythonWarned) {
+      this.pythonWarned = true;          // once per window, not at every restart
+      say.warn(warning);
+    }
     this.envOverride = String(cfg('env') || '').trim();      // empty: follow the commands (state.followEnv)
     if (!this.root) {
       this.error = 'TraceFlow root not found: open the TraceFlow folder or set traceflow.root.';
@@ -3381,4 +3397,4 @@ function orderEdits(edits) {
     rank(a) - rank(b) || (rank(a) === 2 ? later(b.path || [], a.path || []) : a.i - b.i));
 }
 
-module.exports = { activate, deactivate, Panel, findPython, listFiles, inside, dialog, wrapText, orderEdits, APPLY_OPS, COMPLETE_WARNING };     // Panel, findPython, listFiles, inside: for tests
+module.exports = { activate, deactivate, Panel, findPython, pythonWarning, listFiles, inside, dialog, wrapText, orderEdits, APPLY_OPS, COMPLETE_WARNING };     // Panel, findPython, pythonWarning, listFiles, inside: for tests
