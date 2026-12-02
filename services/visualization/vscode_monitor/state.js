@@ -9,7 +9,7 @@
  *   parseHeartbeat(text)       artifacts/<env>/heartbeat.json -> object | null
  *   light(hb, nowMs)           green < 15 s, amber 15-60 s, red running and
  *                              older, grey idle (no file, done, failed)
- *   runSummary(hb)             name, phase line, progress %
+ *   runSummary(hb)             name, phase line (a dataset download while one runs), progress %
  *   runAlive(hb, hash, nowMs)  is this run alive: its own heartbeat (model_hash), status
  *                              running and a beat under 60 s old; otherwise dead (no beat,
  *                              stopped, ended, or another run is beating)
@@ -116,7 +116,25 @@ function believedBeats(heartbeats, opts) {
   });
 }
 
+/** The dataset download the heartbeat reports (utils/dataset_fetch.py), or '' when none runs. */
+function downloadLine(d) {
+  if (!d || typeof d !== 'object' || !d.name) return '';
+  const done = Number(d.done) || 0, total = Number(d.total) || 0, eta = Number(d.eta_s);
+  const size = n => (n >= 1e9 ? `${(n / 1e9).toFixed(2)} GB` : `${(n / 1e6).toFixed(1)} MB`);
+  if (!total) return `downloading ${d.name} · ${size(done)} so far`;
+  const parts = [`downloading ${d.name}`, `${Math.floor((100 * done) / total)}%`];
+  if (Number.isFinite(eta) && d.eta_s !== null) {
+    const min = Math.round(eta / 60);
+    parts.push(eta < 60 ? 'under a minute left'
+      : min < 60 ? `about ${min} min left` : `about ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min left`);
+  }
+  return parts.join(' · ');
+}
+
 function phaseLine(hb) {
+  // only a running run downloads: a run stopped mid-download can leave the field in its last beat
+  const download = hb.status === 'running' ? downloadLine(hb.download) : '';
+  if (download) return download;
   const parts = [];
   if (hb.phase === 'fold') parts.push(`fold ${hb.fold || '?'}/${hb.n_folds || '?'}`);
   else if (hb.phase) parts.push(String(hb.phase));

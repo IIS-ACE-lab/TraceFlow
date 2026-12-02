@@ -2,6 +2,7 @@
 """A missing registered database is fetched once, checked against its published SHA-256 (utils/dataset_fetch.py)."""
 
 import hashlib
+import itertools
 import os
 import subprocess
 import time
@@ -194,3 +195,107 @@ def test_on_mismatch_takes_only_its_two_values(tmp_path, monkeypatch):
     _master(tmp_path, monkeypatch, "delete")
     with pytest.raises(df.DataFetchError, match="refetch, refuse"):
         df.on_mismatch()
+
+
+# ---- download progress: plain log lines (no bar) --------------------------------------------------------
+
+class _Lines:
+    """Stands in for the module's logger: keeps the formatted lines."""
+
+    def __init__(self):
+        self.lines = []
+
+    def info(self, message, *args):
+        self.lines.append(message % args)
+
+    warning = info
+
+
+class _Response:
+    """A fake HTTP response of `size` bytes, with or without a Content-Length."""
+
+    def __init__(self, size, with_length):
+        import email.message
+        self.left, self.headers = size, email.message.Message()
+        if with_length:
+            self.headers["Content-Length"] = str(size)
+
+    def read(self, n):
+        n = min(n, self.left)
+        self.left -= n
+        return b"x" * n
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def _fake_download(monkeypatch, size, with_length, seconds_per_tick):
+    """Serve `size` bytes in 10-byte chunks; the clock moves `seconds_per_tick` at every reading."""
+    lines, clock = _Lines(), itertools.count(0, seconds_per_tick)
+    monkeypatch.setattr(df, "logger", lines)
+    monkeypatch.setattr(df, "_CHUNK", 10)
+    monkeypatch.setattr(df, "_BIG", 1000)
+    monkeypatch.setattr(df, "_now", lambda: float(next(clock)))
+    monkeypatch.setattr(df.urllib.request, "urlopen", lambda request, timeout: _Response(size, with_length))
+    return lines
+
+
+def test_a_big_download_reports_1_25_50_and_75_percent_and_its_end(monkeypatch, tmp_path):
+    lines = _fake_download(monkeypatch, size=2000, with_length=True, seconds_per_tick=1)
+    got = df._download("https://example.org/big.zip", tmp_path / "big.zip", "BIG")
+    assert got == _sha(b"x" * 2000) and (tmp_path / "big.zip").read_bytes() == b"x" * 2000
+    assert [line.split("(")[1].split(")")[0] for line in lines.lines[:4]] == ["1%", "25%", "50%", "75%"]
+    assert all(line.startswith("BIG: ") and "MB/s" in line and "left" in line for line in lines.lines[:4])
+    assert len(lines.lines) == 5 and "downloaded in" in lines.lines[4] and "on average" in lines.lines[4]
+
+
+def test_a_download_of_unknown_size_reports_after_1_s_then_every_60_s(monkeypatch, tmp_path):
+    lines = _fake_download(monkeypatch, size=1000, with_length=False, seconds_per_tick=2)   # 100 readings, 200 s
+    df._download("https://example.org/ctf.h5", tmp_path / "ctf.h5", "ctf.h5")
+    so_far = [line for line in lines.lines if "so far" in line]
+    assert len(so_far) == 4                                  # at about 2, 62, 122 and 182 s
+    assert not any("%" in line or "left" in line for line in lines.lines)
+    assert len(lines.lines) == 5 and "downloaded in" in lines.lines[-1]
+
+
+def test_a_small_or_quick_download_stays_quiet(monkeypatch, tmp_path):
+    lines = _fake_download(monkeypatch, size=500, with_length=True, seconds_per_tick=1)     # under _BIG
+    df._download("https://example.org/small.h5", tmp_path / "small.h5", "small.h5")
+    assert lines.lines == []
+    lines = _fake_download(monkeypatch, size=500, with_length=False, seconds_per_tick=0)   # done within 1 s
+    df._download("https://example.org/quick.h5", tmp_path / "quick.h5", "quick.h5")
+    assert lines.lines == []
+
+
+def test_progress_lines_read_as_sizes_rates_and_times():
+    assert df._size(4.44e9) == "4.44 GB" and df._size(52.4e6) == "52.4 MB"
+    assert df._duration(42) == "42 s" and df._duration(1142) == "19 min 02 s" and df._duration(3780) == "1 h 03 min"
+    assert df._left(30) == "under a minute left" and df._left(900) == "about 15 min left"
+    assert df._left(3900) == "about 1 h 05 min left"
+
+
+def test_a_download_shows_in_the_runs_heartbeat_and_is_cleared_after(monkeypatch, tmp_path):
+    _fake_download(monkeypatch, size=2000, with_length=True, seconds_per_tick=1)
+    beats = []
+    monkeypatch.setattr(df.heartbeat, "update", lambda **fields: beats.append(fields["download"]))
+    df._download("https://example.org/big.zip", tmp_path / "big.zip", "BIG")
+    assert beats[0] == {"name": "BIG", "done": 10, "total": 2000, "eta_s": 199}      # 10 bytes in 1 s
+    assert beats[-2]["done"] == 2000 and beats[-2]["eta_s"] == 0
+    assert beats[-1] is None                                                         # the panel stops showing it
+
+
+def test_a_failed_download_clears_the_heartbeat_too(monkeypatch, tmp_path):
+    _fake_download(monkeypatch, size=2000, with_length=True, seconds_per_tick=1)
+    beats = []
+    monkeypatch.setattr(df.heartbeat, "update", lambda **fields: beats.append(fields["download"]))
+
+    def cut(self, n):
+        raise OSError("connection reset")
+
+    monkeypatch.setattr(_Response, "read", cut)
+    with pytest.raises(OSError):
+        df._download("https://example.org/big.zip", tmp_path / "big.zip", "BIG")
+    assert beats == [None]
