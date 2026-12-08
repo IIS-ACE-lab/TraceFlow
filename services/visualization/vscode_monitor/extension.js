@@ -67,13 +67,32 @@ const TEST_WAIT_MS = 24 * 3600 * 1000;    // make test (a container run): its te
 const MASTER_GLOB = 'services/side_channel_core/config/master.yaml';
 const cfg = key => vscode.workspace.getConfiguration('traceflow').get(key);
 
-function findRoot() {
-  if (cfg('root')) return path.resolve(cfg('root'));
+/** A TraceFlow folder: the clone holding services/side_channel_core/config/master.yaml. */
+const isTraceFlowRoot = dir => Boolean(dir) && fs.existsSync(path.join(dir, MASTER_GLOB));
+
+/** traceflow.root as an absolute path (a leading ~ is the home folder), '' when it is not set. */
+function rootSetting(setting) {
+  const text = String(setting || '').trim();
+  return text ? path.resolve(text.replace(/^~(?=$|[\\/])/, os.homedir())) : '';
+}
+
+/**
+ * The TraceFlow folder: traceflow.root when it is set (and only it, so the folder chosen is the one used),
+ * else the first workspace folder holding master.yaml; null when neither is a TraceFlow folder.
+ */
+function findRoot(setting = cfg('root'), folders = (vscode.workspace.workspaceFolders || []).map(f => f.uri.fsPath)) {
+  const chosen = rootSetting(setting);
+  if (chosen) return isTraceFlowRoot(chosen) ? chosen : null;
   // Bootstrap only: the repository must be found before layout.py can run; every other path comes from layout.
-  for (const f of vscode.workspace.workspaceFolders || []) {
-    if (fs.existsSync(path.join(f.uri.fsPath, MASTER_GLOB))) return f.uri.fsPath;
-  }
-  return null;
+  return folders.find(isTraceFlowRoot) || null;
+}
+
+/** Why findRoot found no folder: traceflow.root names one without master.yaml, or nothing is set or open. */
+function rootError(setting) {
+  const chosen = rootSetting(setting);
+  return chosen
+    ? `traceflow.root (${chosen}) is not a TraceFlow folder: it has no ${MASTER_GLOB}. Choose the TraceFlow folder.`
+    : 'TraceFlow root not found: open the TraceFlow folder, or choose it (saved as traceflow.root).';
 }
 
 /** The sca conda env's python (made by services/side_channel_core/infra/environment/setup_sca_env.sh), else python3. */
@@ -286,7 +305,7 @@ class Panel {
     }
     this.envOverride = String(cfg('env') || '').trim();      // empty: follow the commands (state.followEnv)
     if (!this.root) {
-      this.error = 'TraceFlow root not found: open the TraceFlow folder or set traceflow.root.';
+      this.error = rootError(cfg('root'));
       return this.push();
     }
     this.watch();
@@ -320,6 +339,30 @@ class Panel {
     this.timers = [];
     this.watchers = [];
     clearTimeout(this.relayoutTimer);
+  }
+
+  /**
+   * Choose the TraceFlow folder (the panel's ⋯ menu, the button beside Retry, or the command): a folder holding
+   * master.yaml is saved as traceflow.root, for this workspace when one is open (each window can follow its own
+   * clone), else for the user; the saved setting restarts the panel (activate's onDidChangeConfiguration).
+   */
+  async chooseRoot() {
+    const current = this.root || rootSetting(cfg('root'));
+    const picked = await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, canSelectMany: false,
+      openLabel: 'Use this folder',
+      title: `The TraceFlow folder (the clone holding ${MASTER_GLOB}); now: ${this.root || 'none found'}`,
+      defaultUri: current ? vscode.Uri.file(current) : undefined });
+    if (!picked || !picked.length) return;
+    const dir = picked[0].fsPath;
+    if (!isTraceFlowRoot(dir)) {
+      say.error(`${dir} is not a TraceFlow folder: it has no ${MASTER_GLOB}. Choose the folder of the TraceFlow clone.`);
+      return;
+    }
+    const target = (vscode.workspace.workspaceFolders || []).length
+      ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
+    if (rootSetting(cfg('root')) === dir) await this.restart();     // already saved: no configuration change follows
+    else await vscode.workspace.getConfiguration('traceflow').update('root', dir, target);
+    say.info(`TraceFlow folder: ${dir}`);
   }
 
   /** master.yaml (scaffold, then layout) and every project config (layout, and its open form). */
@@ -2007,7 +2050,7 @@ ${names.slice(0, 12).join('\n')}${names.length > 12 ? '\n…' : ''}
       { modal: true }, 'Kill build');
     if (ok !== 'Kill build') return undefined;
     const env = ((this.layout && this.layout.projects) || []).map(p => this.followed(p).env).find(Boolean) || 'dev';
-    this.terminal('TraceFlow · kill build', `cd ${C.quote(this.root)} && ${C.killBuildLine(env)}`, true);
+    this.terminal('TraceFlow · kill build', C.shortLine(C.killBuildLine(env), this.root), true);
     this.docker.building = false;                       // the poll confirms once the processes are gone
     return undefined;
   }
@@ -2030,7 +2073,7 @@ ${names.slice(0, 12).join('\n')}${names.length > 12 ? '\n…' : ''}
       if (force !== 'Force tear down') return undefined;
       const env = await choose('ENV for make docker-teardown FORCE=1?', 'The ENV the stack was started with (its image).', envs);
       if (!env) return undefined;
-      this.terminal('TraceFlow · docker teardown', `cd ${C.quote(this.root)} && ${C.makeLine('docker-teardown', { ENV: env, FORCE: '1' })}`, true);
+      this.terminal('TraceFlow · docker teardown', C.shortLine(C.makeLine('docker-teardown', { ENV: env, FORCE: '1' }), this.root), true);
       this.docker.building = false;
       return undefined;
     }
@@ -2049,7 +2092,7 @@ ${names.slice(0, 12).join('\n')}${names.length > 12 ? '\n…' : ''}
       'dangling images and unused volumes go too. The next make orchestrate rebuilds the image.',
       { modal: true }, 'Tear down');
     if (ok !== 'Tear down') return undefined;
-    this.terminal('TraceFlow · docker teardown', `cd ${C.quote(this.root)} && ${C.makeLine('docker-teardown', { ENV: env })}`, true);
+    this.terminal('TraceFlow · docker teardown', C.shortLine(C.makeLine('docker-teardown', { ENV: env }), this.root), true);
     return undefined;
   }
 
@@ -2541,7 +2584,7 @@ ${names.slice(0, 12).join('\n')}${names.length > 12 ? '\n…' : ''}
   push() {
     const now = Date.now();
     if (this.view && this.view.visible) {
-      const msg = { type: 'state', error: this.error, gpu: this.gpuState(), busy: this.busy,
+      const msg = { type: 'state', error: this.error, noRoot: !this.root, gpu: this.gpuState(), busy: this.busy,
                     timezone: (this.layout && this.layout.timezone) || 'UTC', snapshots: this.snapState(), master: this.masterState() };
       if (this.layout) {
         msg.projects = this.layout.projects.map(p => this.projectState(p, now));
@@ -2651,6 +2694,7 @@ ${names.slice(0, 12).join('\n')}${names.length > 12 ? '\n…' : ''}
   onMessage(m) {
     if (!m || typeof m !== 'object') return;
     if (m.type === 'retry') this.restart().catch(e => this.report(e));
+    else if (m.type === 'choose-root') this.chooseRoot().catch(e => this.report(e));
     else if (m.type === 'detail') this.openDetail(String(m.project), String(m.hash));
     else if (m.type === 'open' && this.root && inside(this.root, m.path)) this.open(m.path);
     else if (m.type === 'reveal' && this.root && inside(this.root, m.path)) this.reveal(m.path);
@@ -2973,7 +3017,7 @@ ${names.slice(0, 12).join('\n')}${names.length > 12 ? '\n…' : ''}
       { modal: true }, 'Terminate Run');
     if (ok !== 'Terminate Run') return;
     const kill = s ? `{ tmux kill-session -t ${C.word(s.session)} 2>/dev/null || true; } && ` : '';
-    this.terminal(`TraceFlow · ${p.name} · terminate`, `cd ${C.quote(this.root)} && ${kill}${C.makeLine('stack-down', { ENV: env })}`, true);
+    this.terminal(`TraceFlow · ${p.name} · terminate`, C.shortLine(`${kill}${C.makeLine('stack-down', { ENV: env })}`, this.root), true);
     await this.pollProcesses();
     return this.tick();
   }
@@ -3359,6 +3403,7 @@ function activate(context) {
     }),
     // the status page's button on the TraceFlow Monitor title line: its settings open or close in the panel
     vscode.commands.registerCommand('traceflow.share', () => panel.toggleShare()),
+    vscode.commands.registerCommand('traceflow.chooseRoot', () => panel.chooseRoot().catch(e => panel.report(e))),
     vscode.workspace.onDidChangeConfiguration(e => {
       if (e.affectsConfiguration('traceflow')) panel.restart().catch(err => panel.report(err));
     }),
@@ -3397,4 +3442,4 @@ function orderEdits(edits) {
     rank(a) - rank(b) || (rank(a) === 2 ? later(b.path || [], a.path || []) : a.i - b.i));
 }
 
-module.exports = { activate, deactivate, Panel, findPython, pythonWarning, listFiles, inside, dialog, wrapText, orderEdits, APPLY_OPS, COMPLETE_WARNING };     // Panel, findPython, pythonWarning, listFiles, inside: for tests
+module.exports = { activate, deactivate, Panel, findRoot, rootError, findPython, pythonWarning, listFiles, inside, dialog, wrapText, orderEdits, APPLY_OPS, COMPLETE_WARNING };     // Panel, findRoot, rootError, findPython, pythonWarning, listFiles, inside: for tests

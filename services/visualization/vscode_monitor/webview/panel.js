@@ -3143,10 +3143,16 @@
     send({ type: 'apply', file, sha, edits });
   }
 
+  /** Beside Retry while no TraceFlow folder is found: pick one, saved as traceflow.root (extension.js chooseRoot). */
+  function chooseRootButton(msg) {
+    return msg.noRoot ? ' <button data-chooseroot="1" title="Pick the TraceFlow clone (the folder holding '
+      + 'services/side_channel_core/config/master.yaml); it is saved as the setting traceflow.root">Choose the TraceFlow folder…</button>' : '';
+  }
+
   function main(msg) {
     last = msg;
     if (!msg.projects) {
-      return draw(msg.error ? `<p class="err">${esc(msg.error)}</p><button data-retry="1">Retry</button>`
+      return draw(msg.error ? `<p class="err">${esc(msg.error)}</p><button data-retry="1">Retry</button>${chooseRootButton(msg)}`
         : '<p class="note">Reading the projects…</p>');
     }
     const orphans = msg.orphans || [];
@@ -3171,7 +3177,7 @@
       share: shareHtml(),
       gpu: gpuHtml(msg.gpu),
       top: busy + [msg.error, ...(msg.errors || [])].filter(Boolean).map(e => `<p class="err">${esc(e)}</p>`).join('') +
-        (msg.error ? '<button data-retry="1">Retry</button>' : '') +
+        (msg.error ? `<button data-retry="1">Retry</button>${chooseRootButton(msg)}` : '') +
         // the running build (extension.js build: version and panel.js digest): after a reinstall and Developer: Reload
         // Window this must change; the same stamp means the window still runs the old panel
         (msg.build ? `<small class="note build" title="the TraceFlow Monitor running in this window: its version and panel.js digest; a reinstall (make panel) followed by Developer: Reload Window changes it">build ${esc(msg.build)}</small>` : ''),
@@ -3574,6 +3580,7 @@
     else if (d.addqueue) openAsk('queue', d.file, d.addqueue);   // Add a Queue: its key asked in the panel
     else if (d.op) { stage(b, d.op); if (last) main(last); }
     else if (d.retry) send({ type: 'retry' });
+    else if (d.chooseroot) send({ type: 'choose-root' });
     else if (d.docker) send({ type: d.docker === 'kill-build' ? 'docker-kill-build' : 'docker-teardown' });
     else if (d.detail) send({ type: 'detail', project: d.project, hash: d.hash });
     else if (d.open) send({ type: 'open', path: d.open });

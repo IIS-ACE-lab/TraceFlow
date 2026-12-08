@@ -23,12 +23,14 @@
     },
     "commands": [{ "command": "traceflow.share", "category": "TraceFlow",
       "title": "Status page: a read-only view of the runs in any browser, a desktop's or a phone's (saved to its home screen it opens like an app), and a link with a QR code for each person you share it with",
-      "icon": { "light": "media/share-light.png", "dark": "media/share-dark.png" } }],
-    "menus": { "view/title": [{ "command": "traceflow.share", "when": "view == traceflow.panel", "group": "navigation" }] },
+      "icon": { "light": "media/share-light.png", "dark": "media/share-dark.png" } },
+      { "command": "traceflow.chooseRoot", "category": "TraceFlow", "title": "Choose the TraceFlow folder…" }],
+    "menus": { "view/title": [{ "command": "traceflow.share", "when": "view == traceflow.panel", "group": "navigation" },
+                              { "command": "traceflow.chooseRoot", "when": "view == traceflow.panel", "group": "1_folder" }] },
     "configuration": {
       "title": "TraceFlow",
       "properties": {
-        "traceflow.root": { "type": "string", "default": "", "description": "Path to the TraceFlow repository. Empty: the workspace folder that holds services/side_channel_core/config/master.yaml." },
+        "traceflow.root": { "type": "string", "default": "", "description": "Path to the TraceFlow repository (the clone holding services/side_channel_core/config/master.yaml); a leading ~ is the home folder. Empty: the first workspace folder that holds it. Choose the TraceFlow folder… (the panel's ⋯ menu, the button beside Retry, or the command) sets it." },
         "traceflow.env": { "type": "string", "default": "", "description": "Empty (default): follow the commands: the running run's ENV, a queue's ENV= lines, else the latest run's. Set (dev, staging, prod) only to force one." },
         "traceflow.python": { "type": "string", "default": "", "description": "Interpreter for the panel's helpers. Empty: the sca conda env's python if present, else python3." },
         "traceflow.pollSeconds": { "type": "number", "default": 2, "minimum": 1, "description": "Seconds between reads of the heartbeat and the run registry." }

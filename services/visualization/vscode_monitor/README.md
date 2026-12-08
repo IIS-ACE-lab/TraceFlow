@@ -742,7 +742,7 @@ ENV=dev PROJECT=EXAMPLE_ANSSI_MLPbest_on_ASCAD_desync_0_TraceFlow QUEUE=mlpbest_
 
 | Setting | Default | |
 |---|---|---|
-| `traceflow.root` | workspace folder holding `master.yaml` | the repository |
+| `traceflow.root` | the first workspace folder holding `master.yaml` | the TraceFlow clone the panel follows (`~` is the home folder); when set, only that folder. **Choose the TraceFlow folder…** changes it at any time: the panel's **⋯** menu (its title bar), the button beside **Retry** when no TraceFlow folder is found, or the command *TraceFlow: Choose the TraceFlow folder…*. The picker names the folder in use; a folder holding `services/side_channel_core/config/master.yaml` is saved here, for the workspace (each window its own clone), or for the user when no folder is open |
 | `traceflow.env` | empty | empty: follow the commands (see *Which ENV*); set only to force one ENV |
 | `traceflow.python` | the `sca` conda env's python, else `python3` | runs `layout.py` |
 | `traceflow.pollSeconds` | 2 | heartbeat and registry poll |

@@ -394,3 +394,39 @@ test('the panel warns when it found no sca env (findPython fell back to python3)
   assert.equal(E.pythonWarning('/home/u/anaconda3/envs/sca/bin/python', undefined), '');
   assert.equal(E.pythonWarning('python3', 'python3'), '');          // the user chose it in traceflow.python
 });
+
+test('the TraceFlow folder: traceflow.root when set (~ is home), else a workspace folder holding master.yaml', () => {
+  const clone = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-root-'));
+  fs.mkdirSync(path.join(clone, 'services', 'side_channel_core', 'config'), { recursive: true });
+  fs.writeFileSync(path.join(clone, 'services', 'side_channel_core', 'config', 'master.yaml'), '');
+  const other = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-other-'));
+  assert.equal(E.findRoot('', [other, clone]), clone);              // not set: the first workspace folder with master.yaml
+  assert.equal(E.findRoot('', [other]), null);
+  assert.equal(E.findRoot(clone, [other]), clone);                  // set: that folder, whatever is open
+  assert.equal(E.findRoot(`  ${clone}  `, []), clone);
+  assert.equal(E.findRoot(other, [clone]), null);                   // set to a folder without master.yaml: no fallback
+  if (clone.startsWith(os.homedir())) assert.equal(E.findRoot(`~${clone.slice(os.homedir().length)}`, []), clone);
+  assert.match(E.rootError(other), new RegExp(`traceflow\\.root \\(${other}\\) is not a TraceFlow folder`));
+  assert.match(E.rootError(''), /open the TraceFlow folder, or choose it \(saved as traceflow\.root\)/);
+});
+
+test('Choose the TraceFlow folder… is in the panel title bar\'s ⋯ menu, so the folder can be changed once found', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
+  assert.ok(pkg.contributes.commands.some(c => c.command === 'traceflow.chooseRoot'));
+  const item = pkg.contributes.menus['view/title'].find(m => m.command === 'traceflow.chooseRoot');
+  assert.equal(item.when, 'view == traceflow.panel');
+  assert.notEqual(item.group, 'navigation');                  // the ⋯ menu, not an icon beside the share button
+});
+
+test('every make the panel types into a terminal runs in the sca env, from the TraceFlow folder in use', () => {
+  // A new terminal starts in whatever env its shell activates (conda base, say), and the Makefile stops without
+  // TraceFlow's env: Docker tear down did, from a second clone. Each make line goes through shortLine (or envLine).
+  const src = fs.readFileSync(path.join(__dirname, '..', 'extension.js'), 'utf8');
+  const calls = [...src.matchAll(/this\.terminal\((?:[^;]|;(?!\s*$))*?\);\s*$/gm)].map(m => m[0])
+    .filter(c => /makeLine\(|killBuildLine\(|\bmake /.test(c));
+  assert.ok(calls.length >= 4, `found ${calls.length} terminal make lines`);     // kill build, teardown x2, terminate
+  for (const c of calls) assert.match(c, /C\.(shortLine|envLine)\(/, c);
+  const C = require('../commands');
+  assert.equal(C.shortLine('make docker-teardown ENV=dev', '/x/TraceFlow').split(' && ')[0], "cd '/x/TraceFlow'");
+  assert.match(C.shortLine('make docker-teardown ENV=dev', '/x/TraceFlow'), /conda activate sca && make docker-teardown ENV=dev$/);
+});

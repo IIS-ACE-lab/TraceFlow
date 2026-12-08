@@ -48,6 +48,7 @@ function render({ state, tree, file }) {
   const regions = {};
   const app = {
     set innerHTML(html) {
+      app.html = html;                                          // the whole page drawn last (draw, or the regions' skeleton)
       for (const m of html.matchAll(/id="([^"]+)"/g)) regions[m[1]] = { innerHTML: '', contains: () => false };
     },
     querySelectorAll: sel => {
@@ -74,7 +75,7 @@ function render({ state, tree, file }) {
   listeners.message({ data: { type: 'tree', file, sha256: 's', tree, error: '', note: '' } });
   const post = msg => listeners.message({ data: msg });
   post.sent = sent;
-  return { regions, post, appListeners };
+  return { regions, post, appListeners, page: () => app.html };
 }
 
 test('the webview draws the metric row, the menus, Find Figure and the facet layout table', () => {
@@ -499,4 +500,18 @@ test('a Done run and a TESTS model carry a Budget box: [Test] and their data ent
   const back = Object.values(regions).map(r => r.innerHTML).join('\n');
   assert.match(back, /<input class="val budget" data-budget="1" data-op="set"[^>]*value="250"/);
   assert.doesNotMatch(back, /unsaved change/);
+});
+
+test('no TraceFlow folder found: Retry and Choose the TraceFlow folder…, which asks the extension to pick one', () => {
+  const { post, page, appListeners } = render({ state: {}, tree: null, file: '' });
+  const sent = post.sent;
+  post({ type: 'state', error: 'TraceFlow root not found: open the TraceFlow folder, or choose it (saved as traceflow.root).', noRoot: true });
+  assert.match(page(), /data-retry="1">Retry<\/button>/);
+  assert.match(page(), /data-chooseroot="1"[^>]*>Choose the TraceFlow folder…<\/button>/);
+  const button = { dataset: { chooseroot: '1' }, closest: sel => (sel === 'button' ? button : null) };
+  appListeners.click({ target: button, preventDefault: () => {} });
+  assert.equal(JSON.stringify(sent[sent.length - 1]), '{"type":"choose-root"}');     // made in the webview's own context
+  post({ type: 'state', error: 'layout failed (python3): boom', noRoot: false });     // another error: Retry only
+  assert.match(page(), /Retry/);
+  assert.doesNotMatch(page(), /chooseroot/);
 });

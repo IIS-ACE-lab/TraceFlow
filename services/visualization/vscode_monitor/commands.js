@@ -147,9 +147,10 @@ function containerLogLine() {
 }
 
 /**
- * A terminal line for a short command (graph, find_model, judge): to the repository root (the panel
- * reuses its terminal, which may have been cd'd elsewhere; the Makefile is only at the root), the env,
- * then the line.
+ * A terminal line for every make the panel types into a terminal (graph, find_model, judge, docker teardown,
+ * kill build, terminate, delete database): to the repository root (the panel reuses its terminal, which may
+ * have been cd'd elsewhere; the Makefile is only at the root), the sca env (a new terminal starts in whatever
+ * env the shell activates, and the Makefile stops without TraceFlow's), then the line.
  */
 function shortLine(line, root) {
   return `${root ? `cd ${quote(root)} && ` : ''}${ownLine()} && ${envLine(line)}`;
