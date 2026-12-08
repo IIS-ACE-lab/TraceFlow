@@ -963,7 +963,8 @@ test('the status page button is on the TraceFlow Monitor title line: a command w
   const cmd = pkg.contributes.commands.find(c => c.command === 'traceflow.share');
   assert.match(cmd.title, /^Status page: a read-only view of the runs in any browser, a desktop's or a phone's/);
   assert.deepEqual(cmd.icon, { light: 'media/share-light.png', dark: 'media/share-dark.png' });
-  assert.deepEqual(pkg.contributes.menus['view/title'], [{ command: 'traceflow.share', when: 'view == traceflow.panel', group: 'navigation' }]);
+  assert.deepEqual(pkg.contributes.menus['view/title'].filter(m => m.group === 'navigation'),   // the one icon; the ⋯ menu holds the rest
+    [{ command: 'traceflow.share', when: 'view == traceflow.panel', group: 'navigation' }]);
   const pack = fs.readFileSync(path.join(__dirname, '..', 'pack.py'), 'utf8');
   for (const v of ['dark', 'light']) {
     assert.match(pack, new RegExp(`"media/share-${v}\\.png": BRAND / "traceflow-share-${v}\\.png"`));
